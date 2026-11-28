@@ -5,7 +5,8 @@
     <Nullable>disable</Nullable>
     <AlgoBuild>true</AlgoBuild>
     <AlgoPublish>false</AlgoPublish>
-    <AlgoName>DemoGuard200BTC</AlgoName>
+    <IncludeSource>true</IncludeSource>
+    <AlgoName>DemoGuard200BTC_ImportTest</AlgoName>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="cTrader.Automate" Version="1.0.21" />
