@@ -1,0 +1,35 @@
+name: Compile demo-only cTrader robot
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore cTrader package
+        run: dotnet restore ctrader/DemoGuard200BTC.csproj
+      - name: Build cTrader .algo
+        run: dotnet build ctrader/DemoGuard200BTC.csproj -c Release --no-restore -p:AlgoPublish=false
+      - name: Find compiled .algo
+        shell: bash
+        run: |
+          set -eu
+          x="$(find ctrader/bin/Release -type f -name 'DemoGuard200BTC.algo' -print -quit)"
+          test -n "$x" || { echo "NO COMPILED ALGO FOUND"; exit 1; }
+          mkdir -p out
+          cp "$x" out/DemoGuard200BTC.algo
+          sha256sum out/DemoGuard200BTC.algo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DemoGuard200BTC-diagnostic-only
+          path: out/DemoGuard200BTC.algo
+          retention-days: 7
+          if-no-files-found: error
