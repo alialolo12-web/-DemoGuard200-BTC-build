@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -eu
-          x="$(find ctrader/bin/Release -type f -name 'DemoGuard200BTC.algo' -print -quit)"
+          x="$(find ctrader/bin/Release -type f -name '*.algo' -print -quit)"
           test -n "$x" || { echo "NO COMPILED ALGO FOUND"; exit 1; }
           mkdir -p out
           cp "$x" out/DemoGuard200BTC.algo
