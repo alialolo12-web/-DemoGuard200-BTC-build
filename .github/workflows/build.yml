@@ -52,3 +52,23 @@ jobs:
           path: out/DemoGuard200BTC.algo
           retention-days: 7
           if-no-files-found: error
+
+      - name: Restore percent-risk demo bot
+        run: dotnet restore ctrader/riskv2/DemoGuard200BTC_RiskV2.csproj
+      - name: Build percent-risk demo bot
+        run: dotnet build ctrader/riskv2/DemoGuard200BTC_RiskV2.csproj -c Release --no-restore -p:AlgoPublish=false
+      - name: Collect percent-risk demo bot
+        shell: bash
+        run: |
+          set -eu
+          x="$(find ctrader/riskv2/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x" || { echo "NO RISK V2 ALGO FOUND"; exit 1; }
+          mkdir -p out-riskv2
+          cp "$x" out-riskv2/DemoGuard200BTC_RiskV2.algo
+          sha256sum out-riskv2/DemoGuard200BTC_RiskV2.algo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DemoGuard200BTC-RiskV2-DEMO-ONLY
+          path: out-riskv2/DemoGuard200BTC_RiskV2.algo
+          retention-days: 7
+          if-no-files-found: error
