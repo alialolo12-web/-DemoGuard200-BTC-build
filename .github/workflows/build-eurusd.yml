@@ -1,0 +1,37 @@
+name: Build EURUSD 100 demo-only
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'eurusd/**'
+      - '.github/workflows/build-eurusd.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.x'
+      - name: Build isolated EURUSD project
+        run: dotnet build eurusd/DemoGuardEURUSD100_V1/DemoGuardEURUSD100_V1.csproj -c Release -p:AlgoPublish=false
+      - name: Collect compiled robot
+        shell: bash
+        run: |
+          set -eu
+          d=eurusd/DemoGuardEURUSD100_V1/bin/Release
+          x="$(find "$d" -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/DemoGuardEURUSD100_V1.algo
+          sha256sum out/DemoGuardEURUSD100_V1.algo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DemoGuardEURUSD100-V1-DEMO-ONLY
+          path: out/DemoGuardEURUSD100_V1.algo
+          retention-days: 7
+          if-no-files-found: error
