@@ -1,0 +1,35 @@
+name: V5 exploratory strategy comparison (no orders)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'audit/strategy-v5-research/**'
+      - '.github/workflows/research-strategy-v5.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.x'
+      - name: Fetch pinned historical sample
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 --max-time 50 https://raw.githubusercontent.com/getdata-finance/eurusd-5m-ohlcv-forex-historical-data/7534183e26ef8a5ed3b861a62049eadfd7ee10d7/EURUSD_5m.csv -o /tmp/eurusd.csv
+          test "$(git hash-object /tmp/eurusd.csv)" = e70384d3bb2c9e4c8b043121e6765af3bd39657b
+      - name: Run fixed strategy comparison
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run --project audit/strategy-v5-research/Research.csproj -c Release -- /tmp/eurusd.csv | tee strategy-results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v5-exploratory-strategy-results
+          path: strategy-results.txt
+          retention-days: 7
