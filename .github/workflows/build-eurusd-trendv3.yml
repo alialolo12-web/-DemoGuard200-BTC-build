@@ -1,0 +1,39 @@
+name: EURUSD Trend V3 demo tests and build
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'eurusd/DemoGuardEURUSD100_TrendV3/**'
+      - '.github/workflows/build-eurusd-trendv3.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.x'
+      - name: Run synthetic signal and risk tests
+        run: dotnet run --project eurusd/DemoGuardEURUSD100_TrendV3/tests/Tests.csproj -c Release
+      - name: Compile EURUSD demo V3
+        run: dotnet build eurusd/DemoGuardEURUSD100_TrendV3/DemoGuardEURUSD100_TrendV3.csproj -c Release -p:AlgoPublish=false
+      - name: Collect cBot package
+        shell: bash
+        run: |
+          set -eu
+          d=eurusd/DemoGuardEURUSD100_TrendV3/bin/Release
+          x="$(find "$d" -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/DemoGuardEURUSD100_TrendV3.algo
+          sha256sum out/DemoGuardEURUSD100_TrendV3.algo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DemoGuardEURUSD100-TrendV3-DEMO-ONLY
+          path: out/DemoGuardEURUSD100_TrendV3.algo
+          retention-days: 7
+          if-no-files-found: error
