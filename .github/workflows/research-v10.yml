@@ -1,0 +1,104 @@
+name: V10 statistical expected-return lab (NO ORDERS)
+on:
+  push:
+    branches: ['research/eurusd-v10-stat-lab']
+    paths:
+      - 'audit/v10-stat-lab/**'
+      - '.github/workflows/research-v10.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quotes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {phase: train, from: '2023-01-01', to: '2023-07-01', side: bid}
+          - {phase: train, from: '2023-01-01', to: '2023-07-01', side: ask}
+          - {phase: cal, from: '2024-01-01', to: '2024-07-01', side: bid}
+          - {phase: cal, from: '2024-01-01', to: '2024-07-01', side: ask}
+    steps:
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Acquire historical quote side
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          timeout 180 npx --yes dukascopy-node@1.52.0 -i eurusd -from ${{ matrix.from }} -to ${{ matrix.to }} -t m5 -p ${{ matrix.side }} -f csv -dir data -fn ${{ matrix.phase }}-${{ matrix.side }}
+          sha256sum data/*.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v10-quotes-${{ matrix.phase }}-${{ matrix.side }}
+          path: data/*.csv
+          if-no-files-found: error
+          retention-days: 3
+  train-cal:
+    needs: quotes
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    outputs:
+      eligible: ${{ steps.gate.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: pip install numpy==1.26.4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: v10-quotes-*
+          path: data
+          merge-multiple: true
+      - name: Train and freeze model choice
+        run: |
+          set -euo pipefail
+          sha256sum data/*.csv | tee quote-sha256.txt
+          python audit/v10-stat-lab/lab.py --phase train --data data | tee train-results.txt
+          python audit/v10-stat-lab/lab.py --phase cal --data data | tee calibration-results.txt
+      - id: gate
+        run: |
+          python -c 'import json; print("eligible="+str(json.load(open("selection.json"))["selected"] is not None).lower())' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v10-model-research
+          path: |
+            models.json
+            selection.json
+            quote-sha256.txt
+            train-results.txt
+            calibration-results.txt
+          if-no-files-found: error
+  holdout:
+    needs: train-cal
+    if: needs.train-cal.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: pip install numpy==1.26.4
+      - uses: actions/download-artifact@v4
+        with:
+          name: v10-model-research
+      - name: Test only frozen candidate on untouched later dates
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          for side in bid ask; do
+            timeout 180 npx --yes dukascopy-node@1.52.0 -i eurusd -from 2025-07-01 -to 2025-12-01 -t m5 -p "$side" -f csv -dir data -fn "hold-$side"
+          done
+          sha256sum data/*.csv | tee holdout-sha256.txt
+          python audit/v10-stat-lab/lab.py --phase hold --data data | tee holdout-results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v10-holdout-research
+          path: |
+            holdout-results.txt
+            holdout-sha256.txt
+            selection.json
