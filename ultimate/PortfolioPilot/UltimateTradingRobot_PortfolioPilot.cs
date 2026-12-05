@@ -33,7 +33,8 @@ namespace cAlgo.Robots
         private DateTime _paused=DateTime.MinValue,_lastReport=DateTime.MinValue;
         private CalendarGate _calendar,_compiled;
         private double _peakEq,_dd;
-        private int _fillCount,_rejectCount,_initialWithdrawals;
+        private int _fillCount,_rejectCount;
+        private string _initialWithdrawalKey="";
         private bool _fundingReview;
         private double _flatSince=-1,_observedWithdrawn;
         private string _lastWithdrawalState="";
@@ -45,8 +46,8 @@ namespace cAlgo.Robots
         public bool ReviewedRestart {get;set;}
         [Parameter("Pause for manual withdrawal",DefaultValue=false)]
         public bool WithdrawalMaintenance {get;set;}
-        [Parameter("Reviewed settled withdrawals",DefaultValue=false)]
-        public bool ReviewedWithdrawals {get;set;}
+        [Parameter("Reviewed withdrawal key (from Journal)",DefaultValue="")]
+        public string ReviewedWithdrawalKey {get;set;}
         [Parameter("Reviewed calendar payload",DefaultValue="")]
         public string CalendarPayload {get;set;}
         private double Equity=>PortfolioPolicy.VirtualStart+Account.Equity-PortfolioPolicy.ActualStart;
@@ -75,7 +76,7 @@ namespace cAlgo.Robots
         private bool FundingPaused=>WithdrawalMaintenance||_fundingReview||PortfolioPolicy.WeekendWindow(Server.Time);
         private void ReviewFunding(PortfolioLedger s)
         {
-            if(PortfolioPolicy.FundingReviewNeeded(_initialWithdrawals,s.Withdrawals,ReviewedWithdrawals)||Math.Abs(_observedWithdrawn-s.Withdrawn)>.005)
+            if(PortfolioPolicy.FundingReviewNeeded(_initialWithdrawalKey,s.WithdrawalReviewKey,ReviewedWithdrawalKey)||Math.Abs(_observedWithdrawn-s.Withdrawn)>.005)
                 _fundingReview=true;
         }
         private void WithdrawalStatus(PortfolioLedger s)
@@ -87,11 +88,15 @@ namespace cAlgo.Robots
             bool ready=PortfolioPolicy.WithdrawalReady(Account.IsLive,WithdrawalMaintenance,PortfolioPolicy.WeekendWindow(Server.Time),s.Valid,
                 _hard||_fundingReview,_sending,Positions.Count,PendingOrders.Count,Account.Balance,Account.Equity,
                 flat?elapsed-_flatSince:0);
-            string state=ready?"FLAT_READY_FOR_MANUAL_REVIEW":_fundingReview?"SETTLEMENT_REVIEW_REQUIRED":FundingPaused?"WAITING_FOR_FLAT_OR_RECONCILIATION":"NORMAL";
+            string state=ready?"FLAT_READY_FOR_MANUAL_REVIEW":_fundingReview?"SETTLEMENT_REVIEW_REQUIRED":
+                PortfolioPolicy.WeekendWindow(Server.Time)&&!WithdrawalMaintenance?"WEEKEND_PAUSE_ENABLE_MAINTENANCE_BEFORE_REQUEST":
+                FundingPaused?"WAITING_FOR_FLAT_OR_RECONCILIATION":"NORMAL";
             if(state!=_lastWithdrawalState)
             {
                 _lastWithdrawalState=state;
                 Print("WITHDRAWAL_STATE {0} virtualBalance={1:F2} cumulativeTradingNet={2:F2} withdrawn={3:F2} profitOnlyAvailable={4:F2} positions={5} pending={6} | NO cash transfer performed",state,s.Balance,s.TradingNet,s.Withdrawn,s.WithdrawableProfit,Positions.Count,PendingOrders.Count);
+                if(_fundingReview&&s.Valid&&s.WithdrawalReviewKey.Length>0)
+                    Print("WITHDRAWAL_REVIEW_KEY {0} | verify posted settlement and broker statement before reviewed restart",s.WithdrawalReviewKey);
             }
         }
         private double Risk(Context c,double units,double stop,double spread)
@@ -119,7 +124,7 @@ namespace cAlgo.Robots
         private void Report(PortfolioLedger s)
         {
             var h=History.Where(x=>x.Label==Label&&PortfolioPolicy.Pairs.Contains(x.SymbolName)).ToArray();
-            Print("CAPITAL_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z remainingVirtual={1:F4} tradingNet={2:F4} totalWithdrawn={3:F4} adjustedPeak={4:F4} profitOnlyAvailable={5:F2} withdrawalCount={6} reviewRequired={7}",Server.Time,s.Balance,s.TradingNet,s.Withdrawn,s.Peak,s.WithdrawableProfit,s.Withdrawals,_fundingReview);
+            Print("CAPITAL_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z remainingVirtual={1:F4} tradingNet={2:F4} totalWithdrawn={3:F4} adjustedPeak={4:F4} profitOnlyAvailable={5:F2} withdrawalCount={6} reviewRequired={7} reviewKey={8}",Server.Time,s.Balance,s.TradingNet,s.Withdrawn,s.Peak,s.WithdrawableProfit,s.Withdrawals,_fundingReview,s.WithdrawalReviewKey.Length==0?"NONE":s.WithdrawalReviewKey);
             Print("PORTFOLIO_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z week={1:yyyy-MM-dd} weekClosed={2} weekWins={3} weekNet={4:F4} dayNet={5:F4} total={6} virtualBalance={7:F4} virtualEquity={8:F4} closedFloor={9:F4} instanceObservedDD={10:F4} valid={11} hard={12} totalNetUSD={13:F4} commissionUSD={14:F4} swapUSD={15:F4} instanceFills={16} instanceRejects={17} open={18}",
                 Server.Time,PortfolioPolicy.Monday(Server.Time),s.WeekClosed,s.WeekWins,s.WeekNet,s.DayNet,s.Total,s.Balance,Equity,PortfolioPolicy.Floor(s.Peak),_dd*100,s.Valid,_hard,h.Sum(x=>x.NetProfit),h.Sum(x=>x.Commissions),h.Sum(x=>x.Swap),_fillCount,_rejectCount,Own().Length);
         }
@@ -149,8 +154,8 @@ namespace cAlgo.Robots
                 Print("CALENDAR BLOCK: invalid payload, no fallback.");
             if(!_compiled.Valid)_calendar=ReviewedCalendarPayload.Invalid();
             _hard=s.HardBreach||(s.Total>0&&!ReviewedRestart);
-            _initialWithdrawals=s.Withdrawals;_observedWithdrawn=s.Withdrawn;
-            _fundingReview=PortfolioPolicy.FundingReviewNeeded(_initialWithdrawals,s.Withdrawals,ReviewedWithdrawals);
+            _initialWithdrawalKey=s.WithdrawalReviewKey;_observedWithdrawn=s.Withdrawn;
+            _fundingReview=PortfolioPolicy.FundingReviewNeeded(_initialWithdrawalKey,s.WithdrawalReviewKey,ReviewedWithdrawalKey);
             if(_fundingReview)Print("FUNDING REVIEW: settled withdrawals need explicit review/restart, no automatic resumption.");
             if(WithdrawalMaintenance)Print("WITHDRAWAL MAINTENANCE: no entries until operator clears mode after confirmed settlement; no transfer API called.");
             if(s.Today>0||s.DayBreach||own.Length>0||History.Any(x=>x.ClosingTime.Date==Server.Time.Date))_paused=Server.Time.Date;

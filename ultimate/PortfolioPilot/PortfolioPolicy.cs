@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace cAlgo.Robots
 {
@@ -28,6 +31,7 @@ namespace cAlgo.Robots
         public double Balance=100,Peak=100,DayStart=100,DayNet,WeekNet,Withdrawn,TradingNet;
         public int Today,Week,WeekClosed,WeekWins,Total,Withdrawals;
         public DateTime LastWithdrawal=DateTime.MinValue;
+        public string WithdrawalReviewKey="";
         public double WithdrawableProfit=>Valid&&!HardBreach?Math.Max(0,Math.Floor((Balance-100)*100+1e-7)/100):0;
         public bool Valid=true,HardBreach,DayBreach;
     }
@@ -48,9 +52,12 @@ namespace cAlgo.Robots
         public static bool EntryWindow(DateTime t)=>t.DayOfWeek!=DayOfWeek.Saturday&&t.DayOfWeek!=DayOfWeek.Sunday&&t.Hour>=7&&t.Hour<(t.DayOfWeek==DayOfWeek.Friday?18:19);
         public static bool ExitWindow(DateTime t,DateTime entry)=>t.Date!=entry.Date||t.Hour>=20||WeekendWindow(t);
         public static bool WithdrawalReady(bool live,bool requested,bool weekend,bool valid,bool hard,bool sending,int positions,int pending,double balance,double equity,double stableSeconds)
-            =>!live&&(requested||weekend)&&valid&&!hard&&!sending&&positions==0&&pending==0&&Finite(balance)&&Finite(equity)&&Math.Abs(balance-equity)<=.02&&Finite(stableSeconds)&&stableSeconds>=60;
-        public static bool FundingReviewNeeded(int initialCount,int currentCount,bool initialReviewed)
-            =>currentCount<0||initialCount<0||currentCount!=initialCount||(initialCount>0&&!initialReviewed);
+            =>!live&&requested&&weekend&&valid&&!hard&&!sending&&positions==0&&pending==0&&Finite(balance)&&Finite(equity)&&Math.Abs(balance-equity)<=.02&&Finite(stableSeconds)&&stableSeconds>=60;
+        // A previous approval cannot approve a different posted withdrawal ledger.
+        // This is a change-detection review key, not authentication or a signature.
+        public static bool FundingReviewNeeded(string initialKey,string currentKey,string reviewedKey)
+            =>initialKey==null||currentKey==null||!string.Equals(initialKey,currentKey,StringComparison.Ordinal)||
+               (currentKey.Length>0&&!string.Equals(currentKey,(reviewedKey??"").Trim(),StringComparison.OrdinalIgnoreCase));
         public static PortfolioLedger Rebuild(IEnumerable<PortfolioDeal> history,DateTime now)
             =>Rebuild(history,Array.Empty<CashMovement>(),now,Array.Empty<DateTime>());
         public static PortfolioLedger Rebuild(IEnumerable<PortfolioDeal> history,IEnumerable<CashMovement> transfers,DateTime now,IEnumerable<DateTime> openEntries)
@@ -124,6 +131,15 @@ namespace cAlgo.Robots
                     if(s.Balance<=Floor(s.Peak)+1e-8)s.HardBreach=true;
                     if(day==now.Date&&dayNet<=-DayRisk*dayStart+1e-8)s.DayBreach=true;
                 }
+            }
+            if(s.Withdrawals>0)
+            {
+                // Canonical digest includes the entire ordered set of settled withdrawal records, never just a count.
+                var canonical=string.Join("|",tx.Where(x=>x.Kind==-1).Select(x=>x.Id.ToString(CultureInfo.InvariantCulture)+","+
+                    x.Time.Ticks.ToString(CultureInfo.InvariantCulture)+","+x.Amount.ToString("R",CultureInfo.InvariantCulture)+","+
+                    x.PostBalance.ToString("R",CultureInfo.InvariantCulture)+","+
+                    (x.PostEquity.HasValue?x.PostEquity.Value.ToString("R",CultureInfo.InvariantCulture):"-")));
+                s.WithdrawalReviewKey=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
             }
             if(day==now.Date){s.DayStart=dayStart;s.DayNet=dayNet;}else s.DayStart=s.Balance;
             if(!Finite(s.Balance)||!Finite(s.Peak)||!Finite(s.DayStart)||s.DayStart<=0||

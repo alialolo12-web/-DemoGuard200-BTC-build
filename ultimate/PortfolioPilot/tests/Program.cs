@@ -76,16 +76,26 @@ class Tests
         T(l.Valid&&l.DayStart==100&&l.DayNet==0&&l.WeekNet==0,"weekday settlement separated from trading");
         T(!PortfolioPolicy.EntryWindow(fri)&&PortfolioPolicy.EntryWindow(fri.AddMinutes(-1)),"Friday early no-entry cutoff");
         T(!PortfolioPolicy.WeekendWindow(fri)&&PortfolioPolicy.WeekendWindow(fri.AddHours(1))&&PortfolioPolicy.ExitWindow(fri.AddHours(1),fri.AddHours(-3)),"Friday earlier close window");
-        T(!PortfolioPolicy.WithdrawalReady(false,true,false,true,false,false,1,0,250,250,120),"position blocks withdrawal status");
-        T(!PortfolioPolicy.WithdrawalReady(false,true,false,true,false,false,0,1,250,250,120),"pending order blocks status");
-        T(!PortfolioPolicy.WithdrawalReady(false,true,false,true,false,true,0,0,250,250,120),"in-flight order blocks status");
-        T(!PortfolioPolicy.WithdrawalReady(false,true,false,true,false,false,0,0,250,249,120),"unreconciled equity blocks status");
-        T(!PortfolioPolicy.WithdrawalReady(false,true,false,true,false,false,0,0,250,250,59),"flat stability required");
-        T(PortfolioPolicy.WithdrawalReady(false,true,false,true,false,false,0,0,250,250,60),"flat maintenance review ready");
-        T(PortfolioPolicy.WithdrawalReady(false,false,true,true,false,false,0,0,250,250,60),"flat weekend review ready");
+        T(!PortfolioPolicy.WithdrawalReady(false,true,true,true,false,false,1,0,250,250,120),"position blocks withdrawal status");
+        T(!PortfolioPolicy.WithdrawalReady(false,true,true,true,false,false,0,1,250,250,120),"pending order blocks status");
+        T(!PortfolioPolicy.WithdrawalReady(false,true,true,true,false,true,0,0,250,250,120),"in-flight order blocks status");
+        T(!PortfolioPolicy.WithdrawalReady(false,true,true,true,false,false,0,0,250,249,120),"unreconciled equity blocks status");
+        T(!PortfolioPolicy.WithdrawalReady(false,true,true,true,false,false,0,0,250,250,59),"flat stability required");
+        T(!PortfolioPolicy.WithdrawalReady(false,true,false,true,false,false,0,0,250,250,60),"no weekend readiness on weekday");
+        T(!PortfolioPolicy.WithdrawalReady(false,false,true,true,false,false,0,0,250,250,60),"weekend alone does not authorize readiness");
+        T(PortfolioPolicy.WithdrawalReady(false,true,true,true,false,false,0,0,250,250,60),"flat weekend and explicit maintenance review ready");
         T(!PortfolioPolicy.WithdrawalReady(true,true,true,true,false,false,0,0,250,250,120),"no live permission");
         T(!PortfolioPolicy.WithdrawalReady(false,false,false,true,false,false,0,0,250,250,120),"no readiness during normal trading");
-        T(PortfolioPolicy.FundingReviewNeeded(0,1,false)&&PortfolioPolicy.FundingReviewNeeded(1,1,false)&&!PortfolioPolicy.FundingReviewNeeded(1,1,true),"settlement change requires reviewed restart");
+        var k=PortfolioPolicy.Rebuild(new[]{p1},new[]{seed,w},mon,Array.Empty<DateTime>()).WithdrawalReviewKey;
+        var k2=PortfolioPolicy.Rebuild(new[]{p1},new[]{seed,new CashMovement(3,sat,-1,-50,200,200)},mon,Array.Empty<DateTime>()).WithdrawalReviewKey;
+        T(k.Length==64&&k!=k2,"different transaction identity changes review key");
+        T(PortfolioPolicy.Rebuild(new[]{p1},new[]{w,seed},mon,Array.Empty<DateTime>()).WithdrawalReviewKey==k,"deterministic review key");
+        T(!PortfolioPolicy.FundingReviewNeeded("","",""),"no prior cash withdrawals");
+        T(PortfolioPolicy.FundingReviewNeeded("",k,""),"new settlement latches review");
+        T(PortfolioPolicy.FundingReviewNeeded(k,k,""),"unreviewed settlement blocks restart");
+        T(!PortfolioPolicy.FundingReviewNeeded(k,k,k.ToLowerInvariant()),"reviewed exact ledger permits review");
+        T(PortfolioPolicy.FundingReviewNeeded(k2,k2,k),"old key cannot approve new settlement");
+        T(PortfolioPolicy.FundingReviewNeeded(k,k2,k2),"in-instance ledger change requires restart even with supplied key");
         Console.WriteLine("ALL "+n+" portfolio-policy synthetic tests passed. Not execution or profit verification.");
     }
 }
