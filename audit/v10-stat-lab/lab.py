@@ -4,8 +4,14 @@ import argparse,bisect,datetime as dt,json,math,statistics,sys
 from collections import defaultdict
 from pathlib import Path
 import numpy as np
-sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"v9-quote-lab"))
-from lab import load,parse_time,agg,ema,atr,rsi,pair,exit_level
+import importlib.util
+root=Path(__file__).resolve().parent.parent
+sys.path.insert(0,str(root/"v8-strategy-lab"))
+from lab import load,parse_time,agg,ema,atr,rsi
+spec=importlib.util.spec_from_file_location("v9_quote_helpers",root/"v9-quote-lab"/"lab.py")
+v9=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(v9)
+pair,exit_level=v9.pair,v9.exit_level
 PIP=.0001
 FIVE=dt.timedelta(minutes=5)
 HORIZONS=(6,24)
