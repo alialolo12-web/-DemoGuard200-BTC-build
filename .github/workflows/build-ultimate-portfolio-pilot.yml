@@ -1,0 +1,43 @@
+name: Ultimate portfolio pilot DEMO compile and policy tests
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/PortfolioPilot/**'
+      - '.github/workflows/build-ultimate-portfolio-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - name: Test portfolio risk policy
+        run: dotnet run --project ultimate/PortfolioPilot/tests/Tests.csproj -c Release
+      - name: Check diagnostic-only bounded execution
+        run: |
+          set -eu
+          grep -n 'Account.IsLive' ultimate/PortfolioPilot/UltimateTradingRobot_PortfolioPilot.cs
+          grep -n 'DefaultValue=false' ultimate/PortfolioPilot/UltimateTradingRobot_PortfolioPilot.cs
+          grep -n 'ExecuteMarketRangeOrder(side,sym.Name,a.Units,1.0' ultimate/PortfolioPilot/UltimateTradingRobot_PortfolioPilot.cs
+          ! grep -En 'ExecuteMarketOrder|PlaceLimitOrder|PlaceStopOrder|AccessRights.FullAccess|HttpClient' ultimate/PortfolioPilot/*.cs
+      - name: Compile cTrader portfolio diagnostic
+        run: dotnet build ultimate/PortfolioPilot/UltimateTradingRobot_PortfolioPilot.csproj -c Release -p:AlgoPublish=false
+      - name: Package internal diagnostic
+        run: |
+          set -eu
+          x="$(find ultimate/PortfolioPilot/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/UltimateTradingRobot_PortfolioPilot.algo
+          sha256sum out/UltimateTradingRobot_PortfolioPilot.algo | tee out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-portfolio-pilot-DEMO-DIAGNOSTIC-NOT-RELEASED
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
