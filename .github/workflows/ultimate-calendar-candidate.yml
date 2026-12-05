@@ -22,8 +22,9 @@ jobs:
       - name: Retrieve real public release feeds and augment reviewed baseline
         run: python ultimate/ExecutionProbe/refresh_calendar.py --fetch --output calendar-candidate
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: calendar-candidate-REVIEW-REQUIRED
+          name: calendar-status-AND-optional-candidate-REVIEW-REQUIRED
           path: calendar-candidate/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7

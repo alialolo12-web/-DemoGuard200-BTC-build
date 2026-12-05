@@ -2,6 +2,7 @@
 """Retrieve public official ICS releases; augment (never replace) a manually reviewed calendar.
 No order access. No automatic approval of a calendar, no runtime cloud feed."""
 import argparse, datetime as dt, hashlib, json, re, sys, unittest
+from urllib.error import HTTPError, URLError
 from pathlib import Path
 from urllib.request import Request,urlopen,HTTPRedirectHandler,build_opener
 from urllib.parse import urlparse
@@ -128,6 +129,23 @@ def build(manifest,feeds):
 def fixture(events_):
     return ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"+"".join("BEGIN:VEVENT\r\nUID:"+str(i)+"\r\nSUMMARY:"+name+"\r\n"+t+"\r\nEND:VEVENT\r\n" for i,(name,t) in enumerate(events_))+"END:VCALENDAR\r\n").encode()
 class Tests(unittest.TestCase):
+    def test_failed_refresh_removes_stale_payload_and_checks_both_sources(self):
+        from unittest.mock import patch
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        with TemporaryDirectory() as tmp:
+            out=Path(tmp);(out/"candidate-payload.txt").write_text("stale")
+            now=dt.datetime.now(UTC);review=now.replace(hour=0,minute=0,second=0,microsecond=0);end=review+dt.timedelta(days=6)
+            m=json.loads((Path(__file__).parent/"reviewed_calendar.json").read_text())
+            m.update(reviewed=iso(review),validFrom=iso(review),validUntil=iso(end))
+            m["windows"]=[{"start":iso(review),"end":iso(review+dt.timedelta(hours=1)),"reason":"fixture","sources":["bls"]}]
+            path=out/"fixture.json";emit_json(path,m)
+            with patch(__name__+".download",side_effect=[HTTPError(URLS["bls"],403,"Forbidden",{},None),fixture([("event","DTSTART:20261210T133000Z")])]) as fn:
+                self.assertEqual(generate_candidate(SimpleNamespace(output=out,manifest=path,bls_file=None,bea_file=None)),2)
+                self.assertEqual(fn.call_count,2)
+            self.assertFalse((out/"candidate-payload.txt").exists())
+            r=json.loads((out/"feed-status.json").read_text());self.assertEqual(r["status"],"BLOCKED_NO_CANDIDATE")
+            self.assertEqual(r["feeds"]["bls"]["status"],"blocked");self.assertEqual(r["feeds"]["bea"]["status"],"parsed")
     def test_timezones(self):
         self.assertEqual(iso(time_value("20260309T083000",{"TZID":"America/New_York"})[0]),"2026-03-09T12:30:00Z")
         self.assertEqual(iso(time_value("20261210T083000",{"TZID":"US/Eastern"})[0]),"2026-12-10T13:30:00Z")
@@ -149,19 +167,61 @@ class Tests(unittest.TestCase):
         self.assertIn("202612070000,202612080000",payload)
         self.assertEqual(r["status"],"CANDIDATE_REVIEW_REQUIRED")
         with self.assertRaises(ValueError):build(m,{"bls":fixture(es[:-1]),"bea":data})
+def collect(files,now):
+    data={};status={}
+    for key in URLS:
+        path=files.get(key)
+        try:
+            if path is not None:
+                # Explicit review input only. mtime is a freshness sanity check, not authentication.
+                age=(now-dt.datetime.fromtimestamp(path.stat().st_mtime,UTC)).total_seconds()
+                if age<0 or age>86400 or path.stat().st_size>MAX_BYTES:raise ValueError("local input not recent or too large")
+                raw=path.read_bytes();kind="operator-provided file (source unverified by tool)"
+            else:
+                raw=download(key);kind="official HTTPS"
+            es=events(raw)
+            data[key]=raw;status[key]={"status":"parsed","input":kind,"url":URLS[key],"events":len(es),"sha256":hashlib.sha256(raw).hexdigest()}
+        except (OSError,ValueError) as ex:
+            status[key]={"status":"blocked","url":URLS[key],"error":type(ex).__name__,"detail":str(ex)[:250]}
+    return data,status
+def emit_json(path,report):
+    path.write_text(json.dumps(report,indent=2,ensure_ascii=True)+"\n")
+def generate_candidate(a):
+    now=dt.datetime.now(UTC)
+    a.output.mkdir(parents=True,exist_ok=True)
+    # Never leave a previously valid-looking payload after a failed refresh.
+    for name in ("candidate-payload.txt","candidate-report.json","feed-status.json"):
+        (a.output/name).unlink(missing_ok=True)
+    try:
+        m=json.loads(a.manifest.read_text())
+        render(m)
+        if now<parsed(m["reviewed"]) or now>=parsed(m["validUntil"]):
+            raise ValueError("reviewed baseline absent, future or expired; human review required")
+    except (OSError,ValueError,KeyError,TypeError) as ex:
+        report={"status":"BLOCKED_NO_CANDIDATE","reason":"baseline review failed","detail":str(ex)[:250]}
+        emit_json(a.output/"feed-status.json",report);print(json.dumps(report));return 2
+    feeds,health=collect({"bls":a.bls_file,"bea":a.bea_file},now)
+    status={"status":"BLOCKED_NO_CANDIDATE","checked_utc":iso(now),"feeds":health}
+    if len(feeds)!=len(URLS):
+        status["reason"]="one or more official feeds unavailable; no fallback or partial payload"
+        emit_json(a.output/"feed-status.json",status);print(json.dumps(status,indent=2));return 2
+    try:
+        payload,report=build(m,feeds)
+    except (ValueError,KeyError,TypeError) as ex:
+        status["reason"]="feed horizon or merged calendar validation failed";status["detail"]=str(ex)[:250]
+        emit_json(a.output/"feed-status.json",status);print(json.dumps(status,indent=2));return 2
+    report["input_health"]=health
+    status["status"]="CANDIDATE_REVIEW_REQUIRED"
+    emit_json(a.output/"feed-status.json",status)
+    emit_json(a.output/"candidate-report.json",report)
+    (a.output/"candidate-payload.txt").write_text(payload+"\n")
+    print(json.dumps(report,indent=2,ensure_ascii=True));return 0
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--selftest",action="store_true");p.add_argument("--manifest",type=Path,default=Path(__file__).parent/"reviewed_calendar.json");p.add_argument("--fetch",action="store_true");p.add_argument("--output",type=Path,default=Path("calendar-candidate"));a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--selftest",action="store_true");p.add_argument("--manifest",type=Path,default=Path(__file__).parent/"reviewed_calendar.json");p.add_argument("--fetch",action="store_true");p.add_argument("--bls-file",type=Path);p.add_argument("--bea-file",type=Path);p.add_argument("--output",type=Path,default=Path("calendar-candidate"));a=p.parse_args()
     if a.selftest:
         result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests))
         if not result.wasSuccessful():return 1
-    if a.fetch:
-        m=json.loads(a.manifest.read_text());now=dt.datetime.now(UTC)
-        if now<parsed(m["reviewed"]) or now>=parsed(m["validUntil"]):raise ValueError("reviewed baseline absent, future or expired; human review required")
-        feeds={k:download(k) for k in URLS}
-        payload,report=build(m,feeds)
-        a.output.mkdir(parents=True,exist_ok=True)
-        (a.output/"candidate-payload.txt").write_text(payload+"\n")
-        (a.output/"candidate-report.json").write_text(json.dumps(report,indent=2,ensure_ascii=True)+"\n")
-        print(json.dumps(report,indent=2,ensure_ascii=True))
+    if a.fetch:return generate_candidate(a)
+    if a.bls_file or a.bea_file:p.error("local inputs require --fetch")
     return 0
 if __name__=="__main__":sys.exit(main())
