@@ -1,0 +1,26 @@
+name: Ultimate evidence readiness gate (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/readiness/**'
+      - '.github/workflows/ultimate-readiness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Test readiness rules and assess current measured evidence
+        run: |
+          set -euo pipefail
+          python ultimate/readiness/gate.py ultimate/readiness/evidence.json --selftest | tee readiness.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultimate-readiness-report-NOT-LIVE-APPROVAL
+          path: readiness.txt

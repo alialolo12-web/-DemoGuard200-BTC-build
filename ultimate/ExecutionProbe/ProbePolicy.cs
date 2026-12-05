@@ -64,5 +64,12 @@ namespace cAlgo.Robots
             return risk>0&&risk<=maxStop+.11&&reward>0;
         }
         public static double EntrySlippage(bool buy,double requested,double filled,double pip) => (buy?filled-requested:requested-filled)/pip;
+        public static bool FillWithinLimits(bool buy,double requested,double fill,double pip,double units,double expectedUnits,double margin,double cap)
+        {
+            if(!double.IsFinite(requested)||!double.IsFinite(fill)||requested<=0||fill<=0||
+               !double.IsFinite(pip)||pip<=0||!double.IsFinite(units)||!double.IsFinite(expectedUnits)||
+               !double.IsFinite(margin)||!double.IsFinite(cap)||margin<=0||cap<=0)return false;
+            return units==expectedUnits&&units>0&&units<=MaxUnits&&margin<=cap+.02&&EntrySlippage(buy,requested,fill,pip)<=1.11;
+        }
     }
 }

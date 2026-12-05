@@ -92,7 +92,7 @@ namespace cAlgo.Robots
             var s=Snapshot();var own=Positions.FindAll(Label,SymbolName);
             if(Valid(Equity)){_peakEquity=Math.Max(_peakEquity,Equity);if(_peakEquity>0)_dd=Math.Max(_dd,1-Equity/_peakEquity);}
             double floating=own.Sum(x=>Math.Min(0,x.NetProfit));
-            if(!s.Valid||!Isolated()||!Valid(Equity)||Equity<=s.Floor||s.HardBreach||own.Any(x=>x.VolumeInUnits>ProbePolicy.MaxUnits||!x.StopLoss.HasValue||!x.TakeProfit.HasValue))
+            if(!s.Valid||!Isolated()||!Valid(Equity)||Equity<=s.Floor||s.HardBreach||own.Any(x=>x.VolumeInUnits>ProbePolicy.MaxUnits||!x.StopLoss.HasValue||!x.TakeProfit.HasValue||(_plannedStop>0&&!ProbePolicy.Protection(x.TradeType==TradeType.Buy,x.EntryPrice,x.StopLoss,x.TakeProfit,Symbol.PipSize,_plannedStop))))
                 _hard=true;
             if(s.DayBreach||!Valid(floating)||s.DayNet+floating<=-s.DailyLimit){_pausedDay=Server.Time.Date;_closeRequested=true;}
             if(_hard||(!EnableOrders&&own.Length>0)||own.Any(x=>ProbePolicy.ExitWindow(Server.Time,x.EntryTime))||Blackout())_closeRequested=true;
@@ -136,8 +136,14 @@ namespace cAlgo.Robots
             if(!TrendSignalRules.RiskAllows(budget,risk,margin,cap,spread,stop))
             {Print("PROBE_SKIP signal={0} risk={1:F3} budget={2:F3} margin={3:F3} cap={4:F3} spread={5:F3}",d,risk,budget,margin,cap,spread);return;}
             if(Account.IsLive||!EnableOrders||!Isolated()||Positions.Count>0||Blackout())return;
-            double requested=d>0?Symbol.Ask:Symbol.Bid;
-            if(!Valid(requested)||requested<=0)return;
+            double bid=Symbol.Bid,ask=Symbol.Ask;
+            double requested=d>0?ask:bid;
+            if(!Valid(bid)||!Valid(ask)||bid<=0||ask<bid)return;
+            // Refresh costs immediately before sending; do not rely on the earlier bar quote.
+            spread=(ask-bid)/Symbol.PipSize;
+            s=Snapshot();budget=s.Budget(Equity,0);risk=Symbol.AmountRisked(units,stop+spread+2)+.12*units/1000;
+            margin=Symbol.GetEstimatedMargin(side,units);cap=Math.Min(Math.Min(s.Balance,Equity)*.10,Account.FreeMargin*.49);
+            if(!ProbePolicy.Permit(Account.IsLive,EnableOrders,true,false,Positions.Count>0,Isolated(),_pausedDay==Server.Time.Date,s)||!ProbePolicy.EntryWindow(Server.Time)||Blackout()||!TrendSignalRules.RiskAllows(budget,risk,margin,cap,spread,stop))return;
             _sending=true;_openAttempts++;_plannedStop=stop;var timer=Stopwatch.StartNew();
             try
             {
@@ -153,8 +159,8 @@ namespace cAlgo.Robots
                 var p=result.Position;
                 Print("PROBE_FILL id={0} side={1} units={2} quote={3:F6} fill={4:F6} spread={5:F3} entrySlippagePips={6:F3} roundTripRequestMs={7:F1} estimatedRiskUSD={8:F3} estimatedMarginUSD={9:F3} actualMarginUSD={10:F3}",
                     p.Id,side,p.VolumeInUnits,requested,p.EntryPrice,spread,ProbePolicy.EntrySlippage(d>0,requested,p.EntryPrice,Symbol.PipSize),timer.Elapsed.TotalMilliseconds,risk,margin,p.Margin);
-                if(!ProbePolicy.Protection(d>0,p.EntryPrice,p.StopLoss,p.TakeProfit,Symbol.PipSize,_plannedStop)||p.VolumeInUnits!=units)
-                {_hard=true;_closeRequested=true;Print("PROBE PROTECTION MISMATCH: halt and attempt own close.");}
+                if(!ProbePolicy.Protection(d>0,p.EntryPrice,p.StopLoss,p.TakeProfit,Symbol.PipSize,_plannedStop)||!ProbePolicy.FillWithinLimits(d>0,requested,p.EntryPrice,Symbol.PipSize,p.VolumeInUnits,units,p.Margin,cap))
+                {_hard=true;_closeRequested=true;Print("PROBE FILL/PROTECTION MISMATCH: halt and attempt own close.");}
             }
             catch(Exception ex){_hard=true;_closeRequested=true;Print("PROBE EXCEPTION: {0}; halt; check History and Positions.",ex.GetType().Name);}
             finally{_sending=false;CheckRisk();}

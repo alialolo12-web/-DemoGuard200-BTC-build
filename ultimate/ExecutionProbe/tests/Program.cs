@@ -36,6 +36,13 @@ class Tests
         T(Math.Abs(ProbePolicy.EntrySlippage(false,1.1,1.0999,.0001)-1)<1e-8,"sell adverse slip");
         T(!ProbePolicy.EntryWindow(day.AddHours(9))&&!ProbePolicy.EntryWindow(day.AddDays(5)),"cutoff and weekend");
         T(ProbePolicy.ExitWindow(day.AddHours(2),day)&&!ProbePolicy.ExitWindow(day.AddMinutes(119),day),"time exit");
+        T(ProbePolicy.FillWithinLimits(true,1.1,1.1001,.0001,1000,1000,5.5,10),"buy fill within range");
+        T(!ProbePolicy.FillWithinLimits(true,1.1,1.1002,.0001,1000,1000,5.5,10),"buy fill excessive adverse slip");
+        T(!ProbePolicy.FillWithinLimits(false,1.1,1.0998,.0001,1000,1000,5.5,10),"sell fill excessive adverse slip");
+        T(ProbePolicy.FillWithinLimits(false,1.1,1.1002,.0001,1000,1000,5.5,10),"favorable slippage allowed");
+        T(!ProbePolicy.FillWithinLimits(true,1.1,1.1,.0001,2000,1000,5.5,10),"unexpected fill volume");
+        T(!ProbePolicy.FillWithinLimits(true,1.1,1.1,.0001,1000,1000,11,10),"margin mismatch");
+        T(!ProbePolicy.FillWithinLimits(true,1.1,1.1,.0001,1000,1000,double.NaN,10),"invalid actual margin");
         Console.WriteLine("ALL "+n+" execution-policy tests passed; synthetic only.");
     }
 }
