@@ -3,6 +3,7 @@
 import argparse,datetime as dt,importlib.util,json,math,statistics,sys
 from collections import defaultdict,Counter
 from pathlib import Path
+from period_score import period_score, selftest as period_selftest
 root=Path(__file__).resolve().parent.parent.parent/"audit"
 sys.path.insert(0,str(root/"v8-strategy-lab"))
 from lab import load,parse_time
@@ -57,7 +58,7 @@ def price(q,d,side):
     b,a,_=q
     if side=="entry":return a[1] if d>0 else b[1]
     return b[1] if d>0 else a[1]
-def simulate(data,rule,profile,cost):
+def simulate(data,rule,profile,cost,phase):
     slip,fee=v11.COSTS[cost]
     opens={};signals={};clock=set()
     for sym,(quotes,lo,hi,prepared) in data.items():
@@ -168,7 +169,10 @@ def simulate(data,rule,profile,cost):
     for s in list(positions):
         close(s,max(opens[s]),marks[s],"sample-end")
     profits=[z[2] for z in trades];wins=sum(x>0 for x in profits);g=sum(max(x,0) for x in profits);l=-sum(min(x,0) for x in profits)
-    return dict(n=len(trades),winPct=round(100*wins/len(trades),2) if trades else 0,
+    year=2023 if phase=="dev" else 2024
+    periods=period_score(trades,dt.date(year,2,1),dt.date(year,7,1),START)
+    assert abs(periods["totalNetUSD"]-sum(profits))<.011
+    return dict(periods=periods,n=len(trades),winPct=round(100*wins/len(trades),2) if trades else 0,
         pf=round(g/l,4) if l else None,netUSD=round(sum(profits),2),end=round(balance,2),
         sampledEquityDD=round(max_dd*100,2),conservativeBarDD=round(max(max_dd,worst_bound)*100,2),maxDaily=max_daily,maxConcurrent=max_open,
         maxLot=round(max_units/100000,2),medianLot=round(statistics.median(z[3] for z in trades)/100000,3) if trades else None,tradingDays=len(days),lotCounts=dict(sorted(lot_counts.items())),maxInitialOpenRiskUSD=round(max_risk,2),maxEstimatedMarginUSD=round(max_margin,2),
@@ -192,7 +196,7 @@ def selftest():
     assert floor(110)==105
     print("SELFTEST PASS: dynamic size, aggregate risk, margin, lot rounding, spread, drawdown floor, fixed control")
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--data",required=True);a=p.parse_args();selftest();allres={}
+    p=argparse.ArgumentParser();p.add_argument("--data",required=True);a=p.parse_args();selftest();period_selftest();allres={}
     for phase in ("dev","check"):
         data={}
         for sym in PAIRS:
@@ -206,8 +210,15 @@ def main():
             for cost in ("base","stress"):
                 allres[phase][rule][cost]={}
                 for profile in PROFILES:
-                    r=simulate(data,rule,profile,cost);allres[phase][rule][cost][profile]=r
-                    print("RESULT",phase,rule,cost,profile,json.dumps(r,separators=(",",":")))
+                    r=simulate(data,rule,profile,cost,phase);allres[phase][rule][cost][profile]=r
+                    print("RESULT",phase,rule,cost,profile,json.dumps({k:v for k,v in r.items() if k!="periods"},separators=(",",":")))
+                    p=r["periods"]
+                    print("PERIOD_SCORE",phase,rule,cost,profile,json.dumps({k:v for k,v in p.items() if k not in ("days","weeks")},separators=(",",":")))
+    for rule in RULES:
+        for profile in PROFILES:
+            runs=[allres[phase][rule][cost][profile] for phase in ("dev","check") for cost in ("base","stress")]
+            passed=all(r["periods"]["weeklyTargetMet"] and r["n"]>=100 and r["end"]>100 and r["conservativeBarDD"]<=30 for r in runs)
+            print("WEEKLY_RESEARCH_GATE",rule,profile,passed,"requires every phase/cost: >=80% profitable complete weeks, >=100 closed trades, net profit, <=30% modeled DD; not deployment approval")
     Path("portfolio-stress-results.json").write_text(json.dumps(allres,indent=2))
     print("DEMO STRESS ONLY: no new cBot, no profitability or deployment approval.")
 if __name__=="__main__":main()
