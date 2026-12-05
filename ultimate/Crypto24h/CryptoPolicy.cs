@@ -17,25 +17,25 @@ namespace cAlgo.Robots
     }
     public sealed class CryptoLedger
     {
-        public double Balance=100,Peak=100,DayStart=100,DayNet,WeekNet;
+        public double Opening,Balance,Peak,DayStart,DayNet,WeekNet;
         public int Today,Week,Total;
         public bool Valid=true,Hard,DayBreach;
     }
     public static class CryptoPolicy
     {
         public static readonly string[] Pairs={"BTCUSD","ETHUSD","SOLUSD"};
-        public const double ActualStart=200,VirtualStart=100,FeeReserve=.10;
+        public const double FeeReserve=.10;
         public const int MaxDaily=4,MaxWeekly=20;
         public static bool Finite(double x)=>double.IsFinite(x);
         public static bool Positive(double x)=>Finite(x)&&x>0;
         public static DateTime Monday(DateTime d)=>d.Date.AddDays(-(((int)d.DayOfWeek+6)%7));
-        public static double Floor(double peak)=>Math.Max(90,.90*peak);
+        public static double Floor(double peak)=>Positive(peak)?.90*peak:double.PositiveInfinity;
         // Historical opening baseline: do not erase pilot losses or permit later outside trades.
         public static bool TryOpeningBaseline(double seed,IEnumerable<CryptoDeal> prior,IEnumerable<DateTime> ownEntries,
             DateTime now,out double balance,out string signature)
         {
             balance=0;signature="";
-            if(!Finite(seed)||seed<VirtualStart)return false;
+            if(!Positive(seed))return false;
             var entries=ownEntries.ToArray();
             if(entries.Any(t=>t>now))return false;
             var rows=prior.OrderBy(x=>x.Close).ThenBy(x=>x.Id).ToArray();
@@ -44,16 +44,18 @@ namespace cAlgo.Robots
                 if(d.Id<=0||!ids.Add(d.Id)||string.IsNullOrWhiteSpace(d.Pair)||!Finite(d.Net)||!Positive(d.Units)||
                     d.Entry>d.Close||d.Close>now||(entries.Length>0&&d.Close>=boundary))return false;
             balance=seed+rows.Sum(x=>x.Net);
-            if(!Finite(balance)||balance<VirtualStart)return false;
+            if(!Positive(balance))return false;
             string R(double v)=>v.ToString("R",CultureInfo.InvariantCulture);
             var canonical=R(seed)+"|"+string.Join("|",rows.Select(d=>d.Id.ToString(CultureInfo.InvariantCulture)+","+
                 d.Pair+","+d.Entry.Ticks.ToString(CultureInfo.InvariantCulture)+","+d.Close.Ticks.ToString(CultureInfo.InvariantCulture)+","+R(d.Net)+","+R(d.Units)));
             signature=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
             return true;
         }
-        public static bool Reconciled(double opening,double virtualBalance,double actualBalance)
-            =>Finite(opening)&&opening>=VirtualStart&&Finite(virtualBalance)&&Finite(actualBalance)&&
-              Math.Abs(actualBalance-(opening+virtualBalance-VirtualStart))<=.02;
+        public static bool Reconciled(double replayedBalance,double actualBalance)
+            =>Positive(replayedBalance)&&Positive(actualBalance)&&Math.Abs(actualBalance-replayedBalance)<=.02;
+        // When the broker omits its original seed, this inference is not proof of hidden cash flows.
+        public static double InferredSeed(double balance,double closedNet)
+            =>Positive(balance)&&Finite(closedNet)?Math.Round(balance-closedNet,2,MidpointRounding.AwayFromZero):double.NaN;
         public static bool Binding(string requested,string actual,string m5,string m15,bool frames)
             =>Pairs.Contains(requested)&&requested==actual&&requested==m5&&requested==m15&&frames;
         public static bool SessionAllows(bool open,double minutesToClose)=>open&&Finite(minutesToClose)&&minutesToClose>5;
@@ -63,9 +65,11 @@ namespace cAlgo.Robots
         public static bool TimeExit(DateTime now,DateTime opened,bool market,double minutesToClose)
             =>now<opened||now.Date!=opened.Date||(now-opened).TotalMinutes>=120||
               (now.Hour==23&&now.Minute>=55)||!market||!Finite(minutesToClose)||minutesToClose<=2;
-        public static CryptoLedger Rebuild(IEnumerable<CryptoDeal> history,DateTime now)
+        public static CryptoLedger Rebuild(IEnumerable<CryptoDeal> history,DateTime now,double opening)
         {
-            var s=new CryptoLedger();var ids=new HashSet<int>();DateTime day=DateTime.MinValue;double daily=0,start=100;
+            var s=new CryptoLedger{Opening=opening,Balance=opening,Peak=opening,DayStart=opening};
+            if(!Positive(opening)){s.Valid=false;return s;}
+            var ids=new HashSet<int>();DateTime day=DateTime.MinValue;double daily=0,start=opening;
             foreach(var d in history.OrderBy(x=>x.Close).ThenBy(x=>x.Id))
             {
                 if(d.Id<=0||!ids.Add(d.Id)||!Pairs.Contains(d.Pair)||!Finite(d.Net)||!Positive(d.Units)||d.Entry>d.Close||d.Close>now)
