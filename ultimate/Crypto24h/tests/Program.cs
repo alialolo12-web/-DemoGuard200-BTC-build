@@ -49,7 +49,9 @@ class Tests
             T(Math.Abs(CryptoPolicy.Floor(x.Peak)-.9*balance)<1e-8,"scaled loss floor "+balance);
         }
         var a230=CryptoPolicy.Rebuild(Array.Empty<CryptoDeal>(),sat,230);
-        T(Math.Abs(CryptoPolicy.Budget(a230,225,.01)-2.25)<1e-8,"lower equity reduces budget");
+        T(Math.Abs(CryptoPolicy.Budget(a230,229,.01)-2.29)<1e-8,"lower equity reduces percentage budget");
+        T(Math.Abs(CryptoPolicy.Budget(a230,225,.01)-1.90)<1e-8,"daily loss headroom is stricter than percentage budget");
+        T(CryptoPolicy.Budget(a230,223,.01)==0,"no new risk after daily headroom exhausted");
         T(CryptoPolicy.MarginRoom(a230,230,1)==.4,"free margin constrains size");
         T(CryptoPolicy.InferredSeed(203.44,3.44)==200,"infer original seed from previous closed profit");
         T(CryptoPolicy.InferredSeed(230,0)==230,"no fixed seed when no deposit visible");
