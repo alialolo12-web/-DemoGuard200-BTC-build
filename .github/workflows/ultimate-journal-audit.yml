@@ -1,0 +1,19 @@
+name: Ultimate private Journal audit fixtures (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/telemetry/**'
+      - '.github/workflows/ultimate-journal-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: python ultimate/telemetry/audit_journal.py --selftest
