@@ -36,7 +36,8 @@ namespace cAlgo.Robots
         private int _fillCount,_rejectCount;
         private string _initialWithdrawalKey="";
         private bool _fundingReview;
-        private double _flatSince=-1,_observedWithdrawn;
+        private readonly WithdrawalFlatClock _withdrawalFlatClock=new WithdrawalFlatClock();
+        private double _observedWithdrawn;
         private string _lastWithdrawalState="";
         [Parameter("Enable diagnostic DEMO orders",DefaultValue=false)]
         public bool EnableOrders {get;set;}
@@ -84,12 +85,14 @@ namespace cAlgo.Robots
             double elapsed=_clock.Elapsed.TotalSeconds;
             bool flat=Positions.Count==0&&PendingOrders.Count==0&&!_sending&&_close.Count==0&&
                 s.Valid&&Math.Abs(Account.Balance-Account.Equity)<=.02;
-            if(!flat)_flatSince=-1;else if(_flatSince<0)_flatSince=elapsed;
-            bool ready=PortfolioPolicy.WithdrawalReady(Account.IsLive,WithdrawalMaintenance,PortfolioPolicy.WeekendWindow(Server.Time),s.Valid,
-                _hard||_fundingReview,_sending,Positions.Count,PendingOrders.Count,Account.Balance,Account.Equity,
-                flat?elapsed-_flatSince:0);
+            bool requestWindow=PortfolioPolicy.WithdrawalRequestWindow(Server.Time);
+            bool eligible=flat&&WithdrawalMaintenance&&requestWindow&&!_hard&&!_fundingReview&&!Account.IsLive;
+            double stable=_withdrawalFlatClock.Observe(elapsed,eligible);
+            bool ready=PortfolioPolicy.WithdrawalReady(Account.IsLive,WithdrawalMaintenance,requestWindow,s.Valid,
+                _hard||_fundingReview,_sending,Positions.Count,PendingOrders.Count,Account.Balance,Account.Equity,stable);
             string state=ready?"FLAT_READY_FOR_MANUAL_REVIEW":_fundingReview?"SETTLEMENT_REVIEW_REQUIRED":
                 PortfolioPolicy.WeekendWindow(Server.Time)&&!WithdrawalMaintenance?"WEEKEND_PAUSE_ENABLE_MAINTENANCE_BEFORE_REQUEST":
+                WithdrawalMaintenance&&!requestWindow?"MAINTENANCE_WAITING_FOR_UAE_WEEKEND_OR_CONFIRMED_SETTLEMENT":
                 FundingPaused?"WAITING_FOR_FLAT_OR_RECONCILIATION":"NORMAL";
             if(state!=_lastWithdrawalState)
             {
