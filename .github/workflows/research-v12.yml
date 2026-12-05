@@ -1,0 +1,98 @@
+name: V12 sequential tick execution audit (NO ORDERS)
+on:
+  push:
+    branches: ['research/eurusd-v12-tick-lab']
+    paths:
+      - 'audit/v12-tick-lab/**'
+      - '.github/workflows/research-v12.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quotes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {phase: dev, from: '2024-03-04', to: '2024-03-11'}
+          - {phase: dev, from: '2024-03-11', to: '2024-03-18'}
+          - {phase: dev, from: '2024-03-18', to: '2024-03-25'}
+          - {phase: dev, from: '2024-03-25', to: '2024-04-01'}
+          - {phase: check, from: '2025-12-01', to: '2025-12-08'}
+          - {phase: check, from: '2025-12-08', to: '2025-12-15'}
+          - {phase: check, from: '2025-12-15', to: '2025-12-22'}
+          - {phase: check, from: '2025-12-22', to: '2025-12-29'}
+    steps:
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Download actual EURUSD historical bid/ask tick quotes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          timeout 300 npx --yes dukascopy-node@1.52.0 -i eurusd -from "${{ matrix.from }}" -to "${{ matrix.to }}" -t tick -f csv -dir data -fn "${{ matrix.phase }}-${{ matrix.from }}"
+          sha256sum data/*.csv
+          test "$(find data -name '*.csv' | wc -l)" -eq 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v12-ticks-${{ matrix.phase }}-${{ matrix.from }}
+          path: data/*.csv
+          if-no-files-found: error
+          retention-days: 3
+  replay:
+    needs: quotes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        phase: [dev, check]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: pip install numpy==1.26.4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: v12-ticks-${{ matrix.phase }}-*
+          path: data
+          merge-multiple: true
+      - name: Replay fixed rules on sequential bid and ask ticks
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum data/*.csv | tee tick-sha256.txt
+          python audit/v12-tick-lab/lab.py --data data --phase "${{ matrix.phase }}" | tee tick-results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v12-results-${{ matrix.phase }}
+          path: |
+            tick-results.txt
+            tick-sha256.txt
+            ${{ matrix.phase }}-results.json
+          if-no-files-found: error
+  report:
+    needs: replay
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: v12-results-*
+          path: reports
+      - name: Report cross-window diagnostic (no deployment)
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p={x.stem.split('-')[0]:json.loads(x.read_text()) for x in Path('reports').rglob('*-results.json')}
+          def gate(r):
+              a,b=r['base'],r['stress']
+              return all(x['n']>=100 and x['meanR']>0 and x['dd']<=15 and x['positiveWeeks']>=3 for x in (a,b)) and a['pf']>=1.2 and b['pf']>=1.05
+          for n in p['dev']['results']:
+              print('SUMMARY',n,json.dumps({k:p[k]['results'][n] for k in p},separators=(',',':')))
+          passed=[n for n in p['dev']['results'] if all(gate(p[k]['results'][n]) for k in p)]
+          print('TOTAL_TICKS',sum(x['ticks'] for x in p.values()))
+          print('DIAGNOSTIC_GATE',passed or 'NONE')
+          print('NO DEPLOYMENT: not broker validated.')
+          PY
