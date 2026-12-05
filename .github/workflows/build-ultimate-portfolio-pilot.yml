@@ -24,6 +24,9 @@ jobs:
           grep -n 'Account.IsLive' ultimate/PortfolioPilot/UltimateTradingRobot_PortfolioPilot.cs
           grep -n 'DefaultValue=false' ultimate/PortfolioPilot/UltimateTradingRobot_PortfolioPilot.cs
           grep -n 'ExecuteMarketRangeOrder(side,sym.Name,a.Units,1.0' ultimate/PortfolioPilot/UltimateTradingRobot_PortfolioPilot.cs
+          grep -n 'MarketData.GetBars(TimeFrame.Minute5,n),M15=MarketData.GetBars(TimeFrame.Minute15,n)' ultimate/PortfolioPilot/UltimateTradingRobot_PortfolioPilot.cs
+          grep -n 'c.Symbol.Tick+=OnSymbolTick' ultimate/PortfolioPilot/UltimateTradingRobot_PortfolioPilot.cs
+          grep -n '_contexts.Values.Select(c=>Scan(c,now))' ultimate/PortfolioPilot/UltimateTradingRobot_PortfolioPilot.cs
           ! grep -En 'ExecuteMarketOrder|PlaceLimitOrder|PlaceStopOrder|AccessRights.FullAccess|HttpClient' ultimate/PortfolioPilot/*.cs
       - name: Compile cTrader portfolio diagnostic
         run: dotnet build ultimate/PortfolioPilot/UltimateTradingRobot_PortfolioPilot.csproj -c Release -p:AlgoPublish=false

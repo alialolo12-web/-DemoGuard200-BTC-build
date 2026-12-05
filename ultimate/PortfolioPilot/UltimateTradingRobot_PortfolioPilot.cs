@@ -20,6 +20,8 @@ namespace cAlgo.Robots
             public AverageTrueRange Atr;
             public FeedGuard Feed=new FeedGuard();
             public DateTime Decision=DateTime.MinValue,LastClose=DateTime.MinValue;
+            public long ValidTicks,ScannedBars,Signals,Fills;
+            public string LastFeedStatus="";
         }
         private sealed class Candidate
         {
@@ -30,6 +32,7 @@ namespace cAlgo.Robots
         private readonly HashSet<int> _close=new HashSet<int>();
         private readonly Stopwatch _clock=Stopwatch.StartNew();
         private bool _ready,_hard,_sending;
+        private double _lastPairReport=-1;
         private DateTime _paused=DateTime.MinValue,_lastReport=DateTime.MinValue;
         private CalendarGate _calendar,_compiled;
         private double _peakEq,_dd;
@@ -145,13 +148,17 @@ namespace cAlgo.Robots
                     if(sym==null||sym.Name!=n||!PortfolioPolicy.Finite(sym.PipSize)||Math.Abs(sym.PipSize-.0001)>1e-10||
                         sym.VolumeInUnitsMin<=0||sym.VolumeInUnitsMin>PortfolioPolicy.MaxUnits||sym.VolumeInUnitsStep<1)throw new InvalidOperationException("unsupported exact symbol "+n);
                     var c=new Context{Symbol=sym,M5=MarketData.GetBars(TimeFrame.Minute5,n),M15=MarketData.GetBars(TimeFrame.Minute15,n)};
+                    if(c.M5==null||c.M15==null||!PortfolioPolicy.SymbolBindingValid(n,sym.Name,c.M5.SymbolName,c.M15.SymbolName,
+                        c.M5.TimeFrame==TimeFrame.Minute5,c.M15.TimeFrame==TimeFrame.Minute15))
+                        throw new InvalidOperationException("symbol or timeframe binding mismatch: "+n);
+                    Print("PAIR_SETUP symbol={0} m5Symbol={1} m15Symbol={2} m5Bars={3} m15Bars={4} minUnits={5} stepUnits={6}",n,c.M5.SymbolName,c.M15.SymbolName,c.M5.Count,c.M15.Count,sym.VolumeInUnitsMin,sym.VolumeInUnitsStep);
                     c.F=Indicators.ExponentialMovingAverage(c.M5.ClosePrices,9);c.S=Indicators.ExponentialMovingAverage(c.M5.ClosePrices,20);
                     c.TF=Indicators.ExponentialMovingAverage(c.M15.ClosePrices,20);c.TS=Indicators.ExponentialMovingAverage(c.M15.ClosePrices,50);
                     c.Atr=Indicators.AverageTrueRange(c.M15,14,MovingAverageType.WilderSmoothing);
                     _contexts.Add(n,c);
                 }
             }
-            catch(Exception ex){Print("BLOCKED: market setup failed ({0}); no orders.",ex.GetType().Name);Stop();return;}
+            catch(Exception ex){Print("BLOCKED: market setup failed ({0}): {1}; all three exact pairs required, no orders.",ex.GetType().Name,ex.Message);Stop();return;}
             var own=Own();var s=Ledger();
             if(!s.Valid||!Isolated(own)){Print("BLOCKED: isolated USD 200 demo and own history required. Check existing positions manually.");Stop();return;}
             _compiled=CompiledCalendar.Create();_calendar=_compiled;
@@ -169,6 +176,8 @@ namespace cAlgo.Robots
             _peakEq=Math.Max(s.Peak,Equity)+s.Withdrawn;
             foreach(var c in _contexts.Values)c.Symbol.Tick+=OnSymbolTick;
             Positions.Closed+=OnClosed;_ready=true;Timer.Start(1);
+            Print("PORTFOLIO_MULTI_SYMBOL chart={0} chartFrame={1} managedPairs={2} | one DEMO instance only; chart selection does NOT limit managed pairs.",SymbolName,TimeFrame,string.Join(",",PortfolioPolicy.Pairs));
+            ReportPairs(true);
             Print("ULTIMATE PORTFOLIO PILOT | DEMO diagnostic only | enabled={0} | perEntry={1:F1}% shared=15% daily=15% | max 3 concurrent, 20/day, 100/week | reference signal known weak | calendar expiry={2:yyyy-MM-dd HH:mm} UTC",EnableOrders,RiskPercent,_calendar.ValidUntil);
             Print("One isolated instance only. No persistent floating loss latch; recovered own positions are closed when fresh. Risk estimates and gap fills not guaranteed. No verified profitability or full news feed.");
             Report(s);
@@ -178,9 +187,35 @@ namespace cAlgo.Robots
             if(!_ready)return;
             if(Account.IsLive){Stop();return;}
             if(!_contexts.TryGetValue(e.SymbolName,out var c))return;
-            c.Feed.Observe(Server.Time,_clock.Elapsed.TotalSeconds,e.Bid,e.Ask,c.Symbol.PipSize);
+            if(c.Feed.Observe(Server.Time,_clock.Elapsed.TotalSeconds,e.Bid,e.Ask,c.Symbol.PipSize))
+            {
+                if(c.ValidTicks<long.MaxValue)c.ValidTicks++;
+                if(c.ValidTicks==1)Print("PAIR_FIRST_QUOTE symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z",e.SymbolName,Server.Time);
+            }
             if(c.Feed.ConsumeRecoveryExit())
                 foreach(var p in Own().Where(p=>p.SymbolName==e.SymbolName))_close.Add(p.Id);
+        }
+        private void ReportPairs(bool force=false)
+        {
+            double elapsed=_clock.Elapsed.TotalSeconds;
+            bool periodic=force||_lastPairReport<0||elapsed-_lastPairReport>=300;
+            if(periodic)_lastPairReport=elapsed;
+            int readyCount=0;
+            foreach(var pair in PortfolioPolicy.Pairs)
+            {
+                var c=_contexts[pair];
+                bool healthy=c.Feed.CanEnter(elapsed,out var feedReason);
+                bool history=PortfolioPolicy.HistoryReady(c.M5.Count,c.M15.Count);
+                string state=PortfolioPolicy.PairFeedStatus(c.ValidTicks>0,c.Feed.Fresh(elapsed),history,healthy);
+                if(state=="MARKET_DATA_READY")readyCount++;
+                if(periodic||state!=c.LastFeedStatus)
+                {
+                    c.LastFeedStatus=state;
+                    Print("PAIR_STATUS symbol={0} state={1} validTicks={2} m5Bars={3} m15Bars={4} scannedBars={5} signals={6} fills={7} | {8}",pair,state,c.ValidTicks,c.M5.Count,c.M15.Count,c.ScannedBars,c.Signals,c.Fills,feedReason);
+                }
+            }
+            if(periodic)
+                Print("PORTFOLIO_DATA_STATUS ready={0}/3 ordersEnabled={1} sessionOpen={2} calendarClear={3} fundingPaused={4} hardStop={5} | data readiness is not a trade or profit guarantee.",readyCount,EnableOrders,PortfolioPolicy.EntryWindow(Server.Time),!CalendarBlocked(5),FundingPaused,_hard);
         }
         private void OnClosed(PositionClosedEventArgs e)
         {
@@ -221,17 +256,19 @@ namespace cAlgo.Robots
         }
         private Candidate Scan(Context c,DateTime now)
         {
-            if(!c.Feed.CanEnter(_clock.Elapsed.TotalSeconds,out _)||c.M5.Count<102||c.M15.Count<101)return null;
+            if(!c.Feed.CanEnter(_clock.Elapsed.TotalSeconds,out _)||!PortfolioPolicy.HistoryReady(c.M5.Count,c.M15.Count))return null;
             int i=c.M5.Count-2;var decision=c.M5.OpenTimes[i].AddMinutes(5);
             if(decision<=c.Decision||(now-decision).TotalSeconds<0||(now-decision).TotalSeconds>30||c.M5.OpenTimes.LastValue!=decision||
                 c.M5.OpenTimes[i]-c.M5.OpenTimes[i-1]!=TimeSpan.FromMinutes(5))return null;
             c.Decision=decision;
+            if(c.ScannedBars<long.MaxValue)c.ScannedBars++;
             int j=TrendSignalRules.ClosedTrendIndex(c.M15.Count,k=>c.M15.OpenTimes[k],decision);
             if(j<100||decision-c.M15.OpenTimes[j].AddMinutes(15)>=TimeSpan.FromMinutes(15))return null;
             string why;int d=TrendSignalRules.Direction(c.TF.Result[j],c.TS.Result[j],c.M15.ClosePrices[j],c.F.Result[i],c.S.Result[i],c.F.Result[i-1],
                 c.M5.OpenPrices[i],c.M5.ClosePrices[i],c.M5.ClosePrices[i-1],c.M5.HighPrices[i-1],c.M5.LowPrices[i-1],out why);
             double atr=c.Atr.Result[j]/c.Symbol.PipSize,spread=(c.Symbol.Ask-c.Symbol.Bid)/c.Symbol.PipSize;
             if(d==0||!PortfolioPolicy.Finite(atr)||atr<=0||!PortfolioPolicy.Finite(spread)||spread<0)return null;
+            if(c.Signals<long.MaxValue)c.Signals++;
             return new Candidate{C=c,D=d,Stop=Math.Max(5,1.5*atr),Spread=spread,Time=decision};
         }
         private void TryEntry(Candidate x)
@@ -279,6 +316,13 @@ namespace cAlgo.Robots
                 sw.Stop();
                 if(!result.IsSuccessful||result.Position==null){_rejectCount++;_paused=Server.Time.Date;Print("PORTFOLIO_REJECT symbol={0} error={1} elapsedMs={2:F1}; pause day",sym.Name,result.Error,sw.Elapsed.TotalMilliseconds);return;}
                 var p=result.Position;_planned[p.Id]=x.Stop;_fillCount++;
+                if(!PortfolioPolicy.ExecutionIdentityValid(sym.Name,p.SymbolName,p.TradeType==side,p.Label==Label))
+                {
+                    _hard=true;_close.Add(p.Id);
+                    Print("PORTFOLIO FILL/PROTECTION MISMATCH: requested={0} actual={1}; stop and inspect account positions manually.",sym.Name,p.SymbolName);
+                    return;
+                }
+                if(x.C.Fills<long.MaxValue)x.C.Fills++;
                 double signedSlip=(x.D>0?p.EntryPrice-requested:requested-p.EntryPrice)/sym.PipSize;
                 Print("PORTFOLIO_FILL id={0} symbol={1} side={2} units={3} ref={4:F6} fill={5:F6} spread={6:F3} estimatedRiskUSD={7:F3} actualMarginUSD={8:F3} elapsedMs={9:F1} utc={10:yyyy-MM-ddTHH:mm:ss}Z slippagePips={11:F3} stopPips={12:F3} budgetUSD={13:F3} marginRoomUSD={14:F3}",p.Id,sym.Name,side,p.VolumeInUnits,requested,p.EntryPrice,spread,a.Risk,p.Margin,sw.Elapsed.TotalMilliseconds,p.EntryTime,signedSlip,x.Stop,budget,room);
                 if(!PortfolioPolicy.FillSafe(x.D>0,requested,p.EntryPrice,p.StopLoss,p.TakeProfit,sym.PipSize,x.Stop,p.VolumeInUnits,a.Units,p.Margin,room))
@@ -302,7 +346,9 @@ namespace cAlgo.Robots
         {
             if(!_ready)return;
             if(Account.IsLive){Stop();return;}
-            Manage();if(_hard||!_ready||_sending||FundingPaused||_paused==Server.Time.Date||CalendarBlocked(5)||!PortfolioPolicy.EntryWindow(Server.Time))return;
+            Manage();if(!_ready)return;
+            ReportPairs();
+            if(_hard||_sending||FundingPaused||_paused==Server.Time.Date||CalendarBlocked(5)||!PortfolioPolicy.EntryWindow(Server.Time))return;
             var now=Server.Time;var candidates=_contexts.Values.Select(c=>Scan(c,now)).Where(x=>x!=null).OrderBy(x=>x.Spread/x.Stop).ThenBy(x=>x.C.Symbol.Name).ToArray();
             foreach(var x in candidates)
             {

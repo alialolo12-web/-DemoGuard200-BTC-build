@@ -60,6 +60,14 @@ namespace cAlgo.Robots
         public static readonly string[] Pairs={"EURUSD","GBPUSD","AUDUSD"};
         public const double ActualStart=200,VirtualStart=100,MaxUnits=20000,MarginFraction=.60,SharedRisk=.15,DayRisk=.15;
         public const int MaxOpen=3,MaxDaily=20,MaxWeekly=100;
+        // Keep exact broker symbol identity and independent M5/M15 series; never silently fall back to chart data.
+        public static bool SymbolBindingValid(string expected,string resolved,string m5Symbol,string m15Symbol,bool m5Frame,bool m15Frame)
+            =>Pairs.Contains(expected)&&expected==resolved&&expected==m5Symbol&&expected==m15Symbol&&m5Frame&&m15Frame;
+        public static bool HistoryReady(int m5,int m15)=>m5>=102&&m15>=101;
+        public static bool ExecutionIdentityValid(string expected,string actual,bool directionMatches,bool labelMatches)
+            =>Pairs.Contains(expected)&&expected==actual&&directionMatches&&labelMatches;
+        public static string PairFeedStatus(bool seen,bool fresh,bool history,bool healthy)
+            =>!seen?"WAITING_FOR_QUOTES":!fresh?"STALE_QUOTES":!history?"WAITING_FOR_HISTORY":!healthy?"QUOTE_WARMUP_OR_QUARANTINE":"MARKET_DATA_READY";
         public static bool Finite(double x)=>double.IsFinite(x);
         public static DateTime Monday(DateTime t)=>t.Date.AddDays(-(((int)t.DayOfWeek+6)%7));
         public static double Floor(double peak)=>Math.Max(75,.75*peak);

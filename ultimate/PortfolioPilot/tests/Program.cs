@@ -8,6 +8,24 @@ class Tests
     {
         var t=new DateTime(2026,12,7,10,0,0,DateTimeKind.Utc);
         PortfolioDeal D(int id,double pnl,int day=0,double u=1000)=>new PortfolioDeal(id,"EURUSD",t.AddDays(day).AddMinutes(-2),t.AddDays(day).AddMinutes(-1),pnl,u);
+        foreach(var pair in PortfolioPolicy.Pairs)
+        {
+            T(PortfolioPolicy.SymbolBindingValid(pair,pair,pair,pair,true,true),"independent data binding "+pair);
+            T(PortfolioPolicy.ExecutionIdentityValid(pair,pair,true,true),"correct order identity "+pair);
+        }
+        T(!PortfolioPolicy.SymbolBindingValid("GBPUSD","GBPUSD","EURUSD","GBPUSD",true,true),"wrong chart series blocked");
+        T(!PortfolioPolicy.SymbolBindingValid("AUDUSD","AUDUSD","AUDUSD","AUDUSD",true,false),"wrong timeframe blocked");
+        T(!PortfolioPolicy.SymbolBindingValid("GBPUSD","GBPUSD.a","GBPUSD.a","GBPUSD.a",true,true),"unverified symbol suffix blocked");
+        T(!PortfolioPolicy.SymbolBindingValid("USDJPY","USDJPY","USDJPY","USDJPY",true,true),"unconfigured symbol blocked");
+        T(!PortfolioPolicy.ExecutionIdentityValid("AUDUSD","EURUSD",true,true),"incorrect filled symbol blocked");
+        T(!PortfolioPolicy.ExecutionIdentityValid("AUDUSD","AUDUSD",false,true),"incorrect filled direction blocked");
+        T(!PortfolioPolicy.ExecutionIdentityValid("AUDUSD","AUDUSD",true,false),"incorrect filled label blocked");
+        T(PortfolioPolicy.HistoryReady(102,101)&&!PortfolioPolicy.HistoryReady(101,101)&&!PortfolioPolicy.HistoryReady(102,100),"history minimum per pair");
+        T(PortfolioPolicy.PairFeedStatus(false,false,true,false)=="WAITING_FOR_QUOTES","weekend no quotes not ready");
+        T(PortfolioPolicy.PairFeedStatus(true,false,true,false)=="STALE_QUOTES","stale pair not ready");
+        T(PortfolioPolicy.PairFeedStatus(true,true,false,true)=="WAITING_FOR_HISTORY","history pending");
+        T(PortfolioPolicy.PairFeedStatus(true,true,true,false)=="QUOTE_WARMUP_OR_QUARANTINE","warmup is not ready");
+        T(PortfolioPolicy.PairFeedStatus(true,true,true,true)=="MARKET_DATA_READY","data ready not execution proof");
         var s=PortfolioPolicy.Rebuild(Array.Empty<PortfolioDeal>(),t);
         T(s.Valid&&s.Balance==100&&s.Peak==100,"fresh ledger");
         T(PortfolioPolicy.Budget(s,100,0,0,.10)==10,"10 USD budget");
