@@ -93,7 +93,7 @@ def iso(t):return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 def compact(t):return t.strftime("%Y%m%d%H%M")
 def parsed(s):return parse(s).replace(tzinfo=UTC)
 def build(manifest,feeds):
-    # Existing manifest validation checks six named official domains, event windows and <=7-day review lifetime.
+    # Existing manifest validation checks six or ten named official domains, event windows and <=7-day review lifetime.
     render(manifest)
     review,start,end=map(parsed,(manifest["reviewed"],manifest["validFrom"],manifest["validUntil"]))
     if any(t.second or t.microsecond for t in (review,start,end)):raise ValueError("minute precision required")
@@ -125,7 +125,7 @@ def build(manifest,feeds):
     if not 1<=len(merged)<=200:raise ValueError("calendar window count")
     payload="|".join(["UTRCAL1",compact(review),compact(start),compact(end)]+[compact(a)+","+compact(b) for a,b in merged])
     if len(payload)>5500:raise ValueError("calendar payload too long")
-    return payload,{"status":"CANDIDATE_REVIEW_REQUIRED","warning":"Only BLS and BEA are fetched; Fed/ECB/Eurostat/Census are manually reviewed baseline. No autonomous source or trading approval.","review_anchor":iso(review),"valid_from":iso(start),"valid_until":iso(end),"feeds":stats,"added_source_events":details,"merged_windows":[{"start":iso(a),"end":iso(b)} for a,b in merged],"payload_sha256":hashlib.sha256(payload.encode()).hexdigest()}
+    return payload,{"status":"CANDIDATE_REVIEW_REQUIRED","warning":"Only BLS and BEA are fetched; remaining official sources (including UK/Australia for schema 2) are manually reviewed baseline. No autonomous source or trading approval.","review_anchor":iso(review),"valid_from":iso(start),"valid_until":iso(end),"feeds":stats,"added_source_events":details,"merged_windows":[{"start":iso(a),"end":iso(b)} for a,b in merged],"payload_sha256":hashlib.sha256(payload.encode()).hexdigest()}
 def fixture(events_):
     return ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"+"".join("BEGIN:VEVENT\r\nUID:"+str(i)+"\r\nSUMMARY:"+name+"\r\n"+t+"\r\nEND:VEVENT\r\n" for i,(name,t) in enumerate(events_))+"END:VCALENDAR\r\n").encode()
 class Tests(unittest.TestCase):
@@ -159,12 +159,26 @@ class Tests(unittest.TestCase):
     def test_reject(self):
         for data in (b"<html>denied</html>",fixture([("bad","DTSTART:20261210T083000")]),fixture([("bad","DTSTART:20261210T133000Z\r\nRRULE:FREQ=DAILY")])):
             with self.assertRaises(ValueError):events(data)
+    def test_portfolio_source_scope(self):
+        from copy import deepcopy
+        m=json.loads((Path(__file__).parent/"reviewed_calendar.json").read_text())
+        self.assertEqual(m["schema"],2)
+        self.assertIn("PortfolioSourcesReviewed=true",render(m))
+        for key in ("ons","boe","abs","rba"):
+            x=deepcopy(m);del x["sources"][key]
+            with self.assertRaises(ValueError):render(x)
+        x=deepcopy(m);x["sources"]["rba"]="https://unverified.example/calendar"
+        with self.assertRaises(ValueError):render(x)
+        x=deepcopy(m);x["schema"]=1
+        for key in ("ons","boe","abs","rba"):del x["sources"][key]
+        x["windows"]=[w for w in x["windows"] if all(k in x["sources"] for k in w["sources"])]
+        self.assertIn("PortfolioSourcesReviewed=false",render(x))
     def test_union(self):
         m=json.loads((Path(__file__).parent/"reviewed_calendar.json").read_text())
         es=[("test","DTSTART:202611%02dT130000Z"%i) for i in range(1,11)]+[("new","DTSTART:20261208T100000Z"),("later","DTSTART:20261215T130000Z")]
         data=fixture(es);payload,r=build(m,{k:data for k in URLS})
         self.assertIn("202612080915,202612081100",payload)
-        self.assertIn("202612070000,202612080000",payload)
+        self.assertIn("202612070000,202612080130",payload) # adjacent ABS window merges with all-day baseline
         self.assertEqual(r["status"],"CANDIDATE_REVIEW_REQUIRED")
         with self.assertRaises(ValueError):build(m,{"bls":fixture(es[:-1]),"bea":data})
 def collect(files,now):
