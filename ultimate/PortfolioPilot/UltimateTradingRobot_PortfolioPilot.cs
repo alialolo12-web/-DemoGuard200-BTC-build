@@ -33,13 +33,20 @@ namespace cAlgo.Robots
         private DateTime _paused=DateTime.MinValue,_lastReport=DateTime.MinValue;
         private CalendarGate _calendar,_compiled;
         private double _peakEq,_dd;
-        private int _fillCount,_rejectCount;
+        private int _fillCount,_rejectCount,_initialWithdrawals;
+        private bool _fundingReview;
+        private double _flatSince=-1,_observedWithdrawn;
+        private string _lastWithdrawalState="";
         [Parameter("Enable diagnostic DEMO orders",DefaultValue=false)]
         public bool EnableOrders {get;set;}
         [Parameter("Risk per trade (%) diagnostic",DefaultValue=5.0,MinValue=0.5,MaxValue=10.0,Step=0.5)]
         public double RiskPercent {get;set;}
         [Parameter("Reviewed restart",DefaultValue=false)]
         public bool ReviewedRestart {get;set;}
+        [Parameter("Pause for manual withdrawal",DefaultValue=false)]
+        public bool WithdrawalMaintenance {get;set;}
+        [Parameter("Reviewed settled withdrawals",DefaultValue=false)]
+        public bool ReviewedWithdrawals {get;set;}
         [Parameter("Reviewed calendar payload",DefaultValue="")]
         public string CalendarPayload {get;set;}
         private double Equity=>PortfolioPolicy.VirtualStart+Account.Equity-PortfolioPolicy.ActualStart;
@@ -49,9 +56,43 @@ namespace cAlgo.Robots
         private PortfolioLedger Ledger()
         {
             var h=History.Where(x=>x.Label==Label&&PortfolioPolicy.Pairs.Contains(x.SymbolName)).ToArray();
-            var s=PortfolioPolicy.Rebuild(h.Select(x=>new PortfolioDeal(x.PositionId,x.SymbolName,x.EntryTime,x.ClosingTime,x.NetProfit,x.VolumeInUnits)),Server.Time);
+            PortfolioLedger s;
+            try
+            {
+                var movements=new List<CashMovement>();
+                foreach(var tx in Transactions)
+                {
+                    int kind=tx.Type==TransactionType.Deposit?1:tx.Type==TransactionType.Withdrawal?-1:0;
+                    movements.Add(new CashMovement(tx.Id,tx.Time,kind,tx.Amount,tx.Balance,tx.Equity));
+                }
+                s=PortfolioPolicy.Rebuild(h.Select(x=>new PortfolioDeal(x.PositionId,x.SymbolName,x.EntryTime,x.ClosingTime,x.NetProfit,x.VolumeInUnits)),
+                    movements,Server.Time,Positions.Select(p=>p.EntryTime));
+            }
+            catch(Exception){s=new PortfolioLedger{Valid=false};}
             if(h.Length!=History.Count||!PortfolioPolicy.Finite(Account.Balance)||Math.Abs(Account.Balance-(PortfolioPolicy.ActualStart+s.Balance-PortfolioPolicy.VirtualStart))>.02)s.Valid=false;
             return s;
+        }
+        private bool FundingPaused=>WithdrawalMaintenance||_fundingReview||PortfolioPolicy.WeekendWindow(Server.Time);
+        private void ReviewFunding(PortfolioLedger s)
+        {
+            if(PortfolioPolicy.FundingReviewNeeded(_initialWithdrawals,s.Withdrawals,ReviewedWithdrawals)||Math.Abs(_observedWithdrawn-s.Withdrawn)>.005)
+                _fundingReview=true;
+        }
+        private void WithdrawalStatus(PortfolioLedger s)
+        {
+            double elapsed=_clock.Elapsed.TotalSeconds;
+            bool flat=Positions.Count==0&&PendingOrders.Count==0&&!_sending&&_close.Count==0&&
+                s.Valid&&Math.Abs(Account.Balance-Account.Equity)<=.02;
+            if(!flat)_flatSince=-1;else if(_flatSince<0)_flatSince=elapsed;
+            bool ready=PortfolioPolicy.WithdrawalReady(Account.IsLive,WithdrawalMaintenance,PortfolioPolicy.WeekendWindow(Server.Time),s.Valid,
+                _hard||_fundingReview,_sending,Positions.Count,PendingOrders.Count,Account.Balance,Account.Equity,
+                flat?elapsed-_flatSince:0);
+            string state=ready?"FLAT_READY_FOR_MANUAL_REVIEW":_fundingReview?"SETTLEMENT_REVIEW_REQUIRED":FundingPaused?"WAITING_FOR_FLAT_OR_RECONCILIATION":"NORMAL";
+            if(state!=_lastWithdrawalState)
+            {
+                _lastWithdrawalState=state;
+                Print("WITHDRAWAL_STATE {0} virtualBalance={1:F2} cumulativeTradingNet={2:F2} withdrawn={3:F2} profitOnlyAvailable={4:F2} positions={5} pending={6} | NO cash transfer performed",state,s.Balance,s.TradingNet,s.Withdrawn,s.WithdrawableProfit,Positions.Count,PendingOrders.Count);
+            }
         }
         private double Risk(Context c,double units,double stop,double spread)
             =>c.Symbol.AmountRisked(units,stop+Math.Max(0,spread)+2.0)+.12*units/1000;
@@ -78,6 +119,7 @@ namespace cAlgo.Robots
         private void Report(PortfolioLedger s)
         {
             var h=History.Where(x=>x.Label==Label&&PortfolioPolicy.Pairs.Contains(x.SymbolName)).ToArray();
+            Print("CAPITAL_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z remainingVirtual={1:F4} tradingNet={2:F4} totalWithdrawn={3:F4} adjustedPeak={4:F4} profitOnlyAvailable={5:F2} withdrawalCount={6} reviewRequired={7}",Server.Time,s.Balance,s.TradingNet,s.Withdrawn,s.Peak,s.WithdrawableProfit,s.Withdrawals,_fundingReview);
             Print("PORTFOLIO_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z week={1:yyyy-MM-dd} weekClosed={2} weekWins={3} weekNet={4:F4} dayNet={5:F4} total={6} virtualBalance={7:F4} virtualEquity={8:F4} closedFloor={9:F4} instanceObservedDD={10:F4} valid={11} hard={12} totalNetUSD={13:F4} commissionUSD={14:F4} swapUSD={15:F4} instanceFills={16} instanceRejects={17} open={18}",
                 Server.Time,PortfolioPolicy.Monday(Server.Time),s.WeekClosed,s.WeekWins,s.WeekNet,s.DayNet,s.Total,s.Balance,Equity,PortfolioPolicy.Floor(s.Peak),_dd*100,s.Valid,_hard,h.Sum(x=>x.NetProfit),h.Sum(x=>x.Commissions),h.Sum(x=>x.Swap),_fillCount,_rejectCount,Own().Length);
         }
@@ -107,9 +149,13 @@ namespace cAlgo.Robots
                 Print("CALENDAR BLOCK: invalid payload, no fallback.");
             if(!_compiled.Valid)_calendar=ReviewedCalendarPayload.Invalid();
             _hard=s.HardBreach||(s.Total>0&&!ReviewedRestart);
+            _initialWithdrawals=s.Withdrawals;_observedWithdrawn=s.Withdrawn;
+            _fundingReview=PortfolioPolicy.FundingReviewNeeded(_initialWithdrawals,s.Withdrawals,ReviewedWithdrawals);
+            if(_fundingReview)Print("FUNDING REVIEW: settled withdrawals need explicit review/restart, no automatic resumption.");
+            if(WithdrawalMaintenance)Print("WITHDRAWAL MAINTENANCE: no entries until operator clears mode after confirmed settlement; no transfer API called.");
             if(s.Today>0||s.DayBreach||own.Length>0||History.Any(x=>x.ClosingTime.Date==Server.Time.Date))_paused=Server.Time.Date;
             foreach(var p in own)_close.Add(p.Id);
-            _peakEq=Math.Max(s.Peak,Equity);
+            _peakEq=Math.Max(s.Peak,Equity)+s.Withdrawn;
             foreach(var c in _contexts.Values)c.Symbol.Tick+=OnSymbolTick;
             Positions.Closed+=OnClosed;_ready=true;Timer.Start(1);
             Print("ULTIMATE PORTFOLIO PILOT | DEMO diagnostic only | enabled={0} | perEntry={1:F1}% shared=15% daily=15% | max 3 concurrent, 20/day, 100/week | reference signal known weak | calendar expiry={2:yyyy-MM-dd HH:mm} UTC",EnableOrders,RiskPercent,_calendar.ValidUntil);
@@ -138,8 +184,11 @@ namespace cAlgo.Robots
             if(!_ready||_sending)return;
             if(Account.IsLive){Stop();return;}
             var now=Server.Time;var own=Own();var s=Ledger();
+            ReviewFunding(s);
             var eq=Equity;
-            if(PortfolioPolicy.Finite(eq)){_peakEq=Math.Max(_peakEq,eq);if(_peakEq>0)_dd=Math.Max(_dd,1-eq/_peakEq);}
+            // Cash-flow-neutral observed wealth; a withdrawal is not a trading drawdown.
+            double adjustedEq=eq+s.Withdrawn;
+            if(s.Valid&&PortfolioPolicy.Finite(adjustedEq)){_peakEq=Math.Max(_peakEq,adjustedEq);if(_peakEq>0)_dd=Math.Max(_dd,1-adjustedEq/_peakEq);}
             double reserve,used,floating;
             if(!s.Valid||!Isolated(own)||!PortfolioPolicy.Finite(eq)||eq<=PortfolioPolicy.Floor(s.Peak)||s.HardBreach||!OpenState(own,out reserve,out used,out floating))
                 _hard=true;
@@ -148,13 +197,14 @@ namespace cAlgo.Robots
             foreach(var p in own)
             {
                 var c=_contexts[p.SymbolName];
-                if(_hard||_paused==now.Date||!EnableOrders||PortfolioPolicy.ExitWindow(now,p.EntryTime)||CalendarBlocked(0)||c.Feed.Outage(_clock.Elapsed.TotalSeconds))_close.Add(p.Id);
+                if(_hard||FundingPaused||_paused==now.Date||!EnableOrders||PortfolioPolicy.ExitWindow(now,p.EntryTime)||CalendarBlocked(0)||c.Feed.Outage(_clock.Elapsed.TotalSeconds))_close.Add(p.Id);
                 if(!_close.Contains(p.Id)||!c.Feed.Fresh(_clock.Elapsed.TotalSeconds)||(now-c.LastClose).TotalSeconds<10)continue;
                 if(Account.IsLive)return;
                 c.LastClose=now;
                 try{var r=ClosePosition(p);Print("PORTFOLIO_EXIT_REQUEST id={0} success={1} error={2}",p.Id,r.IsSuccessful,r.Error);}
                 catch(Exception ex){_hard=true;Print("EXIT_EXCEPTION id={0} type={1}",p.Id,ex.GetType().Name);}
             }
+            WithdrawalStatus(s);
             if((now-_lastReport).TotalMinutes>=15){_lastReport=now;Report(s);}
             if(_hard&&Own().Length==0){Print("PORTFOLIO HARD STOP");Stop();}
         }
@@ -175,9 +225,10 @@ namespace cAlgo.Robots
         }
         private void TryEntry(Candidate x)
         {
-            if(Account.IsLive||!_ready||_hard||_sending||CalendarBlocked(5)||!PortfolioPolicy.EntryWindow(Server.Time)||
+            if(Account.IsLive||!_ready||_hard||_sending||FundingPaused||CalendarBlocked(5)||!PortfolioPolicy.EntryWindow(Server.Time)||
                 (Server.Time-x.Time).TotalSeconds>30||!x.C.Feed.CanEnter(_clock.Elapsed.TotalSeconds,out _))return;
             var s=Ledger();var own=Own();var now=Server.Time;
+            ReviewFunding(s);if(FundingPaused||!s.Valid)return;
             int today=s.Today+own.Count(p=>p.EntryTime.Date==now.Date);
             int week=s.Week+own.Count(p=>PortfolioPolicy.Monday(p.EntryTime)==PortfolioPolicy.Monday(now));
             if(!PortfolioPolicy.Permit(Account.IsLive,EnableOrders,_paused==now.Date,_hard,Isolated(own),own.Length,today,week)||own.Any(p=>p.SymbolName==x.C.Symbol.Name)||_close.Count>0)return;
@@ -193,6 +244,7 @@ namespace cAlgo.Robots
 
             // Recheck current broker state and quote after the volume search. Never round up or reuse a stale budget.
             own=Own();s=Ledger();now=Server.Time;
+            ReviewFunding(s);if(FundingPaused)return;
             today=s.Today+own.Count(p=>p.EntryTime.Date==now.Date);
             week=s.Week+own.Count(p=>PortfolioPolicy.Monday(p.EntryTime)==PortfolioPolicy.Monday(now));
             if(!s.Valid||!PortfolioPolicy.Permit(Account.IsLive,EnableOrders,_paused==now.Date,_hard,Isolated(own),own.Length,today,week)||
@@ -208,7 +260,7 @@ namespace cAlgo.Robots
             if(!PortfolioPolicy.StillFits(a.Units,freshRisk,freshMargin,budget,room))
             {Print("PORTFOLIO_SKIP_RECHECK symbol={0} risk={1:F3} budget={2:F3} margin={3:F3} room={4:F3}",sym.Name,freshRisk,budget,freshMargin,room);return;}
             a=new LotAllocation(a.Units,freshRisk,freshMargin);
-            if(Account.IsLive||!EnableOrders)return;
+            if(Account.IsLive||!EnableOrders||FundingPaused)return;
             _sending=true;var sw=Stopwatch.StartNew();
             try
             {
@@ -221,8 +273,8 @@ namespace cAlgo.Robots
                 if(!PortfolioPolicy.FillSafe(x.D>0,requested,p.EntryPrice,p.StopLoss,p.TakeProfit,sym.PipSize,x.Stop,p.VolumeInUnits,a.Units,p.Margin,room))
                 {_hard=true;_close.Add(p.Id);Print("PORTFOLIO FILL/PROTECTION MISMATCH");}
                 // Confirm realized opening exposure against shared risk/margin using the fresh broker position list.
-                var after=Own();var afterLedger=Ledger();
-                if(!afterLedger.Valid||!Isolated(after)||!OpenState(after,out var afterRisk,out var afterMargin,out var afterFloat)||
+                var after=Own();var afterLedger=Ledger();ReviewFunding(afterLedger);
+                if(FundingPaused||!afterLedger.Valid||!Isolated(after)||!OpenState(after,out var afterRisk,out var afterMargin,out var afterFloat)||
                    afterRisk>PortfolioPolicy.SharedRisk*Math.Min(afterLedger.Balance,Equity)+.02||
                    afterMargin>PortfolioPolicy.MarginFraction*Math.Min(afterLedger.Balance,Equity)+.02)
                 {
@@ -239,7 +291,7 @@ namespace cAlgo.Robots
         {
             if(!_ready)return;
             if(Account.IsLive){Stop();return;}
-            Manage();if(_hard||!_ready||_sending||_paused==Server.Time.Date||CalendarBlocked(5)||!PortfolioPolicy.EntryWindow(Server.Time))return;
+            Manage();if(_hard||!_ready||_sending||FundingPaused||_paused==Server.Time.Date||CalendarBlocked(5)||!PortfolioPolicy.EntryWindow(Server.Time))return;
             var now=Server.Time;var candidates=_contexts.Values.Select(c=>Scan(c,now)).Where(x=>x!=null).OrderBy(x=>x.Spread/x.Stop).ThenBy(x=>x.C.Symbol.Name).ToArray();
             foreach(var x in candidates)
             {

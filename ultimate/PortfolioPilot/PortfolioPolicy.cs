@@ -13,10 +13,22 @@ namespace cAlgo.Robots
         public PortfolioDeal(int id,string symbol,DateTime entry,DateTime close,double net,double units)
         {Id=id;Symbol=symbol;Entry=entry;Close=close;Net=net;Units=units;}
     }
+    public readonly struct CashMovement
+    {
+        public readonly long Id;
+        public readonly DateTime Time;
+        public readonly int Kind; // 1 initial funding, -1 withdrawal, 0 unsupported
+        public readonly double Amount,PostBalance;
+        public readonly double? PostEquity;
+        public CashMovement(long id,DateTime time,int kind,double amount,double balance,double? equity=null)
+        {Id=id;Time=time;Kind=kind;Amount=amount;PostBalance=balance;PostEquity=equity;}
+    }
     public sealed class PortfolioLedger
     {
-        public double Balance=100,Peak=100,DayStart=100,DayNet,WeekNet;
-        public int Today,Week,WeekClosed,WeekWins,Total;
+        public double Balance=100,Peak=100,DayStart=100,DayNet,WeekNet,Withdrawn,TradingNet;
+        public int Today,Week,WeekClosed,WeekWins,Total,Withdrawals;
+        public DateTime LastWithdrawal=DateTime.MinValue;
+        public double WithdrawableProfit=>Valid&&!HardBreach?Math.Max(0,Math.Floor((Balance-100)*100+1e-7)/100):0;
         public bool Valid=true,HardBreach,DayBreach;
     }
     public readonly struct LotAllocation
@@ -32,31 +44,90 @@ namespace cAlgo.Robots
         public static bool Finite(double x)=>double.IsFinite(x);
         public static DateTime Monday(DateTime t)=>t.Date.AddDays(-(((int)t.DayOfWeek+6)%7));
         public static double Floor(double peak)=>Math.Max(75,.75*peak);
-        public static bool EntryWindow(DateTime t)=>t.DayOfWeek!=DayOfWeek.Saturday&&t.DayOfWeek!=DayOfWeek.Sunday&&t.Hour>=7&&t.Hour<19;
-        public static bool ExitWindow(DateTime t,DateTime entry)=>t.Date!=entry.Date||t.Hour>=20||t.DayOfWeek==DayOfWeek.Saturday||t.DayOfWeek==DayOfWeek.Sunday;
+        public static bool WeekendWindow(DateTime t)=>t.DayOfWeek==DayOfWeek.Saturday||t.DayOfWeek==DayOfWeek.Sunday||(t.DayOfWeek==DayOfWeek.Friday&&t.Hour>=19);
+        public static bool EntryWindow(DateTime t)=>t.DayOfWeek!=DayOfWeek.Saturday&&t.DayOfWeek!=DayOfWeek.Sunday&&t.Hour>=7&&t.Hour<(t.DayOfWeek==DayOfWeek.Friday?18:19);
+        public static bool ExitWindow(DateTime t,DateTime entry)=>t.Date!=entry.Date||t.Hour>=20||WeekendWindow(t);
+        public static bool WithdrawalReady(bool live,bool requested,bool weekend,bool valid,bool hard,bool sending,int positions,int pending,double balance,double equity,double stableSeconds)
+            =>!live&&(requested||weekend)&&valid&&!hard&&!sending&&positions==0&&pending==0&&Finite(balance)&&Finite(equity)&&Math.Abs(balance-equity)<=.02&&Finite(stableSeconds)&&stableSeconds>=60;
+        public static bool FundingReviewNeeded(int initialCount,int currentCount,bool initialReviewed)
+            =>currentCount<0||initialCount<0||currentCount!=initialCount||(initialCount>0&&!initialReviewed);
         public static PortfolioLedger Rebuild(IEnumerable<PortfolioDeal> history,DateTime now)
+            =>Rebuild(history,Array.Empty<CashMovement>(),now,Array.Empty<DateTime>());
+        public static PortfolioLedger Rebuild(IEnumerable<PortfolioDeal> history,IEnumerable<CashMovement> transfers,DateTime now,IEnumerable<DateTime> openEntries)
         {
-            var s=new PortfolioLedger();var ids=new HashSet<int>();DateTime day=DateTime.MinValue;
-            double dayStart=100,dayNet=0;var week=Monday(now);
+            var s=new PortfolioLedger();var ids=new HashSet<int>();var txIds=new HashSet<long>();
+            DateTime day=DateTime.MinValue;double dayStart=100,dayNet=0;var week=Monday(now);
             var rows=history.OrderBy(x=>x.Close).ThenBy(x=>x.Id).ToArray();
-            foreach(var group in rows.GroupBy(x=>x.Close))
+            var tx=transfers.OrderBy(x=>x.Time).ThenBy(x=>x.Id).ToArray();
+            var open=openEntries.ToArray();
+            foreach(var x in rows)
+                if(x.Id<=0||!ids.Add(x.Id)||!Pairs.Contains(x.Symbol)||!Finite(x.Net)||!Finite(x.Units)||x.Units<=0||x.Units>MaxUnits||x.Entry>x.Close||x.Close>now)
+                {s.Valid=false;return s;}
+            if(open.Any(t=>t>now)){s.Valid=false;return s;}
+            bool initialFunding=false;
+            foreach(var x in tx)
             {
-                if(group.Key.Date!=day){day=group.Key.Date;dayStart=s.Balance;dayNet=0;}
-                foreach(var x in group)
+                if(x.Id<=0||!txIds.Add(x.Id)||x.Time>now||!Finite(x.Amount)||!Finite(x.PostBalance)||x.PostBalance<0||
+                   (x.PostEquity.HasValue&&!Finite(x.PostEquity.Value)))
+                {s.Valid=false;return s;}
+                if(x.Kind==1)
                 {
-                    if(x.Id<=0||!ids.Add(x.Id)||!Pairs.Contains(x.Symbol)||!Finite(x.Net)||!Finite(x.Units)||x.Units<=0||x.Units>MaxUnits||x.Entry>x.Close||x.Close>now)
+                    // Optional original DEMO seed transaction; no later deposit or account reset.
+                    if(initialFunding||x.Id!=tx[0].Id||Math.Abs(x.Amount-ActualStart)>.005||Math.Abs(x.PostBalance-ActualStart)>.02||
+                       rows.Any(z=>z.Entry<=x.Time)||open.Any(t=>t<=x.Time))
                     {s.Valid=false;return s;}
-                    s.Balance+=x.Net;dayNet+=x.Net;s.Total++;
-                    if(x.Entry.Date==now.Date)s.Today++;
-                    if(Monday(x.Entry)==week)s.Week++;
-                    if(Monday(x.Close)==week){s.WeekClosed++;s.WeekWins+=x.Net>0?1:0;s.WeekNet+=x.Net;}
+                    initialFunding=true;
                 }
-                s.Peak=Math.Max(s.Peak,s.Balance);
-                if(s.Balance<=Floor(s.Peak)+1e-8)s.HardBreach=true;
-                if(day==now.Date&&dayNet<=-DayRisk*dayStart+1e-8)s.DayBreach=true;
+                else if(x.Kind==-1)
+                {
+                    // A settled withdrawal must be negative and must not overlap any position.
+                    // A tie with a close or entry timestamp is ambiguous; reject rather than guess order.
+                    if(x.Amount>=0||Math.Abs(x.Amount-Math.Round(x.Amount,2))>1e-7||
+                       rows.Any(z=>z.Entry<=x.Time&&z.Close>=x.Time)||open.Any(t=>t<=x.Time)||
+                       (x.PostEquity.HasValue&&Math.Abs(x.PostEquity.Value-x.PostBalance)>.02))
+                    {s.Valid=false;return s;}
+                }
+                else {s.Valid=false;return s;}
+            }
+            // Replay chronological realized P/L and posted withdrawals. Simultaneous withdrawals/trades are rejected.
+            var closes=rows.GroupBy(x=>x.Close).ToDictionary(g=>g.Key,g=>g.ToArray());
+            var movements=tx.Where(x=>x.Kind==-1).GroupBy(x=>x.Time).ToDictionary(g=>g.Key,g=>g.ToArray());
+            foreach(var t in closes.Keys.Concat(movements.Keys).Distinct().OrderBy(t=>t))
+            {
+                if(t.Date!=day){day=t.Date;dayStart=s.Balance;dayNet=0;}
+                if(closes.TryGetValue(t,out var group))
+                {
+                    foreach(var x in group)
+                    {
+                        s.Balance+=x.Net;dayNet+=x.Net;s.TradingNet+=x.Net;s.Total++;
+                        if(x.Entry.Date==now.Date)s.Today++;
+                        if(Monday(x.Entry)==week)s.Week++;
+                        if(Monday(x.Close)==week){s.WeekClosed++;s.WeekWins+=x.Net>0?1:0;s.WeekNet+=x.Net;}
+                    }
+                    s.Peak=Math.Max(s.Peak,s.Balance);
+                    if(s.Balance<=Floor(s.Peak)+1e-8)s.HardBreach=true;
+                    if(day==now.Date&&dayNet<=-DayRisk*dayStart+1e-8)s.DayBreach=true;
+                }
+                if(movements.TryGetValue(t,out var cash))
+                {
+                    // Require distinct timestamps (broker record ordering otherwise cannot be established).
+                    if(cash.Length!=1||closes.ContainsKey(t)){s.Valid=false;return s;}
+                    var x=cash[0];double amount=-x.Amount;
+                    // Profit-only withdrawal, preserving the original $100 operating capital.
+                    // Do not erase a preceding risk breach or lower the $75 capital floor.
+                    if(s.HardBreach||s.Balance-amount<VirtualStart-1e-7||s.Balance-amount<Floor(s.Peak)-amount-1e-7||
+                       Math.Abs(x.PostBalance-(ActualStart+s.Balance-VirtualStart-amount))>.02)
+                    {s.Valid=false;return s;}
+                    s.Balance-=amount;s.Withdrawn+=amount;s.Withdrawals++;s.LastWithdrawal=t;
+                    s.Peak=Math.Max(s.Balance,s.Peak-amount);
+                    dayStart-=amount;
+                    if(s.Balance<=Floor(s.Peak)+1e-8)s.HardBreach=true;
+                    if(day==now.Date&&dayNet<=-DayRisk*dayStart+1e-8)s.DayBreach=true;
+                }
             }
             if(day==now.Date){s.DayStart=dayStart;s.DayNet=dayNet;}else s.DayStart=s.Balance;
-            if(!Finite(s.Balance)||!Finite(s.Peak)||!Finite(s.DayStart)||s.DayStart<=0)s.Valid=false;
+            if(!Finite(s.Balance)||!Finite(s.Peak)||!Finite(s.DayStart)||s.DayStart<=0||
+               !Finite(s.Withdrawn)||Math.Abs(s.Balance+s.Withdrawn-(VirtualStart+s.TradingNet))>.02)s.Valid=false;
             return s;
         }
         public static double Budget(PortfolioLedger s,double equity,double floating,double reserved,double perTrade)
