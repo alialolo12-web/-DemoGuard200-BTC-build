@@ -23,7 +23,8 @@ namespace cAlgo.Robots
         private readonly Stopwatch _clock=Stopwatch.StartNew();
         private bool _ready,_hard,_sending;
         private DateTime _paused=DateTime.MinValue;
-        private double _lastReport=-100;
+        private double _lastReport=-100,_openingBalance;
+        private string _baselineSignature=null;
         [Parameter("Enable diagnostic DEMO orders",DefaultValue=false)]
         public bool EnableOrders {get;set;}
         [Parameter("Risk per trade (%) diagnostic",DefaultValue=1.0,MinValue=.25,MaxValue=2.0,Step=.25)]
@@ -32,19 +33,25 @@ namespace cAlgo.Robots
         public bool Maintenance {get;set;}
         [Parameter("Reviewed restart",DefaultValue=false)]
         public bool ReviewedRestart {get;set;}
-        private double Equity=>CryptoPolicy.VirtualStart+Account.Equity-CryptoPolicy.ActualStart;
+        [Parameter("Reuse existing DEMO account",DefaultValue=false)]
+        public bool ReuseDemo {get;set;}
+        private double Equity=>CryptoPolicy.VirtualStart+Account.Equity-_openingBalance;
         private Position[] Own()=>Positions.Where(p=>p.Label==Label&&_ctx.ContainsKey(p.SymbolName)).ToArray();
         private bool Isolated(Position[] own)=>own.Length<=1&&own.Length==Positions.Count&&PendingOrders.Count==0;
-        private bool CashOk()
+        private bool TrySeed(out double seed,out string identity)
         {
+            seed=CryptoPolicy.ActualStart;identity="implicit-original-200";
             try
             {
                 int count=0;
                 foreach(var tx in Transactions)
                 {
-                    if(++count>1||tx.Type!=TransactionType.Deposit||!CryptoPolicy.Finite(tx.Amount)||
-                        Math.Abs(tx.Amount-200)>.005||!CryptoPolicy.Finite(tx.Balance)||Math.Abs(tx.Balance-200)>.02)return false;
+                    if(++count>1||tx.Type!=TransactionType.Deposit||tx.Id<=0||tx.Time>Server.Time||
+                        !CryptoPolicy.Finite(tx.Amount)||tx.Amount<CryptoPolicy.VirtualStart||
+                        !CryptoPolicy.Finite(tx.Balance)||Math.Abs(tx.Balance-tx.Amount)>.02||
+                        (!ReuseDemo&&Math.Abs(tx.Amount-CryptoPolicy.ActualStart)>.005))return false;
                     if(History.Any(x=>x.EntryTime<=tx.Time)||Positions.Any(p=>p.EntryTime<=tx.Time))return false;
+                    seed=tx.Amount;identity=FormattableString.Invariant($"{tx.Id}:{tx.Time.Ticks}:{tx.Amount:R}:{tx.Balance:R}");
                 }
                 return true;
             }
@@ -54,10 +61,23 @@ namespace cAlgo.Robots
         {
             try
             {
-                var h=History.Where(x=>x.Label==Label&&CryptoPolicy.Pairs.Contains(x.SymbolName)).ToArray();
+                var all=History.ToArray();
+                var h=all.Where(x=>x.Label==Label).ToArray();
+                var prior=all.Where(x=>x.Label!=Label).ToArray();
+                var own=Own();
                 var s=CryptoPolicy.Rebuild(h.Select(x=>new CryptoDeal(x.PositionId,x.SymbolName,x.EntryTime,x.ClosingTime,x.NetProfit,x.VolumeInUnits)),Server.Time);
-                if(h.Length!=History.Count||!CashOk()||!CryptoPolicy.Finite(Account.Balance)||
-                    Math.Abs(Account.Balance-(200+s.Balance-100))>.02)s.Valid=false;
+                if(!s.Valid||(!ReuseDemo&&prior.Length!=0)||!Isolated(own)||!TrySeed(out var seed,out var seedIdentity)||
+                    !CryptoPolicy.TryOpeningBaseline(seed,prior.Select(x=>new CryptoDeal(x.PositionId,x.SymbolName,x.EntryTime,x.ClosingTime,x.NetProfit,x.VolumeInUnits)),
+                    h.Select(x=>x.EntryTime).Concat(own.Select(p=>p.EntryTime)),Server.Time,out var opening,out var signature)||
+                    !CryptoPolicy.Reconciled(opening,s.Balance,Account.Balance))
+                {s.Valid=false;return s;}
+                signature=seedIdentity+"|"+signature;
+                if(_baselineSignature==null)
+                {
+                    _baselineSignature=signature;_openingBalance=opening;
+                    Print("CRYPTO_BASELINE accountStart={0:F2} priorClosed={1} ownClosed={2} virtualStart=100 | prior history excluded from pilot profit",opening,prior.Length,h.Length);
+                }
+                else if(_baselineSignature!=signature||Math.Abs(opening-_openingBalance)>.000001)s.Valid=false;
                 return s;
             }
             catch{return new CryptoLedger{Valid=false};}
@@ -98,13 +118,13 @@ namespace cAlgo.Robots
             }
             if(_ctx.Count==0){Print("CRYPTO BLOCK: none of the exact symbols are available.");Stop();return;}
             var own=Own();var ledger=Ledger();
-            if(!ledger.Valid||!Isolated(own)){Print("CRYPTO BLOCK: clean isolated $200 USD demo or own reconciled history required; no other robots, orders or funding movements.");Stop();return;}
+            if(!ledger.Valid||!Isolated(own)){Print("CRYPTO BLOCK: USD DEMO baseline/history not reconciled, other positions/pending orders, or cash movements. Existing account requires Reuse existing DEMO account and reconciled prior history.");Stop();return;}
             _hard=ledger.Hard||(ledger.Total>0&&!ReviewedRestart);
             if(ledger.Today>0||ledger.DayBreach||own.Length>0)_paused=Server.Time.Date;
             foreach(var p in own)_exit.Add(p.Id);
             foreach(var c in _ctx.Values)c.S.Tick+=OnQuote;
             Positions.Closed+=OnClosed;_ready=true;Timer.Start(1);
-            Print("CRYPTO24H DEMO host={0} pairs={1} enabled={2} maintenance={3} | broker market hours 7 days, one shared position, separate account; no news coverage or live approval.",SymbolName,string.Join(",",_ctx.Keys),EnableOrders,Maintenance);
+            Print("CRYPTO24H DEMO host={0} pairs={1} enabled={2} maintenance={3} | broker market hours 7 days, one shared position, one isolated instance; no news coverage or live approval.",SymbolName,string.Join(",",_ctx.Keys),EnableOrders,Maintenance);
             Report(ledger);
         }
         private void OnQuote(SymbolTickEventArgs e)
