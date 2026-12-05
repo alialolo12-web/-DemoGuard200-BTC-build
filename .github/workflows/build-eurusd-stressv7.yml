@@ -1,0 +1,52 @@
+name: EURUSD Stress V7 demo tests and build
+on:
+  push:
+    branches: ['research/eurusd-v7-demo']
+    paths:
+      - 'eurusd/DemoGuardEURUSD100_StressV7/**'
+      - '.github/workflows/build-eurusd-stressv7.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.x'
+      - name: Run synthetic signal and risk tests
+        run: dotnet run --project eurusd/DemoGuardEURUSD100_StressV7/tests/Tests.csproj -c Release
+      - name: Compile EURUSD demo V7
+        run: dotnet build eurusd/DemoGuardEURUSD100_StressV7/DemoGuardEURUSD100_StressV7.csproj -c Release -p:AlgoPublish=false
+      - name: Collect cBot package
+        shell: bash
+        run: |
+          set -eu
+          d=eurusd/DemoGuardEURUSD100_StressV7/bin/Release
+          x="$(find "$d" -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/DemoGuardEURUSD100_StressV7.algo
+          sha256sum out/DemoGuardEURUSD100_StressV7.algo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DemoGuardEURUSD100-StressV7-DEMO-ONLY
+          path: out/DemoGuardEURUSD100_StressV7.algo
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Replay known historical sample for V7 risk settings (not independent)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 --max-time 50 https://raw.githubusercontent.com/getdata-finance/eurusd-5m-ohlcv-forex-historical-data/7534183e26ef8a5ed3b861a62049eadfd7ee10d7/EURUSD_5m.csv -o /tmp/eurusd.csv
+          test "$(git hash-object /tmp/eurusd.csv)" = e70384d3bb2c9e4c8b043121e6765af3bd39657b
+          dotnet run --project eurusd/DemoGuardEURUSD100_StressV7/research/Audit.csproj -c Release -- /tmp/eurusd.csv | tee v7-research-results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v7-research-results
+          path: v7-research-results.txt
+          retention-days: 14
