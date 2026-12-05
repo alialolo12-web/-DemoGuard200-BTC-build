@@ -132,6 +132,8 @@ namespace cAlgo.Robots
             if(!_ready)return;
             if(Account.IsLive){Stop();return;}
             _feed.Observe(Server.Time,_clock.Elapsed.TotalSeconds,Symbol.Bid,Symbol.Ask,Symbol.PipSize);
+            if(_feed.ConsumeRecoveryExit()&&Positions.FindAll(Label,SymbolName).Length>0)
+            {_closeRequested=true;Print("PROBE_RECOVERY_EXIT: observed usable-quote gap; close requested even if timer was unavailable.");}
             CheckRisk();
         }
         protected override void OnTimer()

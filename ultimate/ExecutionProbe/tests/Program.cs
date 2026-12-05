@@ -75,6 +75,15 @@ class Tests
         T(!f.Fresh(1059),"invalid quote prevents close attempt or entry");
         f.Observe(day.AddSeconds(1050),1060,1.1,1.10002,.0001);
         T(!f.Fresh(1060)&&f.Outage(1060),"backward broker clock faults");
+        var missing=new FeedGuard();
+        T(missing.Outage(31),"startup with no usable quotes");
+        missing.Observe(day,0,1.1,1.10002,.0001);
+        for(int j=1;j<=31;j++)missing.Observe(day.AddSeconds(j),j,1.2,1.1,.0001);
+        T(missing.Outage(31),"repeated invalid quotes are not a connection heartbeat");
+        missing.Observe(day.AddSeconds(32),32,1.1,1.10002,.0001);
+        T(missing.Fresh(32)&&missing.ConsumeRecoveryExit(),"valid recovery still requests exit if timer missed outage");
+        T(!missing.ConsumeRecoveryExit(),"recovery request consumed once");
+        T(!missing.CanEnter(32,out reason),"no immediate entry after invalid quote recovery");
         Console.WriteLine("ALL "+n+" execution-policy tests passed; synthetic only.");
     }
 }

@@ -38,10 +38,11 @@ namespace cAlgo.Robots
     }
     public sealed class FeedGuard
     {
-        private double _lastElapsed=-1,_healthySince=-1,_quarantineUntil=-1,_lastMid;
+        private double _lastElapsed=-1,_lastUsable=-1,_healthySince=-1,_quarantineUntil=-1,_lastMid;
         private DateTime _lastTime=DateTime.MinValue;
         private int _healthyQuotes;
-        private bool _validQuote,_clockFault;
+        private bool _validQuote,_clockFault,_recoveryExit;
+        public bool ConsumeRecoveryExit(){bool pending=_recoveryExit;_recoveryExit=false;return pending;}
         public string LastReason {get;private set;}="awaiting first quote";
         private void ResetHealthy(){_healthySince=-1;_healthyQuotes=0;}
         private void Quarantine(double elapsed,string reason)
@@ -54,13 +55,13 @@ namespace cAlgo.Robots
             if(!double.IsFinite(elapsed)||elapsed<0||(_lastElapsed>=0&&elapsed<_lastElapsed)||utc<_lastTime||utc.Kind==DateTimeKind.Local)
             {_clockFault=true;_validQuote=false;ResetHealthy();LastReason="clock fault: stop until reviewed restart";return false;}
             if(_clockFault)return false;
-            bool gap=_lastElapsed>=0&&elapsed-_lastElapsed>30;
-            if(gap)Quarantine(elapsed,"quote gap >30s: 15min entry quarantine");
+            bool gap=elapsed-(_lastUsable>=0?_lastUsable:0)>30;
+            if(gap){_recoveryExit=true;Quarantine(elapsed,"usable quote gap >30s: 15min entry quarantine");}
             _lastElapsed=elapsed;_lastTime=utc;
             if(!double.IsFinite(bid)||!double.IsFinite(ask)||!double.IsFinite(pip)||bid<=0||ask<bid||pip<=0)
             {_validQuote=false;_lastMid=0;Quarantine(elapsed,"invalid quote");return false;}
             double mid=bid+(ask-bid)*.5,spread=(ask-bid)/pip;
-            _validQuote=true;
+            _validQuote=true;_lastUsable=elapsed;
             bool shock=spread>2.0+1e-8||(_lastMid>0&&Math.Abs(mid-_lastMid)/pip>8.0+1e-8);
             _lastMid=mid;
             if(shock){Quarantine(elapsed,"spread >2 pips or quote jump >8 pips");return true;}
@@ -70,7 +71,7 @@ namespace cAlgo.Robots
             return true;
         }
         public bool Fresh(double elapsed)=>!_clockFault&&_validQuote&&double.IsFinite(elapsed)&&_lastElapsed>=0&&elapsed>=_lastElapsed&&elapsed-_lastElapsed<=5;
-        public bool Outage(double elapsed)=>_clockFault||!double.IsFinite(elapsed)||(_lastElapsed>=0&&(elapsed<_lastElapsed||elapsed-_lastElapsed>30));
+        public bool Outage(double elapsed)=>_clockFault||!double.IsFinite(elapsed)||elapsed<0||(_lastElapsed>=0&&elapsed<_lastElapsed)||elapsed-(_lastUsable>=0?_lastUsable:0)>30;
         public bool CanEnter(double elapsed,out string reason)
         {
             if(!Fresh(elapsed)){reason=_clockFault?"clock fault":"quote invalid or older than 5s";return false;}
