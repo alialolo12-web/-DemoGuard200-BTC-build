@@ -1,0 +1,45 @@
+name: Ultimate Crypto24h DEMO compile and safety tests
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/Crypto24h/**'
+      - '.github/workflows/build-ultimate-crypto24h.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - name: Crypto policy synthetic tests
+        run: dotnet run --project ultimate/Crypto24h/tests/Tests.csproj -c Release
+      - name: Verify bounded diagnostic only execution
+        run: |
+          set -eu
+          grep -n 'Account.IsLive' ultimate/Crypto24h/UltimateTradingRobot_Crypto24h_DEMO.cs
+          grep -n 'DefaultValue=false' ultimate/Crypto24h/UltimateTradingRobot_Crypto24h_DEMO.cs
+          grep -n 'MarketHours.IsOpened()' ultimate/Crypto24h/UltimateTradingRobot_Crypto24h_DEMO.cs
+          grep -n 'ExecuteMarketRangeOrder(side,sym.Name,vol,range' ultimate/Crypto24h/UltimateTradingRobot_Crypto24h_DEMO.cs
+          ! grep -En 'ExecuteMarketOrder|PlaceLimitOrder|PlaceStopOrder|AccessRights.FullAccess|HttpClient' ultimate/Crypto24h/*.cs
+      - name: Compile cTrader crypto DEMO
+        run: dotnet build ultimate/Crypto24h/UltimateTradingRobot_Crypto24h_DEMO.csproj -c Release -p:AlgoPublish=false
+      - name: Package diagnostic
+        run: |
+          set -eu
+          x="$(find ultimate/Crypto24h/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/UltimateTradingRobot_Crypto24h_DEMO.algo
+          cp ultimate/Crypto24h/README.md out/README.md
+          sha256sum out/UltimateTradingRobot_Crypto24h_DEMO.algo | tee out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-Crypto24h-DEMO-DIAGNOSTIC
+          path: out/
+          if-no-files-found: error
+          retention-days: 14

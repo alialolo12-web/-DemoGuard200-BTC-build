@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using cAlgo.API;
+using cAlgo.API.Indicators;
+using cAlgo.API.Internals;
+namespace cAlgo.Robots
+{
+    // Separate research pilot. Never execute on a real account. No claim of profitable crypto strategy.
+    [Robot(TimeZone=TimeZones.UTC,AccessRights=AccessRights.None)]
+    public class UltimateTradingRobot_Crypto24h_DEMO : Robot
+    {
+        private const string Label="ULTIMATE_CRYPTO24H_DEMO";
+        private sealed class Ctx
+        {
+            public Symbol S;public Bars M5,M15;public ExponentialMovingAverage Fast,Slow,TrendFast,TrendSlow;
+            public AverageTrueRange Atr;public CryptoQuoteGuard Feed=new CryptoQuoteGuard();
+            public DateTime Decision=DateTime.MinValue;public double LastClose=-100;public long Ticks,Signals,Fills;
+        }
+        private readonly Dictionary<string,Ctx> _ctx=new Dictionary<string,Ctx>();
+        private readonly HashSet<int> _exit=new HashSet<int>();
+        private readonly Stopwatch _clock=Stopwatch.StartNew();
+        private bool _ready,_hard,_sending;
+        private DateTime _paused=DateTime.MinValue;
+        private double _lastReport=-100;
+        [Parameter("Enable diagnostic DEMO orders",DefaultValue=false)]
+        public bool EnableOrders {get;set;}
+        [Parameter("Risk per trade (%) diagnostic",DefaultValue=1.0,MinValue=.25,MaxValue=2.0,Step=.25)]
+        public double RiskPercent {get;set;}
+        [Parameter("Pause and flatten for maintenance",DefaultValue=false)]
+        public bool Maintenance {get;set;}
+        [Parameter("Reviewed restart",DefaultValue=false)]
+        public bool ReviewedRestart {get;set;}
+        private double Equity=>CryptoPolicy.VirtualStart+Account.Equity-CryptoPolicy.ActualStart;
+        private Position[] Own()=>Positions.Where(p=>p.Label==Label&&_ctx.ContainsKey(p.SymbolName)).ToArray();
+        private bool Isolated(Position[] own)=>own.Length<=1&&own.Length==Positions.Count&&PendingOrders.Count==0;
+        private bool CashOk()
+        {
+            try
+            {
+                int count=0;
+                foreach(var tx in Transactions)
+                {
+                    if(++count>1||tx.Type!=TransactionType.Deposit||!CryptoPolicy.Finite(tx.Amount)||
+                        Math.Abs(tx.Amount-200)>.005||!CryptoPolicy.Finite(tx.Balance)||Math.Abs(tx.Balance-200)>.02)return false;
+                    if(History.Any(x=>x.EntryTime<=tx.Time)||Positions.Any(p=>p.EntryTime<=tx.Time))return false;
+                }
+                return true;
+            }
+            catch{return false;}
+        }
+        private CryptoLedger Ledger()
+        {
+            try
+            {
+                var h=History.Where(x=>x.Label==Label&&CryptoPolicy.Pairs.Contains(x.SymbolName)).ToArray();
+                var s=CryptoPolicy.Rebuild(h.Select(x=>new CryptoDeal(x.PositionId,x.SymbolName,x.EntryTime,x.ClosingTime,x.NetProfit,x.VolumeInUnits)),Server.Time);
+                if(h.Length!=History.Count||!CashOk()||!CryptoPolicy.Finite(Account.Balance)||
+                    Math.Abs(Account.Balance-(200+s.Balance-100))>.02)s.Valid=false;
+                return s;
+            }
+            catch{return new CryptoLedger{Valid=false};}
+        }
+        private bool Open(Ctx c,out double minutes)
+        {
+            minutes=0;
+            try
+            {
+                if(!c.S.MarketHours.IsOpened())return false;
+                minutes=c.S.MarketHours.TimeTillClose().TotalMinutes;return CryptoPolicy.Finite(minutes)&&minutes>0;
+            }
+            catch{return false;}
+        }
+        protected override void OnStart()
+        {
+            if(Account.IsLive||Account.Asset.Name!="USD"||!CryptoPolicy.Finite(RiskPercent)||RiskPercent<.25||RiskPercent>2)
+            {Print("CRYPTO BLOCK: isolated USD DEMO only; never live.");Stop();return;}
+            foreach(var name in CryptoPolicy.Pairs)
+            {
+                try
+                {
+                    var s=Symbols.GetSymbol(name);
+                    if(s==null||s.Name!=name||!CryptoPolicy.Positive(s.PipSize)||!CryptoPolicy.Positive(s.TickSize)||
+                        !CryptoPolicy.Positive(s.VolumeInUnitsMin)||!CryptoPolicy.Positive(s.VolumeInUnitsStep)||
+                        !CryptoPolicy.Positive(s.VolumeInUnitsMax)||s.VolumeInUnitsMax<s.VolumeInUnitsMin)
+                        throw new InvalidOperationException("missing or invalid exact contract");
+                    var c=new Ctx{S=s,M5=MarketData.GetBars(TimeFrame.Minute5,name),M15=MarketData.GetBars(TimeFrame.Minute15,name)};
+                    if(c.M5==null||c.M15==null||!CryptoPolicy.Binding(name,s.Name,c.M5.SymbolName,c.M15.SymbolName,c.M5.TimeFrame==TimeFrame.Minute5&&c.M15.TimeFrame==TimeFrame.Minute15))
+                        throw new InvalidOperationException("series identity mismatch");
+                    c.Fast=Indicators.ExponentialMovingAverage(c.M5.ClosePrices,9);c.Slow=Indicators.ExponentialMovingAverage(c.M5.ClosePrices,20);
+                    c.TrendFast=Indicators.ExponentialMovingAverage(c.M15.ClosePrices,20);c.TrendSlow=Indicators.ExponentialMovingAverage(c.M15.ClosePrices,50);
+                    c.Atr=Indicators.AverageTrueRange(c.M15,14,MovingAverageType.WilderSmoothing);
+                    _ctx.Add(name,c);
+                    Print("CRYPTO_SETUP symbol={0} minUnits={1} step={2} maxUnits={3} pip={4} tick={5} m5={6} m15={7}",name,s.VolumeInUnitsMin,s.VolumeInUnitsStep,s.VolumeInUnitsMax,s.PipSize,s.TickSize,c.M5.Count,c.M15.Count);
+                }
+                catch(Exception ex){Print("CRYPTO_UNAVAILABLE symbol={0} reason={1}; no fallback",name,ex.GetType().Name);}
+            }
+            if(_ctx.Count==0){Print("CRYPTO BLOCK: none of the exact symbols are available.");Stop();return;}
+            var own=Own();var ledger=Ledger();
+            if(!ledger.Valid||!Isolated(own)){Print("CRYPTO BLOCK: clean isolated $200 USD demo or own reconciled history required; no other robots, orders or funding movements.");Stop();return;}
+            _hard=ledger.Hard||(ledger.Total>0&&!ReviewedRestart);
+            if(ledger.Today>0||ledger.DayBreach||own.Length>0)_paused=Server.Time.Date;
+            foreach(var p in own)_exit.Add(p.Id);
+            foreach(var c in _ctx.Values)c.S.Tick+=OnQuote;
+            Positions.Closed+=OnClosed;_ready=true;Timer.Start(1);
+            Print("CRYPTO24H DEMO host={0} pairs={1} enabled={2} maintenance={3} | broker market hours 7 days, one shared position, separate account; no news coverage or live approval.",SymbolName,string.Join(",",_ctx.Keys),EnableOrders,Maintenance);
+            Report(ledger);
+        }
+        private void OnQuote(SymbolTickEventArgs e)
+        {
+            if(!_ready||Account.IsLive||!_ctx.TryGetValue(e.SymbolName,out var c))return;
+            if(c.Feed.Observe(Server.Time,_clock.Elapsed.TotalSeconds,e.Bid,e.Ask))
+            {if(c.Ticks<long.MaxValue)c.Ticks++;if(c.Ticks==1)Print("CRYPTO_FIRST_QUOTE symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z",e.SymbolName,Server.Time);}
+        }
+        private void OnClosed(PositionClosedEventArgs e)
+        {
+            var p=e.Position;if(p.Label!=Label||!_ctx.ContainsKey(p.SymbolName))return;
+            _exit.Remove(p.Id);
+            var h=History.FindByPositionId(p.Id).LastOrDefault();
+            if(h==null){Print("CRYPTO_CLOSE id={0} ledger not visible; check History",p.Id);return;}
+            Print("CRYPTO_CLOSE id={0} symbol={1} utc={2:yyyy-MM-ddTHH:mm:ss}Z units={3} netUSD={4:F4} grossUSD={5:F4} commissionUSD={6:F4} swapUSD={7:F4} reason={8}",
+                p.Id,p.SymbolName,h.ClosingTime,h.VolumeInUnits,h.NetProfit,h.GrossProfit,h.Commissions,h.Swap,e.Reason);
+        }
+        private void Report(CryptoLedger s)
+        {
+            _lastReport=_clock.Elapsed.TotalSeconds;
+            foreach(var c in _ctx.Values)
+            {
+                var open=Open(c,out var left);
+                Print("CRYPTO_STATUS symbol={0} open={1} minutesLeft={2:F1} quoteReady={3} ticks={4} m5={5} m15={6} signals={7} fills={8} spreadBps={9:F2}",
+                    c.S.Name,open,left,c.Feed.Ready(_lastReport),c.Ticks,c.M5.Count,c.M15.Count,c.Signals,c.Fills,CryptoPolicy.SpreadBps(c.S.Bid,c.S.Ask));
+            }
+            Print("CRYPTO_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z valid={1} hard={2} virtualBalance={3:F4} virtualEquity={4:F4} weekNet={5:F4} dayNet={6:F4} total={7} open={8} maintenance={9}",
+                Server.Time,s.Valid,_hard,s.Balance,Equity,s.WeekNet,s.DayNet,s.Total,Positions.Count,Maintenance);
+        }
+        private void Manage(CryptoLedger s)
+        {
+            var own=Own();double eq=Equity,now=_clock.Elapsed.TotalSeconds;
+            if(!s.Valid||!Isolated(own)||s.Hard||!CryptoPolicy.Positive(eq)||eq<=CryptoPolicy.Floor(s.Peak))_hard=true;
+            if(s.DayBreach||!CryptoPolicy.Finite(eq)||s.DayNet+Math.Min(0,eq-s.Balance)<=-.03*s.DayStart)_paused=Server.Time.Date;
+            foreach(var p in own)
+            {
+                var c=_ctx[p.SymbolName];bool open=Open(c,out var left);
+                if(_hard||_paused==Server.Time.Date||Maintenance||!EnableOrders||!p.StopLoss.HasValue||!p.TakeProfit.HasValue||
+                    c.Feed.Outage(now)||CryptoPolicy.TimeExit(Server.Time,p.EntryTime,open,left))_exit.Add(p.Id);
+                if(!_exit.Contains(p.Id)||!open||!c.Feed.Fresh(now)||now-c.LastClose<10||Account.IsLive)continue;
+                c.LastClose=now;
+                try{var r=ClosePosition(p);Print("CRYPTO_EXIT id={0} success={1} error={2}",p.Id,r.IsSuccessful,r.Error);}
+                catch(Exception ex){_hard=true;Print("CRYPTO_EXIT_EXCEPTION id={0} type={1}",p.Id,ex.GetType().Name);}
+            }
+            if(_hard&&Own().Length==0){Print("CRYPTO HARD STOP; inspect account before any restart.");Stop();}
+        }
+        private int Scan(Ctx c,out double atr)
+        {
+            atr=0;var now=Server.Time;
+            if(!c.Feed.Ready(_clock.Elapsed.TotalSeconds)||c.M5.Count<102||c.M15.Count<101)return 0;
+            int i=c.M5.Count-2,j=c.M15.Count-2;
+            var decision=c.M5.OpenTimes[i].AddMinutes(5);
+            if(decision<=c.Decision||now<decision||(now-decision).TotalSeconds>30||c.M5.OpenTimes[i+1]!=decision||
+                c.M5.OpenTimes[i]-c.M5.OpenTimes[i-1]!=TimeSpan.FromMinutes(5))return 0;
+            var trendClose=c.M15.OpenTimes[j].AddMinutes(15);
+            if(trendClose>decision||decision-trendClose>=TimeSpan.FromMinutes(15)||c.M15.OpenTimes[j+1]!=trendClose||
+                c.M15.OpenTimes[j]-c.M15.OpenTimes[j-1]!=TimeSpan.FromMinutes(15))return 0;
+            c.Decision=decision;
+            double f=c.Fast.Result[i],oldF=c.Fast.Result[i-1],s=c.Slow.Result[i],oldS=c.Slow.Result[i-1],tf=c.TrendFast.Result[j],ts=c.TrendSlow.Result[j];
+            atr=c.Atr.Result[j];
+            if(new[]{f,oldF,s,oldS,tf,ts,atr}.Any(v=>!CryptoPolicy.Positive(v)))return 0;
+            // Fixed reference EMA crossover, not an optimized or profitable strategy.
+            int d=oldF<=oldS&&f>s&&tf>ts?1:oldF>=oldS&&f<s&&tf<ts?-1:0;
+            if(d!=0&&c.Signals<long.MaxValue)c.Signals++;
+            return d;
+        }
+        private double Risk(Ctx c,double volume,double stop,double spread,double range)
+            =>c.S.AmountRisked(volume,stop+2*spread+2*range)+CryptoPolicy.FeeReserve;
+        private bool Eligible(Ctx c,CryptoLedger l)
+        {
+            bool market=Open(c,out var left)&&CryptoPolicy.SessionAllows(true,left);
+            var own=Own();
+            return CryptoPolicy.MayEnter(Account.IsLive,EnableOrders,Maintenance,l.Valid,_hard||l.Hard,_paused==Server.Time.Date||l.DayBreach,
+                market&&Isolated(own)&&c.Feed.Ready(_clock.Elapsed.TotalSeconds)&&!(Server.Time.Hour==23&&Server.Time.Minute>=50),
+                Positions.Count,PendingOrders.Count,l.Today,l.Week)&&!_sending&&_exit.Count==0&&
+                Server.Time>=c.Decision&&(Server.Time-c.Decision).TotalSeconds<=30;
+        }
+        private void Enter(Ctx c,int d,double atr)
+        {
+            var l=Ledger();if(!Eligible(c,l))return;
+            var sym=c.S;var side=d>0?TradeType.Buy:TradeType.Sell;
+            double bid=sym.Bid,ask=sym.Ask,stop=CryptoPolicy.StopPips(bid,ask,atr,sym.PipSize);
+            double requested=d>0?ask:bid,range=CryptoPolicy.RangePips(requested,stop,sym.PipSize,sym.TickSize);
+            if(!CryptoPolicy.SpreadAllows(bid,ask,stop,sym.PipSize)||!CryptoPolicy.Positive(range))return;
+            double spread=(ask-bid)/sym.PipSize,budget=CryptoPolicy.Budget(l,Equity,RiskPercent/100),room=CryptoPolicy.MarginRoom(l,Equity,Account.FreeMargin);
+            if(budget<=CryptoPolicy.FeeReserve||room<=0)return;
+            try
+            {
+                double raw=sym.VolumeForFixedRisk(budget-CryptoPolicy.FeeReserve,stop+2*spread+2*range);
+                double vol=CryptoPolicy.Size(raw,sym.VolumeInUnitsMin,sym.VolumeInUnitsMax,sym.VolumeInUnitsStep,budget,room,
+                    v=>sym.NormalizeVolumeInUnits(v,RoundingMode.Down),v=>Risk(c,v,stop,spread,range),v=>sym.GetEstimatedMargin(side,v));
+                if(vol<=0){Print("CRYPTO_SKIP symbol={0} reason=min-volume-risk-margin minUnits={1} budget={2:F3} room={3:F3}",sym.Name,sym.VolumeInUnitsMin,budget,room);return;}
+                // Fresh ledger, session, prices, risk and margin immediately before sending.
+                l=Ledger();if(!Eligible(c,l))return;
+                bid=sym.Bid;ask=sym.Ask;requested=d>0?ask:bid;
+                stop=CryptoPolicy.StopPips(bid,ask,atr,sym.PipSize);range=CryptoPolicy.RangePips(requested,stop,sym.PipSize,sym.TickSize);
+                if(!CryptoPolicy.SpreadAllows(bid,ask,stop,sym.PipSize)||!CryptoPolicy.Positive(range))return;
+                spread=(ask-bid)/sym.PipSize;budget=CryptoPolicy.Budget(l,Equity,RiskPercent/100);room=CryptoPolicy.MarginRoom(l,Equity,Account.FreeMargin);
+                double risk=Risk(c,vol,stop,spread,range),margin=sym.GetEstimatedMargin(side,vol);
+                if(!CryptoPolicy.Fits(vol,sym.VolumeInUnitsMin,sym.VolumeInUnitsMax,risk,margin,budget,room)||Account.IsLive||!EnableOrders||Maintenance)return;
+                _sending=true;var timer=Stopwatch.StartNew();
+                var result=ExecuteMarketRangeOrder(side,sym.Name,vol,range,requested,Label,stop,stop*1.5,"Crypto 24h diagnostic DEMO");
+                if(!result.IsSuccessful||result.Position==null)
+                {_paused=Server.Time.Date;Print("CRYPTO_REJECT symbol={0} error={1}; pause UTC day",sym.Name,result.Error);return;}
+                var p=result.Position;
+                if(c.Fills<long.MaxValue)c.Fills++;
+                Print("CRYPTO_FILL id={0} symbol={1} utc={2:yyyy-MM-ddTHH:mm:ss}Z side={3} units={4} requested={5} fill={6} stopPips={7} rangePips={8} riskUSD={9:F4} marginUSD={10:F4} spreadPips={11} elapsedMs={12:F1}",
+                    p.Id,p.SymbolName,p.EntryTime,p.TradeType,p.VolumeInUnits,requested,p.EntryPrice,stop,range,risk,p.Margin,spread,timer.Elapsed.TotalMilliseconds);
+                var after=Ledger();
+                if(!CryptoPolicy.FillSafe(sym.Name,p.SymbolName,p.TradeType==side,p.Label==Label,d>0,requested,p.EntryPrice,p.StopLoss,p.TakeProfit,
+                    sym.PipSize,sym.TickSize,stop,range,p.VolumeInUnits,vol,p.Margin,room)||!after.Valid||!Isolated(Own())||
+                    !CryptoPolicy.Positive(Equity)||Equity<=CryptoPolicy.Floor(after.Peak))
+                {_hard=true;_exit.Add(p.Id);Print("CRYPTO FILL/PROTECTION MISMATCH; inspect positions.");}
+            }
+            catch(Exception ex){_hard=true;Print("CRYPTO ORDER OR SIZE EXCEPTION {0}; inspect positions",ex.GetType().Name);}
+            finally{_sending=false;}
+        }
+        protected override void OnTimer()
+        {
+            if(!_ready||_sending)return;
+            if(Account.IsLive){Stop();return;}
+            var s=Ledger();Manage(s);if(!_ready||_hard)return;
+            if(_clock.Elapsed.TotalSeconds-_lastReport>=300)Report(s);
+            foreach(var c in _ctx.Values.OrderBy(x=>x.S.Name))
+            {
+                var d=Scan(c,out var atr);if(d==0)continue;
+                Print("CRYPTO_SIGNAL symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z side={2} demoOrdersEnabled={3}",c.S.Name,c.Decision,d>0?"BUY":"SELL",EnableOrders);
+                Enter(c,d,atr);
+                if(_hard||_paused==Server.Time.Date)break;
+            }
+        }
+        protected override void OnStop()
+        {
+            if(_ready){_ready=false;Timer.Stop();foreach(var c in _ctx.Values)c.S.Tick-=OnQuote;Positions.Closed-=OnClosed;Report(Ledger());}
+            Print("CRYPTO STOP: verify flat account; stopping robot does not itself close positions.");
+        }
+    }
+}

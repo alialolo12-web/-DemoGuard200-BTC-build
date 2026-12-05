@@ -1,0 +1,69 @@
+using System;
+using cAlgo.Robots;
+class Tests
+{
+    static int n;
+    static void T(bool ok,string msg){n++;if(!ok)throw new Exception("FAIL "+msg);Console.WriteLine("PASS "+msg);}
+    static void Main()
+    {
+        var sat=new DateTime(2026,12,5,12,0,0,DateTimeKind.Utc);
+        foreach(var p in CryptoPolicy.Pairs)T(CryptoPolicy.Binding(p,p,p,p,true),"exact independent series "+p);
+        T(!CryptoPolicy.Binding("BTCUSD","BTCUSD","ETHUSD","BTCUSD",true),"wrong series");
+        T(!CryptoPolicy.Binding("SOLUSD","SOLUSD.a","SOLUSD.a","SOLUSD.a",true),"unknown suffix");
+        T(CryptoPolicy.SessionAllows(true,6)&&!CryptoPolicy.SessionAllows(true,5)&&!CryptoPolicy.SessionAllows(false,100),"broker session boundary");
+        T(CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,0,0,0),"no weekend prohibition when market open");
+        T(!CryptoPolicy.MayEnter(true,true,false,true,false,false,true,0,0,0,0),"live blocked");
+        T(!CryptoPolicy.MayEnter(false,false,false,true,false,false,true,0,0,0,0),"disabled by default");
+        T(!CryptoPolicy.MayEnter(false,true,true,true,false,false,true,0,0,0,0),"maintenance blocks");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,1,0,0,0),"one position across all pairs");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,1,0,0),"pending orders block");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,0,4,0),"daily cap");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,0,0,20),"weekly cap");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,false,0,0,0,0),"market closed");
+        T(!CryptoPolicy.TimeExit(sat,sat.AddMinutes(-30),true,100),"Saturday hold allowed");
+        T(!CryptoPolicy.TimeExit(sat.AddDays(1),sat.AddDays(1).AddMinutes(-30),true,100),"Sunday hold allowed");
+        T(CryptoPolicy.TimeExit(sat,sat.AddMinutes(-120),true,100),"time exit");
+        T(CryptoPolicy.TimeExit(sat,sat.AddMinutes(-30),true,2),"close before session break");
+        T(CryptoPolicy.TimeExit(sat,sat.AddMinutes(-30),false,0),"closed session retains exit request");
+        T(CryptoPolicy.TimeExit(sat.Date.AddHours(23).AddMinutes(55),sat.Date.AddHours(23),true,100),"UTC rollover exit");
+        var l=CryptoPolicy.Rebuild(Array.Empty<CryptoDeal>(),sat);
+        T(l.Valid&&l.Balance==100&&CryptoPolicy.Budget(l,100,.01)==1,"fresh virtual capital");
+        T(CryptoPolicy.Budget(l,100,.03)==0,"risk above bound blocked");
+        T(CryptoPolicy.MarginRoom(l,100,200)==20,"margin bound");
+        CryptoDeal D(int id,double net,DateTime close)=>new CryptoDeal(id,"BTCUSD",close.AddMinutes(-20),close,net,.01);
+        l=CryptoPolicy.Rebuild(new[]{D(1,-3,sat.AddHours(-1))},sat);
+        T(l.DayBreach&&CryptoPolicy.Budget(l,97,.01)==0,"daily loss latch");
+        l=CryptoPolicy.Rebuild(new[]{D(1,-11,sat.AddDays(-1)),D(2,15,sat.AddHours(-1))},sat);
+        T(l.Hard,"old capital breach cannot be reset by profit");
+        T(!CryptoPolicy.Rebuild(new[]{D(1,1,sat),D(1,1,sat)},sat).Valid,"duplicate history blocked");
+        T(!CryptoPolicy.Rebuild(new[]{new CryptoDeal(1,"EURUSD",sat,sat,1,1000)},sat).Valid,"foreign history blocked");
+        T(CryptoPolicy.StopPips(90000,90010,100,.01)>0,"BTC price-scaled stop");
+        T(CryptoPolicy.StopPips(3000,3001,5,.01)>0,"ETH price-scaled stop");
+        T(CryptoPolicy.StopPips(100,100.02,.2,.001)>0,"SOL price-scaled stop");
+        T(CryptoPolicy.StopPips(100,110,.2,.01)==0,"extreme stop blocked");
+        T(CryptoPolicy.SpreadAllows(90000,90010,10000,.01),"relative spread no FX pip threshold");
+        T(!CryptoPolicy.SpreadAllows(100,101,1000,.01),"wide spread blocked");
+        T(CryptoPolicy.RangePips(90000,10000,.01,.01)>0&&CryptoPolicy.RangePips(1,.01,.01,.01)==0,"tick-aware range");
+        double norm(double v)=>Math.Floor(v*100+1e-9)/100;
+        double alloc=CryptoPolicy.Size(.08,.01,1,.01,1,20,norm,v=>v*20+.1,v=>v*200);
+        T(alloc>=.01&&alloc<=.045&&alloc*20+.1<=1,"fractional volume allocation");
+        T(CryptoPolicy.Size(.005,.01,1,.01,1,20,norm,v=>v,v=>v)==0,"no round up to min");
+        T(CryptoPolicy.Size(.05,.01,1,.01,1,20,v=>v+.01,v=>v,v=>v)==0,"reject upward normalization");
+        T(CryptoPolicy.Size(.05,.01,1,.01,1,20,norm,v=>v*200,v=>v)==0,"minimum exceeds risk");
+        T(CryptoPolicy.Size(.05,.01,1,.01,1,20,norm,v=>v,v=>v*3000)==0,"minimum exceeds margin");
+        T(CryptoPolicy.FillSafe("BTCUSD","BTCUSD",true,true,true,90000,90001,89901,90151,.01,.01,10000,200,.01,.01,5,20),"valid BTC fill");
+        T(!CryptoPolicy.FillSafe("BTCUSD","ETHUSD",true,true,true,90000,90001,89901,90151,.01,.01,10000,200,.01,.01,5,20),"wrong filled symbol");
+        T(!CryptoPolicy.FillSafe("BTCUSD","BTCUSD",true,true,true,90000,90005,89905,90155,.01,.01,10000,200,.01,.01,5,20),"adverse fill");
+        T(!CryptoPolicy.FillSafe("BTCUSD","BTCUSD",true,true,true,90000,90001,null,90151,.01,.01,10000,200,.01,.01,5,20),"missing server stop");
+        var g=new CryptoQuoteGuard();
+        for(int i=0;i<=60;i++)g.Observe(sat.AddSeconds(i),i,90000,90010);
+        T(g.Ready(60),"BTC healthy feed independent of pip size");
+        T(!g.Ready(66)&&g.Outage(91),"stale feed and outage");
+        g.Observe(sat.AddSeconds(100),100,90000,90010);T(!g.Ready(100),"gap quarantine");
+        for(int i=101;i<=460;i++)g.Observe(sat.AddSeconds(i),i,90000,90010);
+        T(g.Ready(460),"recovery warmup");
+        g.Observe(sat.AddSeconds(461),461,91000,91010);T(!g.Ready(461),"relative quote shock");
+        g.Observe(sat.AddSeconds(460),460,90000,90010);T(!g.Fresh(460),"clock fault");
+        Console.WriteLine("ALL "+n+" crypto-policy synthetic tests passed; not broker execution or profitability.");
+    }
+}

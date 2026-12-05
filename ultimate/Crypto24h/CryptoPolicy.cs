@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+namespace cAlgo.Robots
+{
+    public readonly struct CryptoDeal
+    {
+        public readonly int Id;
+        public readonly string Pair;
+        public readonly DateTime Entry,Close;
+        public readonly double Net,Units;
+        public CryptoDeal(int id,string pair,DateTime entry,DateTime close,double net,double units)
+        {Id=id;Pair=pair;Entry=entry;Close=close;Net=net;Units=units;}
+    }
+    public sealed class CryptoLedger
+    {
+        public double Balance=100,Peak=100,DayStart=100,DayNet,WeekNet;
+        public int Today,Week,Total;
+        public bool Valid=true,Hard,DayBreach;
+    }
+    public static class CryptoPolicy
+    {
+        public static readonly string[] Pairs={"BTCUSD","ETHUSD","SOLUSD"};
+        public const double ActualStart=200,VirtualStart=100,FeeReserve=.10;
+        public const int MaxDaily=4,MaxWeekly=20;
+        public static bool Finite(double x)=>double.IsFinite(x);
+        public static bool Positive(double x)=>Finite(x)&&x>0;
+        public static DateTime Monday(DateTime d)=>d.Date.AddDays(-(((int)d.DayOfWeek+6)%7));
+        public static double Floor(double peak)=>Math.Max(90,.90*peak);
+        public static bool Binding(string requested,string actual,string m5,string m15,bool frames)
+            =>Pairs.Contains(requested)&&requested==actual&&requested==m5&&requested==m15&&frames;
+        public static bool SessionAllows(bool open,double minutesToClose)=>open&&Finite(minutesToClose)&&minutesToClose>5;
+        public static bool MayEnter(bool live,bool enabled,bool maintenance,bool valid,bool hard,bool paused,bool market,int open,int pending,int daily,int weekly)
+            =>!live&&enabled&&!maintenance&&valid&&!hard&&!paused&&market&&open==0&&pending==0&&daily>=0&&daily<MaxDaily&&weekly>=0&&weekly<MaxWeekly;
+        // No weekday filter: cryptocurrency sessions are queried from broker metadata.
+        public static bool TimeExit(DateTime now,DateTime opened,bool market,double minutesToClose)
+            =>now<opened||now.Date!=opened.Date||(now-opened).TotalMinutes>=120||
+              (now.Hour==23&&now.Minute>=55)||!market||!Finite(minutesToClose)||minutesToClose<=2;
+        public static CryptoLedger Rebuild(IEnumerable<CryptoDeal> history,DateTime now)
+        {
+            var s=new CryptoLedger();var ids=new HashSet<int>();DateTime day=DateTime.MinValue;double daily=0,start=100;
+            foreach(var d in history.OrderBy(x=>x.Close).ThenBy(x=>x.Id))
+            {
+                if(d.Id<=0||!ids.Add(d.Id)||!Pairs.Contains(d.Pair)||!Finite(d.Net)||!Positive(d.Units)||d.Entry>d.Close||d.Close>now)
+                {s.Valid=false;return s;}
+                if(d.Close.Date!=day){day=d.Close.Date;daily=0;start=s.Balance;}
+                s.Balance+=d.Net;daily+=d.Net;s.Peak=Math.Max(s.Peak,s.Balance);s.Total++;
+                if(d.Entry.Date==now.Date)s.Today++;
+                if(Monday(d.Entry)==Monday(now))s.Week++;
+                if(Monday(d.Close)==Monday(now))s.WeekNet+=d.Net;
+                if(s.Balance<=Floor(s.Peak)+1e-8)s.Hard=true;
+                if(day==now.Date&&daily<=-.03*start+1e-8)s.DayBreach=true;
+            }
+            if(day==now.Date){s.DayStart=start;s.DayNet=daily;}else s.DayStart=s.Balance;
+            s.Valid=Positive(s.Balance)&&Positive(s.DayStart)&&Finite(s.Peak)&&Finite(s.WeekNet);
+            return s;
+        }
+        public static double Budget(CryptoLedger s,double equity,double fraction)
+        {
+            if(!s.Valid||s.Hard||s.DayBreach||!Positive(equity)||!Positive(fraction)||fraction>.02)return 0;
+            double capital=Math.Min(s.Balance,equity);
+            return Math.Max(0,Math.Min(fraction*capital,Math.Min(.03*s.DayStart+s.DayNet+Math.Min(0,equity-s.Balance),equity-Floor(s.Peak))));
+        }
+        public static double MarginRoom(CryptoLedger s,double equity,double free)
+            =>s.Valid&&Positive(equity)&&Positive(free)?Math.Max(0,Math.Min(.20*Math.Min(s.Balance,equity),.40*free)):0;
+        public static double SpreadBps(double bid,double ask)
+            =>Positive(bid)&&Positive(ask)&&ask>=bid?10000*(ask-bid)/(bid+(ask-bid)/2):double.PositiveInfinity;
+        public static double StopPips(double bid,double ask,double atr,double pip)
+        {
+            if(!Positive(bid)||!Positive(ask)||ask<bid||!Positive(atr)||!Positive(pip))return 0;
+            double mid=bid+(ask-bid)/2,span=Math.Max(Math.Max(1.8*atr,5*(ask-bid)),.001*mid);
+            return Positive(span)&&span<=.03*mid?span/pip:0;
+        }
+        public static bool SpreadAllows(double bid,double ask,double stop,double pip)
+            =>Positive(stop)&&Positive(pip)&&SpreadBps(bid,ask)<=15&&(ask-bid)/pip<=.20*stop+1e-8;
+        public static double RangePips(double price,double stop,double pip,double tick)
+        {
+            if(!Positive(price)||!Positive(stop)||!Positive(pip)||!Positive(tick))return 0;
+            double range=Math.Min(.1*stop,.0003*price/pip);
+            return Positive(range)&&range>=tick/pip?range:0;
+        }
+        public static bool Fits(double v,double min,double max,double risk,double margin,double budget,double room)
+            =>Positive(v)&&Positive(min)&&Positive(max)&&v>=min-1e-10*Math.Max(min,1)&&v<=max+1e-10*Math.Max(max,1)&&
+              Positive(risk)&&Positive(margin)&&Positive(budget)&&Positive(room)&&risk<=budget+1e-8&&margin<=room+1e-8;
+        // Fractional crypto units are supported. No FX lot assumptions or rounding up.
+        // Bounded decreasing probes plus explicit minimum; not a promise of maximal allocation.
+        public static double Size(double raw,double min,double max,double step,double budget,double room,
+            Func<double,double> normalize,Func<double,double> risk,Func<double,double> margin)
+        {
+            if(!Positive(raw)||!Positive(min)||!Positive(max)||!Positive(step)||!Positive(budget)||!Positive(room)||min>max||raw<min)return 0;
+            double cap=Math.Min(raw,max),candidate=cap;
+            for(int i=0;i<32;i++)
+            {
+                double v=normalize(candidate),eps=1e-10*Math.Max(1,candidate);
+                if(Positive(v)&&v<=candidate+eps&&v<=cap+eps&&Fits(v,min,max,risk(v),margin(v),budget,room))return v;
+                if(candidate<=min)break;
+                candidate=Math.Max(min,candidate*.75);
+            }
+            double last=normalize(min);
+            return Positive(last)&&last<=min+1e-10*Math.Max(1,min)&&last<=cap+1e-10*Math.Max(1,cap)&&Fits(last,min,max,risk(last),margin(last),budget,room)?last:0;
+        }
+        public static bool FillSafe(string expected,string actual,bool sideMatches,bool labelMatches,bool buy,double requested,double entry,double? sl,double? tp,
+            double pip,double tick,double stop,double range,double units,double planned,double margin,double room)
+        {
+            if(!Pairs.Contains(expected)||expected!=actual||!sideMatches||!labelMatches||!sl.HasValue||!tp.HasValue||
+                new[]{requested,entry,sl.Value,tp.Value,pip,tick,stop,range,units,planned,margin,room}.Any(x=>!Positive(x)))return false;
+            double loss=(buy?entry-sl.Value:sl.Value-entry)/pip,profit=(buy?tp.Value-entry:entry-tp.Value)/pip;
+            double slip=(buy?entry-requested:requested-entry)/pip;
+            return loss>0&&loss<=stop+tick/pip+1e-7&&profit>0&&slip<=range+tick/pip+1e-7&&
+                Math.Abs(units-planned)<=1e-10*Math.Max(1,planned)&&margin<=room+.01;
+        }
+    }
+    // Relative price thresholds instead of forex-specific pip cutoffs.
+    public sealed class CryptoQuoteGuard
+    {
+        private double _last=-1,_since=-1,_until=-1,_mid;
+        private int _ticks;
+        private DateTime _utc=DateTime.MinValue;
+        private bool _valid,_fault;
+        public bool Observe(DateTime utc,double elapsed,double bid,double ask)
+        {
+            if(_fault||!CryptoPolicy.Finite(elapsed)||elapsed<0||elapsed<_last||utc<_utc||utc.Kind==DateTimeKind.Local)
+            {_fault=true;_valid=false;return false;}
+            bool gap=_last>=0&&elapsed-_last>30;
+            _last=elapsed;_utc=utc;
+            if(!CryptoPolicy.Positive(bid)||!CryptoPolicy.Positive(ask)||ask<bid)
+            {_valid=false;_mid=0;Reset(elapsed);return false;}
+            double mid=bid+(ask-bid)/2;
+            bool shock=CryptoPolicy.SpreadBps(bid,ask)>25||(_mid>0&&10000*Math.Abs(mid-_mid)/_mid>50);
+            _valid=true;_mid=mid;
+            if(gap||shock){Reset(elapsed);return true;}
+            if(elapsed<_until)return true;
+            if(_since<0)_since=elapsed;
+            if(_ticks<int.MaxValue)_ticks++;
+            return true;
+        }
+        private void Reset(double now){_since=-1;_ticks=0;_until=Math.Max(_until,now+300);}
+        public bool Fresh(double now)=>!_fault&&_valid&&CryptoPolicy.Finite(now)&&now>=_last&&now-_last<=5;
+        public bool Outage(double now)=>_fault||!CryptoPolicy.Finite(now)||now<_last||now-(_last>=0?_last:0)>30;
+        public bool Ready(double now)=>Fresh(now)&&now>=_until&&_since>=0&&now-_since>=60&&_ticks>=20;
+    }
+}
