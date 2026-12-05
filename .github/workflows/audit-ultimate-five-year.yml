@@ -1,0 +1,69 @@
+name: Ultimate fixed strategy five-year historical audit (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/five-year/**'
+      - '.github/workflows/audit-ultimate-five-year.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  year:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        year: [2021, 2022, 2023, 2024, 2025]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Download complete calendar year with December warmup
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          y="${{ matrix.year }}"
+          for side in bid ask; do
+            timeout 420 npx --yes dukascopy-node@1.52.0 -i eurusd -from "$((y-1))-12-01" -to "$((y+1))-01-01" -t m5 -p "$side" -f csv -dir data -fn "$side"
+          done
+          sha256sum data/*.csv | tee quote-sha256.txt
+      - name: Run frozen V9 reference rules without changing parameters
+        run: |
+          set -euo pipefail
+          python ultimate/five-year/audit.py --year "${{ matrix.year }}" --data data | tee results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultimate-year-${{ matrix.year }}
+          path: |
+            result-*.json
+            results.txt
+            quote-sha256.txt
+          if-no-files-found: error
+  aggregate:
+    needs: year
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ultimate-year-*
+          path: years
+      - name: Require all 5 years; report yearly robustness, no cherry-picking
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          a={x['year']:x for f in Path('years').rglob('result-*.json') for x in [json.loads(f.read_text())]}
+          assert sorted(a)==list(range(2021,2026))
+          print('TOTAL_PAIRED_SCORING_BARS',sum(v['bars'] for v in a.values()))
+          for name in a[2021]['rules']:
+              rows={y:v['rules'][name] for y,v in sorted(a.items())}
+              print('FIVE_YEAR',name,json.dumps({y:{c:{k:r[k] for k in ['n','winPct','pf','meanR','dd','netPips','end']} for c,r in v.items()} for y,v in rows.items()},separators=(',',':')))
+              passed=all(v['base']['n']>=100 and v['stress']['n']>=100 and v['base']['pf']>=1.2 and v['stress']['pf']>=1.05 and all(r['meanR']>0 and r['dd']<=15 for r in v.values()) for v in rows.values())
+              print('ROBUSTNESS_GATE',name,passed)
+          print('No deployment authorization. Previously examined calendar portions, modeled costs, no continuous broker backtest.')
+          PY

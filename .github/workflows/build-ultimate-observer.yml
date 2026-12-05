@@ -1,0 +1,41 @@
+name: Ultimate observer build and deterministic tests (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/UltimateTradingRobot/**'
+      - '.github/workflows/build-ultimate-observer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - name: Ensure no order execution or external access in observer source
+        run: |
+          set -eu
+          ! grep -En 'ExecuteMarketOrder|PlaceLimitOrder|PlaceStopOrder|ClosePosition|ModifyPosition|HttpClient|AccessRights.FullAccess' ultimate/UltimateTradingRobot/*.cs
+          grep -n 'Account.IsLive' ultimate/UltimateTradingRobot/UltimateTradingRobot_Observer.cs
+      - name: Test shadow quote and risk mechanics
+        run: dotnet run --project ultimate/UltimateTradingRobot/tests/Tests.csproj -c Release
+      - name: Build cTrader observer
+        run: dotnet build ultimate/UltimateTradingRobot/UltimateTradingRobot_Observer.csproj -c Release -p:AlgoPublish=false
+      - name: Package exact algo
+        run: |
+          set -eu
+          x="$(find ultimate/UltimateTradingRobot/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/UltimateTradingRobot_Observer.algo
+          sha256sum out/UltimateTradingRobot_Observer.algo | tee out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UltimateTradingRobot-Observer-DEMO-NO-ORDERS
+          path: out/
+          retention-days: 14
+          if-no-files-found: error
