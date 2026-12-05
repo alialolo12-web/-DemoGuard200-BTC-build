@@ -1,0 +1,50 @@
+name: V8 strategy research and independent holdout (NO ORDERS)
+on:
+  push:
+    branches: ['research/eurusd-v8-strategy-lab']
+    paths:
+      - 'audit/v8-strategy-lab/**'
+      - '.github/workflows/research-v8.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Reproduce and select on development data only
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 --max-time 40 https://raw.githubusercontent.com/getdata-finance/eurusd-5m-ohlcv-forex-historical-data/7534183e26ef8a5ed3b861a62049eadfd7ee10d7/EURUSD_5m.csv -o /tmp/dev.csv
+          test "$(git hash-object /tmp/dev.csv)" = e70384d3bb2c9e4c8b043121e6765af3bd39657b
+          python audit/v8-strategy-lab/lab.py --dev /tmp/dev.csv | tee v8-dev-results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v8-dev-results
+          path: |
+            v8-dev-results.txt
+            selection.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Obtain distinct later holdout from Dukascopy and validate frozen candidates
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/duka
+          timeout 150 npx --yes dukascopy-node@1.52.0 -i eurusd -from 2026-10-01 -to 2026-11-26 -t m5 -p bid -f csv -dir /tmp/duka -fn eurusd-holdout
+          file="$(find /tmp/duka -type f -name '*.csv' -print -quit)"
+          test -n "$file"
+          sha256sum "$file" | tee v8-holdout-sha256.txt
+          python audit/v8-strategy-lab/lab.py --holdout "$file" | tee v8-holdout-results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v8-holdout-results
+          path: |
+            v8-holdout-results.txt
+            v8-holdout-sha256.txt
+            selection.json
