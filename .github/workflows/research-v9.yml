@@ -1,0 +1,55 @@
+name: V9 quote-aware longer timeframe research (NO ORDERS)
+on:
+  push:
+    branches: ['research/eurusd-v9-quote-lab']
+    paths:
+      - 'audit/v9-quote-lab/**'
+      - '.github/workflows/research-v9.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download paired development quotes and lock selection
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/v9
+          for side in bid ask; do
+            timeout 180 npx --yes dukascopy-node@1.52.0 -i eurusd -from 2024-01-01 -to 2024-07-01 -t m5 -p "$side" -f csv -dir /tmp/v9 -fn "dev-$side"
+          done
+          sha256sum /tmp/v9/dev-*.csv | tee v9-dev-sha256.txt
+          python audit/v9-quote-lab/lab.py --bid /tmp/v9/dev-bid.csv --ask /tmp/v9/dev-ask.csv --phase dev | tee v9-dev-results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v9-dev-results
+          path: |
+            v9-dev-results.txt
+            v9-dev-sha256.txt
+            v9-selection.json
+      - name: Download disjoint holdout quotes and evaluate fixed rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          for side in bid ask; do
+            timeout 180 npx --yes dukascopy-node@1.52.0 -i eurusd -from 2025-01-01 -to 2025-07-01 -t m5 -p "$side" -f csv -dir /tmp/v9 -fn "holdout-$side"
+          done
+          sha256sum /tmp/v9/holdout-*.csv | tee v9-holdout-sha256.txt
+          python audit/v9-quote-lab/lab.py --bid /tmp/v9/holdout-bid.csv --ask /tmp/v9/holdout-ask.csv --phase holdout | tee v9-holdout-results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v9-holdout-results
+          path: |
+            v9-holdout-results.txt
+            v9-holdout-sha256.txt
+            v9-selection.json
