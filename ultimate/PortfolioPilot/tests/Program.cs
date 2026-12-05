@@ -47,6 +47,11 @@ class Tests
         T(!PortfolioPolicy.FillSafe(true,1.1,1.1,1.099,1.1015,.0001,10,8000,8000,61,60),"margin overrun");
         T(!PortfolioPolicy.EntryWindow(t.AddDays(5))&&!PortfolioPolicy.EntryWindow(t.AddHours(9)),"weekend and entry cutoff");
         T(PortfolioPolicy.ExitWindow(t.AddHours(10),t),"daily exit");
+        T(PortfolioPolicy.Size(1000,5000,1000,4.9,100,v=>v*.001,v=>v*.001,v=>v+1000).Units==0,"reject upward normalization");
+        T(PortfolioPolicy.StillFits(8000,9.5,44,10,60),"fresh budget and margin valid");
+        T(!PortfolioPolicy.StillFits(8000,10.1,44,10,60),"fresh quote exceeds budget");
+        T(!PortfolioPolicy.StillFits(8000,9.5,61,10,60),"fresh margin exceeds room");
+        T(!PortfolioPolicy.StillFits(8000,double.NaN,44,10,60),"invalid fresh risk");
         Console.WriteLine("ALL "+n+" portfolio-policy synthetic tests passed. Not execution or profit verification.");
     }
 }

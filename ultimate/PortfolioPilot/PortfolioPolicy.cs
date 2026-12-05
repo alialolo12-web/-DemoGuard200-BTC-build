@@ -82,13 +82,16 @@ namespace cAlgo.Robots
             // Check each downward step (bounded by 20000 units), so not dependent on monotone margin tiers.
             for(long i=(long)Math.Floor((max-min)/step+1e-9);i>=0;i--)
             {
-                var v=normalize(min+i*step);
-                if(!Finite(v)||v<min||v>max+1e-6)continue;
+                var candidate=min+i*step;
+                var v=normalize(candidate);
+                if(!Finite(v)||v<min||v>candidate+1e-6||v>max+1e-6)continue;
                 var r=risk(v);var m=margin(v);
                 if(Finite(r)&&Finite(m)&&r>0&&m>0&&r<=budget+1e-8&&m<=room+1e-8)return new LotAllocation(v,r,m);
             }
             return default;
         }
+        public static bool StillFits(double units,double risk,double margin,double budget,double room)
+            =>new[]{units,risk,margin,budget,room}.All(x=>Finite(x)&&x>0)&&units<=MaxUnits&&risk<=budget+1e-8&&margin<=room+1e-8;
         public static bool FillSafe(bool buy,double requested,double entry,double? sl,double? tp,double pip,double plannedStop,double actualUnits,double expectedUnits,double margin,double marginRoom)
         {
             if(!sl.HasValue||!tp.HasValue||new[]{requested,entry,sl.Value,tp.Value,pip,plannedStop,actualUnits,expectedUnits,margin,marginRoom}.Any(x=>!Finite(x)||x<=0))return false;

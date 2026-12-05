@@ -33,6 +33,7 @@ namespace cAlgo.Robots
         private DateTime _paused=DateTime.MinValue,_lastReport=DateTime.MinValue;
         private CalendarGate _calendar,_compiled;
         private double _peakEq,_dd;
+        private int _fillCount,_rejectCount;
         [Parameter("Enable diagnostic DEMO orders",DefaultValue=false)]
         public bool EnableOrders {get;set;}
         [Parameter("Risk per trade (%) diagnostic",DefaultValue=5.0,MinValue=0.5,MaxValue=10.0,Step=0.5)]
@@ -76,8 +77,9 @@ namespace cAlgo.Robots
         }
         private void Report(PortfolioLedger s)
         {
-            Print("PORTFOLIO_REPORT utc={0:yyyy-MM-dd HH:mm} week={1:yyyy-MM-dd} weekClosed={2} weekWins={3} weekNet={4:F2} dayNet={5:F2} total={6} virtualBalance={7:F2} virtualEquity={8:F2} closedFloor={9:F2} instanceObservedDD={10:P2} valid={11} hard={12}",
-                Server.Time,PortfolioPolicy.Monday(Server.Time),s.WeekClosed,s.WeekWins,s.WeekNet,s.DayNet,s.Total,s.Balance,Equity,PortfolioPolicy.Floor(s.Peak),_dd,s.Valid,_hard);
+            var h=History.Where(x=>x.Label==Label&&PortfolioPolicy.Pairs.Contains(x.SymbolName)).ToArray();
+            Print("PORTFOLIO_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z week={1:yyyy-MM-dd} weekClosed={2} weekWins={3} weekNet={4:F4} dayNet={5:F4} total={6} virtualBalance={7:F4} virtualEquity={8:F4} closedFloor={9:F4} instanceObservedDD={10:F4} valid={11} hard={12} totalNetUSD={13:F4} commissionUSD={14:F4} swapUSD={15:F4} instanceFills={16} instanceRejects={17} open={18}",
+                Server.Time,PortfolioPolicy.Monday(Server.Time),s.WeekClosed,s.WeekWins,s.WeekNet,s.DayNet,s.Total,s.Balance,Equity,PortfolioPolicy.Floor(s.Peak),_dd*100,s.Valid,_hard,h.Sum(x=>x.NetProfit),h.Sum(x=>x.Commissions),h.Sum(x=>x.Swap),_fillCount,_rejectCount,Own().Length);
         }
         protected override void OnStart()
         {
@@ -128,7 +130,7 @@ namespace cAlgo.Robots
             var p=e.Position;if(p.Label!=Label||!_contexts.ContainsKey(p.SymbolName))return;
             _close.Remove(p.Id);_planned.Remove(p.Id);
             var h=History.FindByPositionId(p.Id).LastOrDefault();
-            if(h!=null)Print("PORTFOLIO_CLOSE id={0} symbol={1} reason={2} units={3} entry={4:F6} exit={5:F6} netUSD={6:F4} commissionUSD={7:F4} swapUSD={8:F4}",p.Id,p.SymbolName,e.Reason,p.VolumeInUnits,h.EntryPrice,h.ClosingPrice,h.NetProfit,h.Commissions,h.Swap);
+            if(h!=null)Print("PORTFOLIO_CLOSE id={0} symbol={1} reason={2} units={3} entry={4:F6} exit={5:F6} netUSD={6:F4} commissionUSD={7:F4} swapUSD={8:F4} utc={9:yyyy-MM-ddTHH:mm:ss}Z grossUSD={10:F4} pips={11:F3}",p.Id,p.SymbolName,e.Reason,h.VolumeInUnits,h.EntryPrice,h.ClosingPrice,h.NetProfit,h.Commissions,h.Swap,h.ClosingTime,h.GrossProfit,h.Pips);
             else Print("PORTFOLIO_CLOSE id={0} ledger not yet visible; inspect broker History.",p.Id);
         }
         private void Manage()
@@ -188,17 +190,46 @@ namespace cAlgo.Robots
             var a=PortfolioPolicy.Size(sym.VolumeInUnitsMin,sym.VolumeInUnitsMax,sym.VolumeInUnitsStep,budget,room,
                 v=>Risk(x.C,v,x.Stop,spread),v=>sym.GetEstimatedMargin(side,v),v=>sym.NormalizeVolumeInUnits(v,RoundingMode.Down));
             if(a.Units<=0){Print("PORTFOLIO_SKIP symbol={0} budget={1:F3} reserved={2:F3} marginRoom={3:F3}",sym.Name,budget,reserve,room);return;}
-            if(Account.IsLive||!EnableOrders||CalendarBlocked(5)||!PortfolioPolicy.EntryWindow(Server.Time)||!Isolated(Own())||!x.C.Feed.CanEnter(_clock.Elapsed.TotalSeconds,out _))return;
+
+            // Recheck current broker state and quote after the volume search. Never round up or reuse a stale budget.
+            own=Own();s=Ledger();now=Server.Time;
+            today=s.Today+own.Count(p=>p.EntryTime.Date==now.Date);
+            week=s.Week+own.Count(p=>PortfolioPolicy.Monday(p.EntryTime)==PortfolioPolicy.Monday(now));
+            if(!s.Valid||!PortfolioPolicy.Permit(Account.IsLive,EnableOrders,_paused==now.Date,_hard,Isolated(own),own.Length,today,week)||
+                CalendarBlocked(5)||!PortfolioPolicy.EntryWindow(now)||(now-x.Time).TotalSeconds<0||(now-x.Time).TotalSeconds>30||
+                !x.C.Feed.CanEnter(_clock.Elapsed.TotalSeconds,out _)||_close.Count>0||own.Any(p=>p.SymbolName==sym.Name)||
+                own.Any(p=>!_contexts[p.SymbolName].Feed.Fresh(_clock.Elapsed.TotalSeconds))||!OpenState(own,out reserve,out used,out floating))return;
+            bid=sym.Bid;ask=sym.Ask;spread=(ask-bid)/sym.PipSize;requested=x.D>0?ask:bid;
+            if(!PortfolioPolicy.Finite(spread)||spread<0||spread>Math.Min(1.5,.2*x.Stop)||!PortfolioPolicy.Finite(requested)||requested<=0)return;
+            budget=PortfolioPolicy.Budget(s,Equity,floating,reserve,RiskPercent/100);
+            room=PortfolioPolicy.MarginRoom(s,Equity,used,Account.FreeMargin);
+            var freshRisk=Risk(x.C,a.Units,x.Stop,spread);
+            var freshMargin=sym.GetEstimatedMargin(side,a.Units);
+            if(!PortfolioPolicy.StillFits(a.Units,freshRisk,freshMargin,budget,room))
+            {Print("PORTFOLIO_SKIP_RECHECK symbol={0} risk={1:F3} budget={2:F3} margin={3:F3} room={4:F3}",sym.Name,freshRisk,budget,freshMargin,room);return;}
+            a=new LotAllocation(a.Units,freshRisk,freshMargin);
+            if(Account.IsLive||!EnableOrders)return;
             _sending=true;var sw=Stopwatch.StartNew();
             try
             {
                 var result=ExecuteMarketRangeOrder(side,sym.Name,a.Units,1.0,requested,Label,x.Stop,x.Stop*1.5,"Ultimate diagnostic portfolio");
                 sw.Stop();
-                if(!result.IsSuccessful||result.Position==null){_paused=Server.Time.Date;Print("PORTFOLIO_REJECT symbol={0} error={1} elapsedMs={2:F1}; pause day",sym.Name,result.Error,sw.Elapsed.TotalMilliseconds);return;}
-                var p=result.Position;_planned[p.Id]=x.Stop;
-                Print("PORTFOLIO_FILL id={0} symbol={1} side={2} units={3} ref={4:F6} fill={5:F6} spread={6:F3} estimatedRiskUSD={7:F3} actualMarginUSD={8:F3} elapsedMs={9:F1}",p.Id,sym.Name,side,p.VolumeInUnits,requested,p.EntryPrice,spread,a.Risk,p.Margin,sw.Elapsed.TotalMilliseconds);
+                if(!result.IsSuccessful||result.Position==null){_rejectCount++;_paused=Server.Time.Date;Print("PORTFOLIO_REJECT symbol={0} error={1} elapsedMs={2:F1}; pause day",sym.Name,result.Error,sw.Elapsed.TotalMilliseconds);return;}
+                var p=result.Position;_planned[p.Id]=x.Stop;_fillCount++;
+                double signedSlip=(x.D>0?p.EntryPrice-requested:requested-p.EntryPrice)/sym.PipSize;
+                Print("PORTFOLIO_FILL id={0} symbol={1} side={2} units={3} ref={4:F6} fill={5:F6} spread={6:F3} estimatedRiskUSD={7:F3} actualMarginUSD={8:F3} elapsedMs={9:F1} utc={10:yyyy-MM-ddTHH:mm:ss}Z slippagePips={11:F3} stopPips={12:F3} budgetUSD={13:F3} marginRoomUSD={14:F3}",p.Id,sym.Name,side,p.VolumeInUnits,requested,p.EntryPrice,spread,a.Risk,p.Margin,sw.Elapsed.TotalMilliseconds,p.EntryTime,signedSlip,x.Stop,budget,room);
                 if(!PortfolioPolicy.FillSafe(x.D>0,requested,p.EntryPrice,p.StopLoss,p.TakeProfit,sym.PipSize,x.Stop,p.VolumeInUnits,a.Units,p.Margin,room))
                 {_hard=true;_close.Add(p.Id);Print("PORTFOLIO FILL/PROTECTION MISMATCH");}
+                // Confirm realized opening exposure against shared risk/margin using the fresh broker position list.
+                var after=Own();var afterLedger=Ledger();
+                if(!afterLedger.Valid||!Isolated(after)||!OpenState(after,out var afterRisk,out var afterMargin,out var afterFloat)||
+                   afterRisk>PortfolioPolicy.SharedRisk*Math.Min(afterLedger.Balance,Equity)+.02||
+                   afterMargin>PortfolioPolicy.MarginFraction*Math.Min(afterLedger.Balance,Equity)+.02)
+                {
+                    // One just-opened position may move the marked equity below the estimated entry cap;
+                    // fail closed, do not add more exposure or increase the allowed budget.
+                    _hard=true;_close.Add(p.Id);Print("PORTFOLIO POST_FILL RISK/MARGIN MISMATCH");
+                }
             }
             catch(Exception ex){_hard=true;Print("PORTFOLIO ORDER EXCEPTION {0}; check own positions",ex.GetType().Name);}
             finally{_sending=false;}
