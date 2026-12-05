@@ -40,6 +40,21 @@ namespace cAlgo.Robots
         public readonly double Units,Risk,Margin;
         public LotAllocation(double units,double risk,double margin){Units=units;Risk=risk;Margin=margin;}
     }
+    // Timer observations are evidence of sampled flatness, not proof of continuous broker state.
+    // A stalled timer or invalid observation starts a fresh review period.
+    public sealed class WithdrawalFlatClock
+    {
+        private double _since=-1,_last=-1;
+        public double Observe(double elapsed,bool eligible)
+        {
+            if(!eligible||!double.IsFinite(elapsed)||elapsed<0)
+            {_since=_last=-1;return 0;}
+            if(_since<0||_last<0||elapsed<_last||elapsed-_last>3)
+                _since=elapsed;
+            _last=elapsed;
+            return elapsed-_since;
+        }
+    }
     public static class PortfolioPolicy
     {
         public static readonly string[] Pairs={"EURUSD","GBPUSD","AUDUSD"};
@@ -49,10 +64,17 @@ namespace cAlgo.Robots
         public static DateTime Monday(DateTime t)=>t.Date.AddDays(-(((int)t.DayOfWeek+6)%7));
         public static double Floor(double peak)=>Math.Max(75,.75*peak);
         public static bool WeekendWindow(DateTime t)=>t.DayOfWeek==DayOfWeek.Saturday||t.DayOfWeek==DayOfWeek.Sunday||(t.DayOfWeek==DayOfWeek.Friday&&t.Hour>=19);
+        // Server.Time is UTC for this robot. UAE civil time is UTC+04:00 year-round.
+        // Closing begins Friday evening; manual request review is Saturday/Sunday UAE only.
+        public static bool WithdrawalRequestWindow(DateTime utc)
+        {
+            var local=utc.AddHours(4).DayOfWeek;
+            return local==DayOfWeek.Saturday||local==DayOfWeek.Sunday;
+        }
         public static bool EntryWindow(DateTime t)=>t.DayOfWeek!=DayOfWeek.Saturday&&t.DayOfWeek!=DayOfWeek.Sunday&&t.Hour>=7&&t.Hour<(t.DayOfWeek==DayOfWeek.Friday?18:19);
         public static bool ExitWindow(DateTime t,DateTime entry)=>t.Date!=entry.Date||t.Hour>=20||WeekendWindow(t);
-        public static bool WithdrawalReady(bool live,bool requested,bool weekend,bool valid,bool hard,bool sending,int positions,int pending,double balance,double equity,double stableSeconds)
-            =>!live&&requested&&weekend&&valid&&!hard&&!sending&&positions==0&&pending==0&&Finite(balance)&&Finite(equity)&&Math.Abs(balance-equity)<=.02&&Finite(stableSeconds)&&stableSeconds>=60;
+        public static bool WithdrawalReady(bool live,bool requested,bool requestWindow,bool valid,bool hard,bool sending,int positions,int pending,double balance,double equity,double stableSeconds)
+            =>!live&&requested&&requestWindow&&valid&&!hard&&!sending&&positions==0&&pending==0&&Finite(balance)&&Finite(equity)&&Math.Abs(balance-equity)<=.02&&Finite(stableSeconds)&&stableSeconds>=60;
         // A previous approval cannot approve a different posted withdrawal ledger.
         // This is a change-detection review key, not authentication or a signature.
         public static bool FundingReviewNeeded(string initialKey,string currentKey,string reviewedKey)
