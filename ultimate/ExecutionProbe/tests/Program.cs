@@ -43,6 +43,38 @@ class Tests
         T(!ProbePolicy.FillWithinLimits(true,1.1,1.1,.0001,2000,1000,5.5,10),"unexpected fill volume");
         T(!ProbePolicy.FillWithinLimits(true,1.1,1.1,.0001,1000,1000,11,10),"margin mismatch");
         T(!ProbePolicy.FillWithinLimits(true,1.1,1.1,.0001,1000,1000,double.NaN,10),"invalid actual margin");
+        var cal=CompiledCalendar.Create();string reason;
+        T(cal.Valid,"reviewed calendar valid schema");
+        T(cal.Blocked(CalendarGate.Utc("2026-12-06T23:59:59Z"),0,out reason),"before coverage blocked");
+        T(cal.Blocked(CalendarGate.Utc("2026-12-07T09:00:00Z"),0,out reason),"untimed data full day blackout");
+        T(!cal.Blocked(CalendarGate.Utc("2026-12-08T10:00:00Z"),5,out reason),"outside selected events");
+        T(cal.Blocked(CalendarGate.Utc("2026-12-08T12:40:00Z"),5,out reason),"lookahead begins at exact boundary");
+        T(!cal.Blocked(CalendarGate.Utc("2026-12-08T15:15:00Z"),0,out reason),"end boundary exclusive");
+        T(cal.Blocked(CalendarGate.Utc("2026-12-09T19:00:00Z"),0,out reason),"FOMC decision blocked");
+        T(cal.Blocked(CalendarGate.Utc("2026-12-10T13:30:00Z"),0,out reason),"CPI and unknown time blackout");
+        T(cal.Blocked(CalendarGate.Utc("2026-12-12T00:00:00Z"),0,out reason),"expired schedule fails closed");
+        T(cal.Blocked(CalendarGate.Utc("2026-12-11T23:56:00Z"),5,out reason),"expiry lookahead blocked");
+        T(new CalendarGate(day,day,day.AddDays(8),Array.Empty<NewsWindow>()).Blocked(day,0,out reason),"invalid calendar cannot authorize");
+        var f=new FeedGuard();
+        T(!f.CanEnter(0,out reason),"no first quote");
+        for(int j=0;j<=60;j+=3)f.Observe(day.AddSeconds(j),j,1.1,1.10002,.0001);
+        T(f.CanEnter(60,out reason),"60s and 20+ healthy quotes");
+        T(!f.CanEnter(66,out reason),"stale after five seconds");
+        T(f.Outage(91),"no tick after 30 seconds");
+        f.Observe(day.AddSeconds(91),91,1.1,1.10002,.0001);
+        T(!f.CanEnter(91,out reason),"gap triggers quarantine");
+        for(int j=94;j<=990;j+=3)f.Observe(day.AddSeconds(j),j,1.1,1.10002,.0001);
+        T(!f.CanEnter(990,out reason),"15 minute quarantine not elapsed");
+        for(int j=993;j<=1056;j+=3)f.Observe(day.AddSeconds(j),j,1.1,1.10002,.0001);
+        T(f.CanEnter(1056,out reason),"quarantine plus fresh warmup");
+        f.Observe(day.AddSeconds(1057),1057,1.1,1.1003,.0001);
+        T(!f.CanEnter(1057,out reason),"spread shock pause");
+        f.Observe(day.AddSeconds(1058),1058,1.102,1.10202,.0001);
+        T(!f.CanEnter(1058,out reason),"price shock extends quarantine");
+        f.Observe(day.AddSeconds(1059),1059,double.NaN,1.10202,.0001);
+        T(!f.Fresh(1059),"invalid quote prevents close attempt or entry");
+        f.Observe(day.AddSeconds(1050),1060,1.1,1.10002,.0001);
+        T(!f.Fresh(1060)&&f.Outage(1060),"backward broker clock faults");
         Console.WriteLine("ALL "+n+" execution-policy tests passed; synthetic only.");
     }
 }

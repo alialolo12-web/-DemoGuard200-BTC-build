@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: {dotnet-version: '6.0.x'}
+      - name: Validate generated reviewed calendar
+        run: python3 ultimate/ExecutionProbe/generate_calendar.py --check
       - name: Test pure risk and restart reconstruction
         run: dotnet run --project ultimate/ExecutionProbe/tests/Tests.csproj -c Release
       - name: Confirm demo safeguards and bounded market-range order

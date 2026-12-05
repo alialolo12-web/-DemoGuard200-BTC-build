@@ -18,6 +18,21 @@ namespace cAlgo.Robots
         private DateTime _pausedDay=DateTime.MinValue,_lastCloseAttempt=DateTime.MinValue,_lastDecision=DateTime.MinValue;
         private int _rejects,_openAttempts;
         private double _plannedStop,_peakEquity,_dd;
+        private readonly FeedGuard _feed=new FeedGuard();
+        private readonly Stopwatch _clock=Stopwatch.StartNew();
+        private CalendarGate _calendar;
+        private string _lastBlock="";
+        private bool _outageLogged;
+        private bool CalendarBlocked(int minutes,out string why)=>_calendar.Blocked(Server.Time,minutes,out why);
+        private bool EntryHealth()
+        {
+            string reason;
+            bool blocked=CalendarBlocked(5,out reason);
+            if(!blocked)blocked=!_feed.CanEnter(_clock.Elapsed.TotalSeconds,out reason);
+            if(blocked&&reason!=_lastBlock){_lastBlock=reason;Print("PROBE_ENTRY_PAUSE: {0}",reason);}
+            if(!blocked&&_lastBlock!=""){Print("PROBE_ENTRY_HEALTH_CLEAR (not a profit signal)");_lastBlock="";}
+            return !blocked;
+        }
         [Parameter("Enable diagnostic DEMO orders",DefaultValue=false)]
         public bool EnableOrders {get;set;}
         [Parameter("Reviewed restart (existing probe history)",DefaultValue=false)]
@@ -65,6 +80,8 @@ namespace cAlgo.Robots
             _m15=MarketData.GetBars(cAlgo.API.TimeFrame.Minute15,SymbolName);
             _tf=Indicators.ExponentialMovingAverage(_m15.ClosePrices,20);_ts=Indicators.ExponentialMovingAverage(_m15.ClosePrices,50);
             _atr=Indicators.AverageTrueRange(_m15,14,MovingAverageType.WilderSmoothing);
+            _calendar=CompiledCalendar.Create();
+            if(!_calendar.Valid){Print("BLOCKED: invalid compiled calendar.");Stop();return;}
             _ready=true;_peakEquity=Math.Max(s.Peak,Equity);
             Positions.Closed+=OnClosed;
             // No durable cloud storage: closed ledger is reconstructed, open recovery never resumes entry on same day.
@@ -73,7 +90,8 @@ namespace cAlgo.Robots
                 _pausedDay=Server.Time.Date;
             if(own.Length>0){_closeRequested=true;Print("RECOVERY: attempt close only own probe position; no entries today.");}
             Print("ULTIMATE EXECUTION PROBE | diagnostic DEMO only | enabled={0}. Reference signal historically failed profitability. No automatic promotion. Fixed <=1000 units, risk <=1.5 USD/1.5%, daily <=2 USD, 5% peak/floor; max 4/day, 60 total.",EnableOrders);
-            Print("No durable floating-loss latch or quote telemetry across cloud restarts. Save Journal. Broker stop/target attached; gap losses may exceed estimates. Manual blackout only; no automatic news.");
+            Print("No durable floating-loss latch or quote telemetry across cloud restarts. Save Journal. Broker stop/target attached; gap losses may exceed estimates. Reviewed selected-event calendar expires 2026-12-12 UTC; not an automatic news feed.");
+            Timer.Start(1);
             Report(s);CheckRisk();
         }
         private void OnClosed(PositionClosedEventArgs args)
@@ -95,9 +113,11 @@ namespace cAlgo.Robots
             if(!s.Valid||!Isolated()||!Valid(Equity)||Equity<=s.Floor||s.HardBreach||own.Any(x=>x.VolumeInUnits>ProbePolicy.MaxUnits||!x.StopLoss.HasValue||!x.TakeProfit.HasValue||(_plannedStop>0&&!ProbePolicy.Protection(x.TradeType==TradeType.Buy,x.EntryPrice,x.StopLoss,x.TakeProfit,Symbol.PipSize,_plannedStop))))
                 _hard=true;
             if(s.DayBreach||!Valid(floating)||s.DayNet+floating<=-s.DailyLimit){_pausedDay=Server.Time.Date;_closeRequested=true;}
-            if(_hard||(!EnableOrders&&own.Length>0)||own.Any(x=>ProbePolicy.ExitWindow(Server.Time,x.EntryTime))||Blackout())_closeRequested=true;
+            string calendarReason;
+            bool news=CalendarBlocked(0,out calendarReason);
+            if(_hard||(!EnableOrders&&own.Length>0)||own.Any(x=>ProbePolicy.ExitWindow(Server.Time,x.EntryTime))||Blackout()||news||_feed.Outage(_clock.Elapsed.TotalSeconds))_closeRequested=true;
             if(own.Length==0){_closeRequested=false;if(_hard){Report(s);Print("PROBE HARD STOP");Stop();}return;}
-            if(!_closeRequested)return;
+            if(!_closeRequested||!_feed.Fresh(_clock.Elapsed.TotalSeconds))return;
             if((Server.Time-_lastCloseAttempt).TotalSeconds<10)return;
             _lastCloseAttempt=Server.Time;
             foreach(var pos in own)
@@ -107,7 +127,26 @@ namespace cAlgo.Robots
                 Print("PROBE_CLOSE_REQUEST id={0} refPrice={1:F6} success={2} elapsedMs={3:F1} error={4}",pos.Id,refPrice,close.IsSuccessful,clock.Elapsed.TotalMilliseconds,close.Error);
             }
         }
-        protected override void OnTick(){CheckRisk();}
+        protected override void OnTick()
+        {
+            if(!_ready)return;
+            if(Account.IsLive){Stop();return;}
+            _feed.Observe(Server.Time,_clock.Elapsed.TotalSeconds,Symbol.Bid,Symbol.Ask,Symbol.PipSize);
+            CheckRisk();
+        }
+        protected override void OnTimer()
+        {
+            if(!_ready)return;
+            if(Account.IsLive){Stop();return;}
+            bool outage=_feed.Outage(_clock.Elapsed.TotalSeconds);
+            if(outage&&!_outageLogged)
+            {
+                _outageLogged=true;Print("PROBE_FEED_OUTAGE: no fresh quotes or clock fault; no new entries; own position close attempt only once quote is fresh.");
+                if(Positions.FindAll(Label,SymbolName).Length>0)_closeRequested=true;
+            }
+            if(!outage&&_outageLogged){_outageLogged=false;Print("PROBE_FEED_RESUMED: quarantine and warmup remain in effect.");}
+            CheckRisk();
+        }
         protected override void OnBar()
         {
             if(!_ready||Account.IsLive)return;
@@ -119,7 +158,7 @@ namespace cAlgo.Robots
             _lastDecision=decision;
             if((now-decision).TotalSeconds<0||(now-decision).TotalSeconds>30||Bars.OpenTimes.LastValue!=decision||Bars.OpenTimes[i]-Bars.OpenTimes[i-1]!=TimeSpan.FromMinutes(5))return;
             if(now.Minute%30==0)Report(s);
-            if(!ProbePolicy.Permit(Account.IsLive,EnableOrders,true,false,Positions.Count>0,Isolated(),_pausedDay==now.Date,s)||!ProbePolicy.EntryWindow(now)||Blackout())return;
+            if(!ProbePolicy.Permit(Account.IsLive,EnableOrders,true,false,Positions.Count>0,Isolated(),_pausedDay==now.Date,s)||!ProbePolicy.EntryWindow(now)||Blackout()||!EntryHealth())return;
             int j=TrendSignalRules.ClosedTrendIndex(_m15.Count,k=>_m15.OpenTimes[k],decision);
             if(j<100||decision-_m15.OpenTimes[j].AddMinutes(15)>=TimeSpan.FromMinutes(15))return;
             string why;int d=TrendSignalRules.Direction(_tf.Result[j],_ts.Result[j],_m15.ClosePrices[j],_fast.Result[i],_slow.Result[i],_fast.Result[i-1],
@@ -143,7 +182,7 @@ namespace cAlgo.Robots
             spread=(ask-bid)/Symbol.PipSize;
             s=Snapshot();budget=s.Budget(Equity,0);risk=Symbol.AmountRisked(units,stop+spread+2)+.12*units/1000;
             margin=Symbol.GetEstimatedMargin(side,units);cap=Math.Min(Math.Min(s.Balance,Equity)*.10,Account.FreeMargin*.49);
-            if(!ProbePolicy.Permit(Account.IsLive,EnableOrders,true,false,Positions.Count>0,Isolated(),_pausedDay==Server.Time.Date,s)||!ProbePolicy.EntryWindow(Server.Time)||Blackout()||!TrendSignalRules.RiskAllows(budget,risk,margin,cap,spread,stop))return;
+            if(!ProbePolicy.Permit(Account.IsLive,EnableOrders,true,false,Positions.Count>0,Isolated(),_pausedDay==Server.Time.Date,s)||!ProbePolicy.EntryWindow(Server.Time)||Blackout()||!EntryHealth()||!TrendSignalRules.RiskAllows(budget,risk,margin,cap,spread,stop))return;
             _sending=true;_openAttempts++;_plannedStop=stop;var timer=Stopwatch.StartNew();
             try
             {
@@ -167,7 +206,7 @@ namespace cAlgo.Robots
         }
         protected override void OnStop()
         {
-            if(_ready){Positions.Closed-=OnClosed;Report(Snapshot());}
+            if(_ready){Timer.Stop();Positions.Closed-=OnClosed;Report(Snapshot());}
             Print("PROBE STOP: stopping cBot does not guarantee closing positions. Check account Positions; save Journal before restart.");
         }
     }

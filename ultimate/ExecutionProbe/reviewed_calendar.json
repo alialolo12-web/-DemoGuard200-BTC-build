@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "reviewed": "2026-12-05T00:00:00Z",
+  "validFrom": "2026-12-07T00:00:00Z",
+  "validUntil": "2026-12-12T00:00:00Z",
+  "coverage": "Selected published US/EUR events only; manually reviewed 2026-12-05, UTC date anchor not exact retrieval time; no claim of completeness or automatic updating.",
+  "sources": {
+    "eurostat": "https://ec.europa.eu/eurostat/web/main/news/euro-indicators/release-calendar?start=1796598000000&type=dayGridWeek",
+    "ecb": "https://www.ecb.europa.eu/press/calendars/weekly/html/index.en.html",
+    "bls": "https://www.bls.gov/schedule/2026/12_sched_list.htm",
+    "fed": "https://www.federalreserve.gov/newsevents/2026-december.htm",
+    "census": "https://www.census.gov/economic-indicators/calendar-listview-2026.html",
+    "bea": "https://www.bea.gov/news/schedule"
+  },
+  "windows": [
+    {
+      "start": "2026-12-07T00:00:00Z",
+      "end": "2026-12-08T00:00:00Z",
+      "reason": "Eurostat GDP/employment and services; all-day precaution because exact time unconfirmed",
+      "sources": [
+        "eurostat",
+        "ecb",
+        "census"
+      ]
+    },
+    {
+      "start": "2026-12-08T12:45:00Z",
+      "end": "2026-12-08T15:15:00Z",
+      "reason": "US productivity and trade (13:30 UTC), ECB releases (14:00 UTC)",
+      "sources": [
+        "bls",
+        "bea",
+        "census",
+        "ecb"
+      ]
+    },
+    {
+      "start": "2026-12-09T08:25:00Z",
+      "end": "2026-12-09T10:40:00Z",
+      "reason": "ECB Lagarde scheduled interview (09:10 UTC)",
+      "sources": [
+        "ecb"
+      ]
+    },
+    {
+      "start": "2026-12-09T12:10:00Z",
+      "end": "2026-12-09T16:00:00Z",
+      "reason": "ECB Lane event (12:55 UTC), US wholesale trade (15:00 UTC)",
+      "sources": [
+        "ecb",
+        "census"
+      ]
+    },
+    {
+      "start": "2026-12-09T17:15:00Z",
+      "end": "2026-12-09T21:00:00Z",
+      "reason": "ECB Elderson (18:00 UTC), FOMC decision (19:00 UTC) and press conference (19:30 UTC)",
+      "sources": [
+        "ecb",
+        "fed"
+      ]
+    },
+    {
+      "start": "2026-12-10T00:00:00Z",
+      "end": "2026-12-11T00:00:00Z",
+      "reason": "US CPI and Eurogroup meeting with timing unconfirmed; all-day precaution",
+      "sources": [
+        "bls",
+        "bea",
+        "fed",
+        "ecb",
+        "census",
+        "eurostat"
+      ]
+    },
+    {
+      "start": "2026-12-11T14:15:00Z",
+      "end": "2026-12-11T16:00:00Z",
+      "reason": "US business formation statistics (15:00 UTC)",
+      "sources": [
+        "census"
+      ]
+    },
+    {
+      "start": "2026-12-11T18:15:00Z",
+      "end": "2026-12-11T21:00:00Z",
+      "reason": "Fed Waller and Cook appearances (19:00 and 19:15 UTC)",
+      "sources": [
+        "fed"
+      ]
+    }
+  ]
+}
