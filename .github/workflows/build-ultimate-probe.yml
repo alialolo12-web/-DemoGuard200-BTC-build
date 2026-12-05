@@ -1,0 +1,43 @@
+name: Ultimate execution probe DEMO build and safety tests
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/ExecutionProbe/**'
+      - '.github/workflows/build-ultimate-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - name: Test pure risk and restart reconstruction
+        run: dotnet run --project ultimate/ExecutionProbe/tests/Tests.csproj -c Release
+      - name: Confirm demo safeguards and bounded market-range order
+        run: |
+          set -eu
+          grep -n 'Account.IsLive' ultimate/ExecutionProbe/UltimateTradingRobot_ExecutionProbe.cs
+          grep -n 'DefaultValue=false' ultimate/ExecutionProbe/UltimateTradingRobot_ExecutionProbe.cs
+          grep -n 'ExecuteMarketRangeOrder(side,SymbolName,units,1.0' ultimate/ExecutionProbe/UltimateTradingRobot_ExecutionProbe.cs
+          ! grep -En 'ExecuteMarketOrder|PlaceLimitOrder|PlaceStopOrder|AccessRights.FullAccess|HttpClient' ultimate/ExecutionProbe/*.cs
+      - name: Compile isolated probe
+        run: dotnet build ultimate/ExecutionProbe/UltimateTradingRobot_ExecutionProbe.csproj -c Release -p:AlgoPublish=false
+      - name: Package diagnostic build
+        run: |
+          set -eu
+          x="$(find ultimate/ExecutionProbe/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/UltimateTradingRobot_ExecutionProbe.algo
+          sha256sum out/UltimateTradingRobot_ExecutionProbe.algo | tee out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-execution-probe-DEMO-DIAGNOSTIC-NOT-RELEASED
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
