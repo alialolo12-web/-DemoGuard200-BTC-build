@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 namespace cAlgo.Robots
 {
     public readonly struct CryptoDeal
@@ -27,6 +30,30 @@ namespace cAlgo.Robots
         public static bool Positive(double x)=>Finite(x)&&x>0;
         public static DateTime Monday(DateTime d)=>d.Date.AddDays(-(((int)d.DayOfWeek+6)%7));
         public static double Floor(double peak)=>Math.Max(90,.90*peak);
+        // Historical opening baseline: do not erase pilot losses or permit later outside trades.
+        public static bool TryOpeningBaseline(double seed,IEnumerable<CryptoDeal> prior,IEnumerable<DateTime> ownEntries,
+            DateTime now,out double balance,out string signature)
+        {
+            balance=0;signature="";
+            if(!Finite(seed)||seed<VirtualStart)return false;
+            var entries=ownEntries.ToArray();
+            if(entries.Any(t=>t>now))return false;
+            var rows=prior.OrderBy(x=>x.Close).ThenBy(x=>x.Id).ToArray();
+            var ids=new HashSet<int>();DateTime boundary=entries.Length==0?now:entries.Min();
+            foreach(var d in rows)
+                if(d.Id<=0||!ids.Add(d.Id)||string.IsNullOrWhiteSpace(d.Pair)||!Finite(d.Net)||!Positive(d.Units)||
+                    d.Entry>d.Close||d.Close>now||(entries.Length>0&&d.Close>=boundary))return false;
+            balance=seed+rows.Sum(x=>x.Net);
+            if(!Finite(balance)||balance<VirtualStart)return false;
+            string R(double v)=>v.ToString("R",CultureInfo.InvariantCulture);
+            var canonical=R(seed)+"|"+string.Join("|",rows.Select(d=>d.Id.ToString(CultureInfo.InvariantCulture)+","+
+                d.Pair+","+d.Entry.Ticks.ToString(CultureInfo.InvariantCulture)+","+d.Close.Ticks.ToString(CultureInfo.InvariantCulture)+","+R(d.Net)+","+R(d.Units)));
+            signature=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
+            return true;
+        }
+        public static bool Reconciled(double opening,double virtualBalance,double actualBalance)
+            =>Finite(opening)&&opening>=VirtualStart&&Finite(virtualBalance)&&Finite(actualBalance)&&
+              Math.Abs(actualBalance-(opening+virtualBalance-VirtualStart))<=.02;
         public static bool Binding(string requested,string actual,string m5,string m15,bool frames)
             =>Pairs.Contains(requested)&&requested==actual&&requested==m5&&requested==m15&&frames;
         public static bool SessionAllows(bool open,double minutesToClose)=>open&&Finite(minutesToClose)&&minutesToClose>5;
