@@ -17,7 +17,7 @@ STEP_UNITS=1000
 PAIRS=v11.PAIRS
 RULES=("M5-control","Regime-switch")
 # Chosen diagnostic stress limits; percentages scale with virtual capital.
-PROFILES=("fixed001","adaptive")
+PROFILES=("fixed001","adaptive","adaptive_split")
 def floor(peak):
     return max(75.,.75*peak,100.+.5*(peak-100.) if peak>=105 else 75.)
 def size(balance,equity,day_start,day_net,floating,reserved,used_margin,stop,spread,entry,slip,fee,profile):
@@ -29,7 +29,8 @@ def size(balance,equity,day_start,day_net,floating,reserved,used_margin,stop,spr
     # Risk is estimated from full original SL plus spread, round-trip slippage and commission.
     per_unit=(stop+spread+2*slip+fee)*PIP
     # Positive floating gains are not treated as capital for adding positions.
-    remaining=max(0.,min(.10*capital,.15*capital-reserved,.15*day_start+day_net+min(0.,floating)-reserved))
+    per_trade=(.05 if profile=="adaptive_split" else .10)*capital
+    remaining=max(0.,min(per_trade,.15*capital-reserved,.15*day_start+day_net+min(0.,floating)-reserved))
     margin_room=max(0.,.60*capital-used_margin)
     units=math.floor(max(0.,min(MAX_UNITS,remaining/per_unit,margin_room*LEVERAGE/entry))/STEP_UNITS+1e-9)*STEP_UNITS
     if profile=="fixed001":units=min(units,1000)
@@ -42,6 +43,16 @@ def allocate(balance,equity,peak,day_start,day_net,floating,reserved,used_margin
     per=risk/units
     units=min(units,math.floor(room/per/STEP_UNITS+1e-9)*STEP_UNITS)
     return units,units*per,units*entry/LEVERAGE
+def reject_reason(balance,equity,peak,day_start,day_net,floating,reserved,margin,stop,spread,entry,slip,fee,profile):
+    if spread>min(1.5,.2*stop)+1e-8:return "spread"
+    capital=min(balance,equity)
+    need=(stop+spread+2*slip+fee)*PIP*1000
+    checks={"per_trade":(.05 if profile=="adaptive_split" else .10)*capital,
+            "portfolio_risk":.15*capital-reserved,"daily_headroom":.15*day_start+day_net+min(0.,floating)-reserved,
+            "floor_headroom":equity-floor(peak)-reserved}
+    blocked=[k for k,v in checks.items() if v+1e-8<need]
+    if .60*capital-margin+1e-8<1000*entry/LEVERAGE:blocked.append("margin")
+    return "+".join(blocked) if blocked else "other_size_rejection"
 def price(q,d,side):
     b,a,_=q
     if side=="entry":return a[1] if d>0 else b[1]
@@ -121,7 +132,9 @@ def simulate(data,rule,profile,cost):
             eq,floating,reserved,margin=state()
             e=price(q,d,"entry")+d*slip*PIP
             units,risk,mg=allocate(balance,eq,peak,day_start,day_net,floating,reserved,margin,stop,spread,e,slip,fee,profile)
-            if units<1000:rejected["risk_margin_or_spread"]+=1;continue
+            if units<1000:
+                rejected[reject_reason(balance,eq,peak,day_start,day_net,floating,reserved,margin,stop,spread,e,slip,fee,profile)]+=1
+                continue
             positions[s]={"d":d,"entry":e,"sl":e-d*stop*PIP,"tp":e+d*rr*stop*PIP,"units":units,"reserve":risk,"margin":mg,"t":t,"life":life}
             marks[s]=price(q,d,"exit");entries+=1;days[t.date()]+=1;lot_counts[f"{units/100000:.2f}"]+=1
             max_daily=max(max_daily,entries);max_open=max(max_open,len(positions));max_units=max(max_units,units)
@@ -158,7 +171,7 @@ def simulate(data,rule,profile,cost):
     return dict(n=len(trades),winPct=round(100*wins/len(trades),2) if trades else 0,
         pf=round(g/l,4) if l else None,netUSD=round(sum(profits),2),end=round(balance,2),
         sampledEquityDD=round(max_dd*100,2),conservativeBarDD=round(max(max_dd,worst_bound)*100,2),maxDaily=max_daily,maxConcurrent=max_open,
-        maxLot=round(max_units/100000,2),lotCounts=dict(sorted(lot_counts.items())),maxInitialOpenRiskUSD=round(max_risk,2),maxEstimatedMarginUSD=round(max_margin,2),
+        maxLot=round(max_units/100000,2),medianLot=round(statistics.median(z[3] for z in trades)/100000,3) if trades else None,tradingDays=len(days),lotCounts=dict(sorted(lot_counts.items())),maxInitialOpenRiskUSD=round(max_risk,2),maxEstimatedMarginUSD=round(max_margin,2),
         dailyPauses=daily_stops,hardStop=hard,stopUTC=stop_at.isoformat() if stop_at else None,rejected=dict(rejected))
 def selftest():
     def sz(st,res=0,mg=0,b=100,eq=100,peak=100,prof="adaptive"):
@@ -171,6 +184,10 @@ def selftest():
     assert sz(10,mg=59)[0]==0
     assert sz(10,b=76,eq=76,peak=100)[0]==0
     assert sz(10,prof="fixed001")[0]==1000
+    assert sz(10,prof="adaptive_split")[0]==4000
+    assert sz(5,prof="adaptive_split")[0]==7000
+    assert sz(10,res=12,prof="adaptive_split")[0]==2000
+    assert reject_reason(105,105,109.5,105,0,0,0,0,10,.2,1.1,.25,.6,"adaptive_split")=="floor_headroom"
     assert size(100,100,100,0,0,0,0,10,2,1.1,.25,.6,"adaptive")[0]==0
     assert floor(110)==105
     print("SELFTEST PASS: dynamic size, aggregate risk, margin, lot rounding, spread, drawdown floor, fixed control")
