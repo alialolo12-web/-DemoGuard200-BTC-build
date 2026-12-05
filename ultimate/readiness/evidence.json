@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "status": "RESEARCH_ONLY",
   "historical_source": {
     "run": 47482559277,
@@ -523,6 +523,8 @@
   "independent_holdout": null,
   "forward_demo": null,
   "broker_execution": null,
-  "news_filter_verified": false,
-  "restart_verified": false
+  "strategy_lock": null,
+  "news_filter_evidence": null,
+  "restart_evidence": null,
+  "withdrawal_evidence": null
 }
