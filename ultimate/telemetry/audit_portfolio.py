@@ -139,6 +139,16 @@ def audit_texts(texts,start,end):
     if not reports or max(reports).date()<end:bad("missing report at or after exclusive period end")
     if gaps:bad("missing valid weekday report samples in requested weeks (holidays require manual review)")
     sample=[r for r in rows if start<=r["t"].date()<end]
+    pair_counts={}
+    for symbol in sorted(SYMBOLS):
+        fids={k for k,r in fills.items() if r["symbol"]==symbol}
+        cids={k for k,r in closes.items() if r["symbol"]==symbol}
+        matched=fids&cids
+        period=[k for k in matched if start<=closes[k]["t"].date()<end]
+        pair_counts[symbol]={"measured_fills":len(fids),"closed":len(cids),"matched":len(matched),
+            "period_matched":len(period),"period_net_usd":float(total([closes[k] for k in period],"netUSD"))}
+    all_three=not issues and all(v["period_matched"]>0 for v in pair_counts.values())
+    if not all_three:warnings.append("Complete matched trade records for all three pairs in the requested period are not established; do not force trades.")
     w=sum(v["net_usd"]>0 for v in weeks)
     positive=total([r for r in sample if r["netUSD"]>0],"netUSD")
     negative=-total([r for r in sample if r["netUSD"]<0],"netUSD")
@@ -153,6 +163,8 @@ def audit_texts(texts,start,end):
         "withdrawn_usd_reported":float(cash["totalWithdrawn"]) if cash else None,
         "remaining_virtual_usd_reported":float(cash["remainingVirtual"]) if cash else None,
         "period_closed_trades":len(sample),"period_net_usd":float(total(sample,"netUSD")),
+        "pair_execution_counts":pair_counts,"all_three_pairs_have_reconciled_period_records":all_three,
+        "broker_execution_independently_verified":False,
         "period_profit_factor":round(float(positive/negative),6) if negative else None,
         "complete_calendar_weeks":len(weeks),"profitable_weeks":w,"profitable_week_pct":round(100*w/len(weeks),2),
         "weeks":weeks,"missing_weekday_report_dates":gaps,
@@ -186,6 +198,27 @@ def fixture(s=LOG,end=END):
 class Tests(unittest.TestCase):
     def test_good(self):
         r=fixture();self.assertEqual(r["issues"],[]);self.assertEqual(r["withdrawn_usd_reported"],.5);self.assertEqual(r["remaining_virtual_usd_reported"],100.34);self.assertEqual(r["period_net_usd"],.84);self.assertEqual(r["profitable_week_pct"],100);self.assertFalse(r["live_authorized"])
+    def test_pair_counts(self):
+        r=fixture()
+        self.assertEqual(r["pair_execution_counts"]["EURUSD"]["period_matched"],1)
+        self.assertEqual(r["pair_execution_counts"]["GBPUSD"]["period_matched"],0)
+        self.assertFalse(r["all_three_pairs_have_reconciled_period_records"])
+        self.assertFalse(r["broker_execution_independently_verified"])
+    def test_all_pairs(self):
+        # Three synthetic independent pairs; report lifetime totals must reconcile.
+        logs=[F,C]
+        for id_,symbol in ((2,"GBPUSD"),(3,"AUDUSD")):
+            logs.extend([F.replace("id=1","id="+str(id_)).replace("EURUSD",symbol),
+                         C.replace("id=1","id="+str(id_)).replace("EURUSD",symbol)])
+        for i in (0,1,2,3,4,7):
+            day=START+dt.timedelta(days=i)
+            r=report(day,0).replace("100.84","102.52").replace("tradingNet=0.8400","tradingNet=2.5200").replace("totalNetUSD=.84","totalNetUSD=2.52").replace("commissionUSD=-.06","commissionUSD=-.18").replace("total=1","total=3").replace("instanceFills=1","instanceFills=3").replace("weekClosed=1","weekClosed=3").replace("weekWins=1","weekWins=3").replace("weekNet=.84","weekNet=2.52")
+            logs.append(r)
+        result=fixture("\n".join(logs))
+        self.assertEqual(result["issues"],[])
+        self.assertTrue(result["all_three_pairs_have_reconciled_period_records"])
+        self.assertFalse(result["broker_execution_independently_verified"])
+        self.assertFalse(result["live_authorized"])
     def test_duplicate(self):self.assertEqual(fixture(LOG+"\n"+LOG)["issues"],[])
     def test_conflict(self):self.assertIn("conflicting fill",str(fixture(LOG+"\n"+F.replace("235.0","236.0"))["issues"]))
     def test_missing_fill(self):self.assertIn("unmatched",str(fixture(LOG.replace(F,""))["issues"]))
