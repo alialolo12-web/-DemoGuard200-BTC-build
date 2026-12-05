@@ -1,0 +1,73 @@
+name: V11 multi-pair regime and trailing research (NO ORDERS)
+on:
+  push:
+    branches: ['research/eurusd-v11-regime-lab']
+    paths:
+      - 'audit/v11-regime-lab/**'
+      - '.github/workflows/research-v11.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  quotes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [dev, check]
+        pair: [gbpusd, audusd]
+        side: [bid, ask]
+    steps:
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Download paired quote side
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          if [ "${{ matrix.phase }}" = dev ]; then year=2023; else year=2024; fi
+          timeout 180 npx --yes dukascopy-node@1.52.0 -i "${{ matrix.pair }}" -from "${year}-01-01" -to "${year}-07-01" -t m5 -p "${{ matrix.side }}" -f csv -dir data -fn "${{ matrix.phase }}-${{ matrix.pair }}-${{ matrix.side }}"
+          sha256sum data/*.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v11-quotes-${{ matrix.phase }}-${{ matrix.pair }}-${{ matrix.side }}
+          path: data/*.csv
+          if-no-files-found: error
+          retention-days: 3
+  compare:
+    needs: quotes
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: v11-quotes-*
+          path: data
+          merge-multiple: true
+      - name: Reuse exact V10 EURUSD input artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: v10-quotes-*
+          run-id: 47479096443
+          github-token: ${{ github.token }}
+          path: data
+          merge-multiple: true
+      - name: Run frozen regime rules and compare global one-position portfolios
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum data/*.csv | tee v11-quote-sha256.txt
+          python audit/v11-regime-lab/lab.py --data data | tee v11-results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v11-regime-results
+          path: |
+            v11-results.txt
+            v11-quote-sha256.txt
+            v11-selection.json
+          if-no-files-found: error
