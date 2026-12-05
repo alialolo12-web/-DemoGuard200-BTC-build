@@ -1,0 +1,79 @@
+name: Ultimate longer-horizon and minimum-lot audit (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/longer-horizon/**'
+      - '.github/workflows/ultimate-longer-horizon.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  year:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        year: [2021, 2022, 2023, 2024, 2025]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Download historical M15 bid and ask with warmup
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          y="${{ matrix.year }}"
+          for side in bid ask; do
+            timeout 300 npx --yes dukascopy-node@1.52.0 -i eurusd -from "$((y-1))-11-01" -to "$((y+1))-01-01" -t m15 -p "$side" -f csv -dir data -fn "$side"
+          done
+          sha256sum data/*.csv | tee quote-sha256.txt
+      - name: Fixed longer-horizon rules with financing and minimum-lot checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python ultimate/longer-horizon/audit.py --year "${{ matrix.year }}" --data data | tee results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultimate-longer-${{ matrix.year }}
+          path: |
+            longer-*.json
+            quote-sha256.txt
+            results.txt
+          if-no-files-found: error
+  aggregate:
+    needs: year
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ultimate-longer-*
+          path: years
+      - name: Require complete years, lock development selection, compare later years
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          years={x['year']:x for f in Path('years').rglob('longer-*.json') for x in [json.loads(f.read_text())]}
+          assert sorted(years)==list(range(2021,2026))
+          print('PAIRED_SCORING_BARS',sum(x['bars'] for x in years.values()))
+          def gate(r,period):
+              return all(sum(r[y][p]['n'] for y in period)>=100 for p in ('base','stress')) and all(
+                  r[y][p]['n']>0 and r[y][p]['pf']>=(1.2 if p=='base' else 1.05) and r[y][p]['meanR']>0 and r[y][p]['dd']<=15
+                  for y in period for p in ('base','stress')) and all(r[y]['stress']['fresh100Eligible']>=.5*r[y]['stress']['n'] for y in period)
+          candidates={}
+          for name in years[2021]['results']:
+              r={y:years[y]['results'][name] for y in sorted(years)}
+              print('LONGER',name,json.dumps(r,separators=(',',':')))
+              dev=gate(r,[2021,2022,2023]);check=gate(r,[2024,2025])
+              print('GATE',name,'DEV',dev,'CHECK',check)
+              if dev:candidates[name]=r
+          chosen=max(candidates,key=lambda n:min(candidates[n][y]['stress']['meanR'] for y in (2021,2022,2023))) if candidates else None
+          print('LOCKED_DEV_SELECTION',chosen or 'NONE')
+          print('REUSED_CHECK_GATE',bool(chosen and gate(candidates[chosen],[2024,2025])))
+          print('NO RELEASE. Independent and actual broker evidence remain required.')
+          PY
