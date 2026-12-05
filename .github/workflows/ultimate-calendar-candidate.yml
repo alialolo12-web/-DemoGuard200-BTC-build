@@ -1,0 +1,29 @@
+name: Ultimate reviewed calendar candidate and update tests (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/ExecutionProbe/refresh_calendar.py'
+      - 'ultimate/ExecutionProbe/reviewed_calendar.json'
+      - '.github/workflows/ultimate-calendar-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Run strict timezone and feed fixtures
+        run: python ultimate/ExecutionProbe/refresh_calendar.py --selftest
+      - name: Retrieve real public release feeds and augment reviewed baseline
+        run: python ultimate/ExecutionProbe/refresh_calendar.py --fetch --output calendar-candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calendar-candidate-REVIEW-REQUIRED
+          path: calendar-candidate/
+          if-no-files-found: error
+          retention-days: 7

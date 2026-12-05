@@ -24,6 +24,16 @@ namespace cAlgo.Robots
                 (until-reviewed).TotalDays<=7&&_windows.Length>0&&_windows.Length<=200&&
                 _windows.All(w=>w.Start.Kind==DateTimeKind.Utc&&w.End.Kind==DateTimeKind.Utc&&w.Start>=from&&w.End<=until&&w.Start<w.End&&!string.IsNullOrWhiteSpace(w.Reason));
         }
+        public DateTime ValidUntil=>_until;
+        // When a reviewed overlay is supplied, existing known blackout windows cannot be removed.
+        public bool KnownWindowBlocked(DateTime utc,int lookaheadMinutes,out string reason)
+        {
+            reason="known calendar window";
+            if(!Valid||utc.Kind==DateTimeKind.Local||lookaheadMinutes<0||lookaheadMinutes>120)return true;
+            foreach(var w in _windows)
+                if(utc<w.End&&(utc>=w.Start||(w.Start-utc).TotalMinutes<=lookaheadMinutes)){reason=w.Reason;return true;}
+            return false;
+        }
         public bool Blocked(DateTime utc,int lookaheadMinutes,out string reason)
         {
             // cTrader Robot time zone is UTC. Unspecified Kind is treated as UTC; local Kind is rejected.

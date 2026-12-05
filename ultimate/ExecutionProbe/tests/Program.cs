@@ -84,6 +84,21 @@ class Tests
         T(missing.Fresh(32)&&missing.ConsumeRecoveryExit(),"valid recovery still requests exit if timer missed outage");
         T(!missing.ConsumeRecoveryExit(),"recovery request consumed once");
         T(!missing.CanEnter(32,out reason),"no immediate entry after invalid quote recovery");
+        CalendarGate overlay;
+        string payload="UTRCAL1|202612050000|202612070000|202612120000|202612081300,202612081500";
+        T(ReviewedCalendarPayload.TryParse(payload,out overlay),"valid compact schedule");
+        T(ReviewedCalendarPayload.Blocked(overlay,cal,CalendarGate.Utc("2026-12-07T10:00:00Z"),0,out reason),"overlay cannot remove compiled blackout");
+        T(!ReviewedCalendarPayload.Blocked(overlay,cal,CalendarGate.Utc("2026-12-08T10:00:00Z"),0,out reason),"both calendars clear");
+        T(ReviewedCalendarPayload.Blocked(overlay,cal,CalendarGate.Utc("2026-12-08T13:30:00Z"),0,out reason),"overlay blackout");
+        T(!ReviewedCalendarPayload.TryParse(payload+"|",out overlay)&&!overlay.Valid,"malformed schedule rejected");
+        T(ReviewedCalendarPayload.Blocked(overlay,cal,CalendarGate.Utc("2026-12-08T10:00:00Z"),0,out reason),"invalid overlay fails closed");
+        T(!ReviewedCalendarPayload.TryParse(payload.Replace("202612120000","202612130001"),out overlay),"review age more than seven days");
+        T(!ReviewedCalendarPayload.TryParse(payload+"|202612081400,202612081600",out overlay),"overlap rejected");
+        T(!ReviewedCalendarPayload.TryParse(payload.Replace("202612081300","202612061300"),out overlay),"outside coverage rejected");
+        T(!ReviewedCalendarPayload.TryParse(payload.Replace("202612050000","202612080000"),out overlay),"review after coverage start rejected");
+        T(ReviewedCalendarPayload.TryParse("UTRCAL1|202612120000|202612140000|202612190000|202612151300,202612151500",out overlay),"later reviewed week needs no code change");
+        T(!ReviewedCalendarPayload.Blocked(overlay,cal,CalendarGate.Utc("2026-12-14T10:00:00Z"),0,out reason),"expired baseline does not block later valid coverage");
+        T(ReviewedCalendarPayload.Blocked(overlay,cal,CalendarGate.Utc("2026-12-19T00:00:00Z"),0,out reason),"later schedule expires");
         Console.WriteLine("ALL "+n+" execution-policy tests passed; synthetic only.");
     }
 }

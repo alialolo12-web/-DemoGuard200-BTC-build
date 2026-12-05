@@ -20,10 +20,10 @@ namespace cAlgo.Robots
         private double _plannedStop,_peakEquity,_dd;
         private readonly FeedGuard _feed=new FeedGuard();
         private readonly Stopwatch _clock=Stopwatch.StartNew();
-        private CalendarGate _calendar;
+        private CalendarGate _calendar,_compiledCalendar;
         private string _lastBlock="";
         private bool _outageLogged;
-        private bool CalendarBlocked(int minutes,out string why)=>_calendar.Blocked(Server.Time,minutes,out why);
+        private bool CalendarBlocked(int minutes,out string why)=>ReviewedCalendarPayload.Blocked(_calendar,_compiledCalendar,Server.Time,minutes,out why);
         private bool EntryHealth()
         {
             string reason;
@@ -37,6 +37,8 @@ namespace cAlgo.Robots
         public bool EnableOrders {get;set;}
         [Parameter("Reviewed restart (existing probe history)",DefaultValue=false)]
         public bool ReviewedRestart {get;set;}
+        [Parameter("Reviewed calendar payload (optional)",DefaultValue="")]
+        public string CalendarPayload {get;set;}
         [Parameter("Manual blackout UTC start (optional)",DefaultValue="")]
         public string BlackoutStart {get;set;}
         [Parameter("Manual blackout UTC end (optional)",DefaultValue="")]
@@ -80,8 +82,15 @@ namespace cAlgo.Robots
             _m15=MarketData.GetBars(cAlgo.API.TimeFrame.Minute15,SymbolName);
             _tf=Indicators.ExponentialMovingAverage(_m15.ClosePrices,20);_ts=Indicators.ExponentialMovingAverage(_m15.ClosePrices,50);
             _atr=Indicators.AverageTrueRange(_m15,14,MovingAverageType.WilderSmoothing);
-            _calendar=CompiledCalendar.Create();
-            if(!_calendar.Valid){Print("BLOCKED: invalid compiled calendar.");Stop();return;}
+            _compiledCalendar=CompiledCalendar.Create();
+            _calendar=_compiledCalendar;
+            if(!string.IsNullOrEmpty(CalendarPayload))
+            {
+                if(!ReviewedCalendarPayload.TryParse(CalendarPayload,out _calendar))
+                    Print("PROBE_CALENDAR_BLOCK: invalid supplied schedule; no fallback to older calendar; manage only own open positions.");
+                else Print("PROBE_CALENDAR: reviewed overlay supplied; original known windows retained.");
+            }
+            if(!_compiledCalendar.Valid){_calendar=ReviewedCalendarPayload.Invalid();Print("PROBE_CALENDAR_BLOCK: invalid compiled baseline.");}
             _ready=true;_peakEquity=Math.Max(s.Peak,Equity);
             Positions.Closed+=OnClosed;
             // No durable cloud storage: closed ledger is reconstructed, open recovery never resumes entry on same day.
@@ -90,7 +99,8 @@ namespace cAlgo.Robots
                 _pausedDay=Server.Time.Date;
             if(own.Length>0){_closeRequested=true;Print("RECOVERY: attempt close only own probe position; no entries today.");}
             Print("ULTIMATE EXECUTION PROBE | diagnostic DEMO only | enabled={0}. Reference signal historically failed profitability. No automatic promotion. Fixed <=1000 units, risk <=1.5 USD/1.5%, daily <=2 USD, 5% peak/floor; max 4/day, 60 total.",EnableOrders);
-            Print("No durable floating-loss latch or quote telemetry across cloud restarts. Save Journal. Broker stop/target attached; gap losses may exceed estimates. Reviewed selected-event calendar expires 2026-12-12 UTC; not an automatic news feed.");
+            Print("No durable floating-loss latch or quote telemetry across cloud restarts. Save Journal. Broker stop/target attached; gap losses may exceed estimates. Reviewed selected-event calendar is not an automatic news feed.");
+            Print("PROBE_CALENDAR valid={0} expiryUTC={1:yyyy-MM-dd HH:mm}; supplied payload is not source-authenticated by cBot.",_calendar.Valid,_calendar.ValidUntil);
             Timer.Start(1);
             Report(s);CheckRisk();
         }
