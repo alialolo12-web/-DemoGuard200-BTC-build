@@ -71,6 +71,16 @@ namespace cAlgo.Robots
             var local=utc.AddHours(4).DayOfWeek;
             return local==DayOfWeek.Saturday||local==DayOfWeek.Sunday;
         }
+        // A generic reviewed overlay is not evidence of GBP/AUD source review.
+        // A new compiled multi-source baseline is required for cross-pair entry/management.
+        public static bool CalendarScopeAllows(string pair,bool portfolioReviewed,DateTime utc,DateTime from,DateTime until,int lookahead)
+        {
+            if(utc.Kind==DateTimeKind.Local||lookahead<0||lookahead>120)return false;
+            if(pair=="EURUSD")return true; // general calendar validation still required
+            if(pair!="GBPUSD"&&pair!="AUDUSD")return false;
+            return portfolioReviewed&&from.Kind==DateTimeKind.Utc&&until.Kind==DateTimeKind.Utc&&
+                from<until&&utc>=from&&utc<until&&(until-utc).TotalMinutes>lookahead;
+        }
         public static bool EntryWindow(DateTime t)=>t.DayOfWeek!=DayOfWeek.Saturday&&t.DayOfWeek!=DayOfWeek.Sunday&&t.Hour>=7&&t.Hour<(t.DayOfWeek==DayOfWeek.Friday?18:19);
         public static bool ExitWindow(DateTime t,DateTime entry)=>t.Date!=entry.Date||t.Hour>=20||WeekendWindow(t);
         public static bool WithdrawalReady(bool live,bool requested,bool requestWindow,bool valid,bool hard,bool sending,int positions,int pending,double balance,double equity,double stableSeconds)

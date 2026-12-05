@@ -52,6 +52,8 @@ namespace cAlgo.Robots
         [Parameter("Reviewed calendar payload",DefaultValue="")]
         public string CalendarPayload {get;set;}
         private double Equity=>PortfolioPolicy.VirtualStart+Account.Equity-PortfolioPolicy.ActualStart;
+        private bool PairCalendarAllowed(string pair,int minutes)=>PortfolioPolicy.CalendarScopeAllows(pair,CompiledCalendar.PortfolioSourcesReviewed,
+            Server.Time,CompiledCalendar.PortfolioReviewFrom,CompiledCalendar.PortfolioReviewUntil,minutes);
         private bool CalendarBlocked(int minutes)=>ReviewedCalendarPayload.Blocked(_calendar,_compiled,Server.Time,minutes,out _);
         private Position[] Own()=>Positions.Where(p=>p.Label==Label&&_contexts.ContainsKey(p.SymbolName)).ToArray();
         private bool Isolated(Position[] own)=>Positions.Count==own.Length&&PendingOrders.Count==0&&own.Length<=PortfolioPolicy.MaxOpen&&own.Select(p=>p.SymbolName).Distinct().Count()==own.Length;
@@ -160,6 +162,7 @@ namespace cAlgo.Robots
             _initialWithdrawalKey=s.WithdrawalReviewKey;_observedWithdrawn=s.Withdrawn;
             _fundingReview=PortfolioPolicy.FundingReviewNeeded(_initialWithdrawalKey,s.WithdrawalReviewKey,ReviewedWithdrawalKey);
             if(_fundingReview)Print("FUNDING REVIEW: settled withdrawals need explicit review/restart, no automatic resumption.");
+            Print("PORTFOLIO CALENDAR SCOPE: selected GBP/AUD sources reviewed={0}, compiled scope expires={1:yyyy-MM-dd HH:mm} UTC; no GBP/AUD entries outside compiled review; no completeness claim.",CompiledCalendar.PortfolioSourcesReviewed,CompiledCalendar.PortfolioReviewUntil);
             if(WithdrawalMaintenance)Print("WITHDRAWAL MAINTENANCE: no entries until operator clears mode after confirmed settlement; no transfer API called.");
             if(s.Today>0||s.DayBreach||own.Length>0||History.Any(x=>x.ClosingTime.Date==Server.Time.Date))_paused=Server.Time.Date;
             foreach(var p in own)_close.Add(p.Id);
@@ -205,7 +208,7 @@ namespace cAlgo.Robots
             foreach(var p in own)
             {
                 var c=_contexts[p.SymbolName];
-                if(_hard||FundingPaused||_paused==now.Date||!EnableOrders||PortfolioPolicy.ExitWindow(now,p.EntryTime)||CalendarBlocked(0)||c.Feed.Outage(_clock.Elapsed.TotalSeconds))_close.Add(p.Id);
+                if(_hard||FundingPaused||_paused==now.Date||!EnableOrders||PortfolioPolicy.ExitWindow(now,p.EntryTime)||CalendarBlocked(0)||!PairCalendarAllowed(p.SymbolName,0)||c.Feed.Outage(_clock.Elapsed.TotalSeconds))_close.Add(p.Id);
                 if(!_close.Contains(p.Id)||!c.Feed.Fresh(_clock.Elapsed.TotalSeconds)||(now-c.LastClose).TotalSeconds<10)continue;
                 if(Account.IsLive)return;
                 c.LastClose=now;
@@ -233,7 +236,7 @@ namespace cAlgo.Robots
         }
         private void TryEntry(Candidate x)
         {
-            if(Account.IsLive||!_ready||_hard||_sending||FundingPaused||CalendarBlocked(5)||!PortfolioPolicy.EntryWindow(Server.Time)||
+            if(Account.IsLive||!_ready||_hard||_sending||FundingPaused||CalendarBlocked(5)||!PairCalendarAllowed(x.C.Symbol.Name,5)||!PortfolioPolicy.EntryWindow(Server.Time)||
                 (Server.Time-x.Time).TotalSeconds>30||!x.C.Feed.CanEnter(_clock.Elapsed.TotalSeconds,out _))return;
             var s=Ledger();var own=Own();var now=Server.Time;
             ReviewFunding(s);if(FundingPaused||!s.Valid)return;
@@ -256,7 +259,7 @@ namespace cAlgo.Robots
             today=s.Today+own.Count(p=>p.EntryTime.Date==now.Date);
             week=s.Week+own.Count(p=>PortfolioPolicy.Monday(p.EntryTime)==PortfolioPolicy.Monday(now));
             if(!s.Valid||!PortfolioPolicy.Permit(Account.IsLive,EnableOrders,_paused==now.Date,_hard,Isolated(own),own.Length,today,week)||
-                CalendarBlocked(5)||!PortfolioPolicy.EntryWindow(now)||(now-x.Time).TotalSeconds<0||(now-x.Time).TotalSeconds>30||
+                CalendarBlocked(5)||!PairCalendarAllowed(sym.Name,5)||!PortfolioPolicy.EntryWindow(now)||(now-x.Time).TotalSeconds<0||(now-x.Time).TotalSeconds>30||
                 !x.C.Feed.CanEnter(_clock.Elapsed.TotalSeconds,out _)||_close.Count>0||own.Any(p=>p.SymbolName==sym.Name)||
                 own.Any(p=>!_contexts[p.SymbolName].Feed.Fresh(_clock.Elapsed.TotalSeconds))||!OpenState(own,out reserve,out used,out floating))return;
             bid=sym.Bid;ask=sym.Ask;spread=(ask-bid)/sym.PipSize;requested=x.D>0?ask:bid;
@@ -268,7 +271,7 @@ namespace cAlgo.Robots
             if(!PortfolioPolicy.StillFits(a.Units,freshRisk,freshMargin,budget,room))
             {Print("PORTFOLIO_SKIP_RECHECK symbol={0} risk={1:F3} budget={2:F3} margin={3:F3} room={4:F3}",sym.Name,freshRisk,budget,freshMargin,room);return;}
             a=new LotAllocation(a.Units,freshRisk,freshMargin);
-            if(Account.IsLive||!EnableOrders||FundingPaused)return;
+            if(Account.IsLive||!EnableOrders||FundingPaused||!PairCalendarAllowed(sym.Name,5))return;
             _sending=true;var sw=Stopwatch.StartNew();
             try
             {

@@ -76,6 +76,17 @@ class Tests
         T(l.Valid&&l.DayStart==100&&l.DayNet==0&&l.WeekNet==0,"weekday settlement separated from trading");
         T(!PortfolioPolicy.EntryWindow(fri)&&PortfolioPolicy.EntryWindow(fri.AddMinutes(-1)),"Friday early no-entry cutoff");
         T(!PortfolioPolicy.WeekendWindow(fri)&&PortfolioPolicy.WeekendWindow(fri.AddHours(1))&&PortfolioPolicy.ExitWindow(fri.AddHours(1),fri.AddHours(-3)),"Friday earlier close window");
+        var scopeFrom=new DateTime(2026,12,7,0,0,0,DateTimeKind.Utc);var scopeUntil=scopeFrom.AddDays(5);
+        T(PortfolioPolicy.CalendarScopeAllows("EURUSD",false,scopeFrom,scopeFrom,scopeUntil,5),"EURUSD general calendar still checked separately");
+        T(!PortfolioPolicy.CalendarScopeAllows("GBPUSD",false,scopeFrom,scopeFrom,scopeUntil,5),"legacy six-source baseline blocks GBP");
+        T(!PortfolioPolicy.CalendarScopeAllows("AUDUSD",false,scopeFrom,scopeFrom,scopeUntil,5),"legacy six-source baseline blocks AUD");
+        T(PortfolioPolicy.CalendarScopeAllows("GBPUSD",true,scopeFrom,scopeFrom,scopeUntil,5),"reviewed GBP source window");
+        T(PortfolioPolicy.CalendarScopeAllows("AUDUSD",true,scopeFrom,scopeFrom,scopeUntil,5),"reviewed AUD source window");
+        T(!PortfolioPolicy.CalendarScopeAllows("GBPUSD",true,scopeFrom.AddTicks(-1),scopeFrom,scopeUntil,5),"future scope blocked");
+        T(!PortfolioPolicy.CalendarScopeAllows("AUDUSD",true,scopeUntil.AddMinutes(-5),scopeFrom,scopeUntil,5),"scope expiry lookahead");
+        T(!PortfolioPolicy.CalendarScopeAllows("AUDUSD",true,scopeUntil,scopeFrom,scopeUntil,0),"expired scope blocked even with newer generic overlay");
+        T(!PortfolioPolicy.CalendarScopeAllows("USDJPY",true,scopeFrom,scopeFrom,scopeUntil,5),"unknown pair blocked");
+        T(!PortfolioPolicy.CalendarScopeAllows("GBPUSD",true,scopeFrom,scopeUntil,scopeFrom,5),"invalid review bounds");
         T(!PortfolioPolicy.WithdrawalRequestWindow(fri.AddHours(1)),"Friday 23 UAE closes only, not withdrawal request");
         T(!PortfolioPolicy.WithdrawalRequestWindow(fri.AddHours(2).AddTicks(-1)),"before UAE Saturday midnight");
         T(PortfolioPolicy.WithdrawalRequestWindow(fri.AddHours(2)),"UAE Saturday midnight opens request review");
