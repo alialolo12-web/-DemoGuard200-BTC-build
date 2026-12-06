@@ -48,9 +48,9 @@ namespace cAlgo.Robots
         // Unknown, account-wide and ambiguous execution outcomes are not local.
         public static bool LocalReject(string error)
             =>error=="BadVolume"||error=="InvalidStopLossTakeProfit"||error=="MarketClosed"||error=="UnknownSymbol";
-        public static bool DefinitiveNoFill(bool success,bool returnedPosition,bool returnedPending,bool flat,bool ledgerValid,
+        public static bool DefinitiveNoFill(bool success,bool returnedPosition,bool returnedPending,bool unchangedOwnPositions,bool ledgerValid,
             int closedBefore,int closedAfter,double balanceBefore,double balanceAfter)
-            =>!success&&!returnedPosition&&!returnedPending&&flat&&ledgerValid&&closedBefore>=0&&closedBefore==closedAfter&&
+            =>!success&&!returnedPosition&&!returnedPending&&unchangedOwnPositions&&ledgerValid&&closedBefore>=0&&closedBefore==closedAfter&&
               Positive(balanceBefore)&&Positive(balanceAfter)&&Math.Abs(balanceBefore-balanceAfter)<=.005;
         public static string RejectScope(string error,bool confirmedNoFill)
             =>!confirmedNoFill?"ACCOUNT_HARD":LocalReject(error)?"SYMBOL_COOLDOWN":
@@ -92,7 +92,26 @@ namespace cAlgo.Robots
         public static bool SampleTimeExit(DateTime now,DateTime entry,bool sample)
             =>sample&&(now-entry).TotalMinutes>=45;
         // Shared upper bounds for all crypto instruments, never entry quotas.
-        public const int MaxDaily=20,MaxWeekly=140;
+        public const int MaxOpen=3,MaxDaily=20,MaxWeekly=140;
+        public static bool Isolated(IEnumerable<string> ownPairs,int allPositions,int pending)
+        {
+            var pairs=ownPairs.ToArray();
+            return pending==0&&pairs.Length==allPositions&&pairs.Length<=MaxOpen&&
+                pairs.All(x=>Pairs.Contains(x))&&pairs.Distinct().Count()==pairs.Length;
+        }
+        public static bool SameProtection(string symbol,string expectedSymbol,bool buy,bool expectedBuy,double volume,double expectedVolume,
+            double? sl,double? expectedSl,double? tp,double? expectedTp)
+            =>symbol==expectedSymbol&&buy==expectedBuy&&Positive(volume)&&Positive(expectedVolume)&&
+                Math.Abs(volume-expectedVolume)<=1e-10*Math.Max(1,expectedVolume)&&
+                sl.HasValue&&tp.HasValue&&expectedSl.HasValue&&expectedTp.HasValue&&
+                Positive(sl.Value)&&Positive(tp.Value)&&sl.Value==expectedSl.Value&&tp.Value==expectedTp.Value;
+        public static double RemainingRisk(double total,double reserved)
+            =>Finite(total)&&total>=0&&Finite(reserved)&&reserved>=0?Math.Max(0,total-reserved):0;
+        // Do not grant diversification credit to correlated crypto positions.
+        // Allocate ordinary entries across remaining slots, but allow a larger minimum if it fits the whole budget.
+        public static double AllocationBudget(double remaining,double minimumRisk,int open)
+            =>Positive(remaining)&&Positive(minimumRisk)&&open>=0&&open<MaxOpen&&minimumRisk<=remaining
+                ?Math.Min(remaining,Math.Max(remaining/(MaxOpen-open),minimumRisk)):0;
         public static bool Finite(double x)=>double.IsFinite(x);
         public static bool Positive(double x)=>Finite(x)&&x>0;
         public static DateTime Monday(DateTime d)=>d.Date.AddDays(-(((int)d.DayOfWeek+6)%7));
@@ -126,7 +145,7 @@ namespace cAlgo.Robots
         public static bool Binding(string requested,string actual,string m5,string m15,bool frames)
             =>Pairs.Contains(requested)&&requested==actual&&requested==m5&&requested==m15&&frames;
         public static bool SessionAllows(bool open,double minutesToClose)=>open&&Finite(minutesToClose)&&minutesToClose>5;
-        public static string EntryBlock(bool live,bool enabled,bool maintenance,bool valid,bool hard,bool paused,bool market,int open,int pending,int daily,int weekly)
+        public static string EntryBlock(bool live,bool enabled,bool maintenance,bool valid,bool hard,bool paused,bool market,int open,int pending,int daily,int weekly,bool sameSymbol=false)
         {
             if(live)return "LIVE_BLOCKED";
             if(!enabled)return "ORDERS_DISABLED";
@@ -135,14 +154,15 @@ namespace cAlgo.Robots
             if(hard)return "HARD_LATCH";
             if(paused)return "DAY_PAUSED";
             if(!market)return "MARKET_OR_FEED_GATE";
-            if(open!=0)return "OPEN_POSITION";
+            if(open<0||open>=MaxOpen)return "OPEN_POSITION_CAP";
+            if(sameSymbol)return "SYMBOL_ALREADY_OPEN";
             if(pending!=0)return "PENDING_ORDER";
             if(daily<0||daily>=MaxDaily)return "DAILY_CAP";
             if(weekly<0||weekly>=MaxWeekly)return "WEEKLY_CAP";
             return "CLEAR";
         }
-        public static bool MayEnter(bool live,bool enabled,bool maintenance,bool valid,bool hard,bool paused,bool market,int open,int pending,int daily,int weekly)
-            =>EntryBlock(live,enabled,maintenance,valid,hard,paused,market,open,pending,daily,weekly)=="CLEAR";
+        public static bool MayEnter(bool live,bool enabled,bool maintenance,bool valid,bool hard,bool paused,bool market,int open,int pending,int daily,int weekly,bool sameSymbol=false)
+            =>EntryBlock(live,enabled,maintenance,valid,hard,paused,market,open,pending,daily,weekly,sameSymbol)=="CLEAR";
         public static string PriceBlock(double bid,double ask,double stop,double pip,double range,bool wideSolProbe=false)
         {
             if(!Positive(bid)||!Positive(ask)||ask<bid||!Positive(pip))return "INVALID_QUOTE";
@@ -192,8 +212,9 @@ namespace cAlgo.Robots
             double capital=Math.Min(s.Balance,equity);
             return Math.Max(0,Math.Min(fraction*capital,Math.Min(DailyLossLimit(executionTest)*s.DayStart+s.DayNet+Math.Min(0,equity-s.Balance),equity-Floor(s.Peak))));
         }
-        public static double MarginRoom(CryptoLedger s,double equity,double free)
-            =>s.Valid&&Positive(equity)&&Positive(free)?Math.Max(0,Math.Min(.20*Math.Min(s.Balance,equity),.40*free)):0;
+        public static double MarginRoom(CryptoLedger s,double equity,double free,double used=0)
+            =>s.Valid&&Positive(equity)&&Positive(free)&&Finite(used)&&used>=0
+                ?Math.Max(0,Math.Min(.20*Math.Min(s.Balance,equity)-used,.40*free)):0;
         public static double SpreadBps(double bid,double ask)
             =>Positive(bid)&&Positive(ask)&&ask>=bid?10000*(ask-bid)/(bid+(ask-bid)/2):double.PositiveInfinity;
         public static double StopPips(double bid,double ask,double atr,double pip,bool wideSolProbe=false)

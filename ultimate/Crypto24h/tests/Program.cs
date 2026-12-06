@@ -15,7 +15,38 @@ class Tests
         T(!CryptoPolicy.MayEnter(true,true,false,true,false,false,true,0,0,0,0),"live blocked");
         T(!CryptoPolicy.MayEnter(false,false,false,true,false,false,true,0,0,0,0),"disabled by default");
         T(!CryptoPolicy.MayEnter(false,true,true,true,false,false,true,0,0,0,0),"maintenance blocks");
-        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,1,0,0,0),"one position across all pairs");
+        T(CryptoPolicy.MaxOpen==3,"three concurrent maximum");
+        T(CryptoPolicy.MayEnter(false,true,false,true,false,false,true,1,0,1,1),"second distinct symbol allowed");
+        T(CryptoPolicy.MayEnter(false,true,false,true,false,false,true,2,0,2,2),"third distinct symbol allowed");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,3,0,3,3),"fourth blocked");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,1,0,1,1,true),"same-symbol duplicate blocked");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,-1,0,0,0),"negative open count blocked");
+        T(CryptoPolicy.Isolated(new[]{"BTCUSD","ETHUSD","SOLUSD"},3,0),"three isolated symbols");
+        T(!CryptoPolicy.Isolated(new[]{"BTCUSD","BTCUSD"},2,0),"duplicate isolation blocked");
+        T(!CryptoPolicy.Isolated(new[]{"BTCUSD"},2,0),"foreign position blocked");
+        T(!CryptoPolicy.Isolated(new[]{"BTCUSD"},1,1),"pending blocks isolation");
+        T(!CryptoPolicy.Isolated(new[]{"EURUSD"},1,0),"noncrypto symbol blocked");
+        T(CryptoPolicy.SameProtection("BTCUSD","BTCUSD",true,true,.01,.01,100,100,110,110),"known attached protection");
+        T(!CryptoPolicy.SameProtection("BTCUSD","BTCUSD",true,true,.01,.02,100,100,110,110),"changed volume blocked");
+        T(!CryptoPolicy.SameProtection("BTCUSD","BTCUSD",true,true,.01,.01,99,100,110,110),"changed stop blocked");
+        T(!CryptoPolicy.SameProtection("BTCUSD","BTCUSD",true,true,.01,.01,null,100,110,110),"missing stop blocked");
+        T(!CryptoPolicy.SameProtection("BTCUSD","ETHUSD",true,true,.01,.01,100,100,110,110),"changed identity blocked");
+        T(!CryptoPolicy.SameProtection("BTCUSD","BTCUSD",false,true,.01,.01,100,100,110,110),"changed direction blocked");
+        T(!CryptoPolicy.SameProtection("BTCUSD","BTCUSD",true,true,.01,.01,100,100,111,110),"changed target blocked");
+        var multi=CryptoPolicy.Rebuild(Array.Empty<CryptoDeal>(),sat,200,true);
+        double shared=CryptoPolicy.Budget(multi,200,.05,true);
+        T(shared==10&&CryptoPolicy.RemainingRisk(shared,7)==3&&CryptoPolicy.RemainingRisk(shared,8)==2,"combined risk never credited by opposite directions");
+        T(CryptoPolicy.RemainingRisk(shared,11)==0&&CryptoPolicy.RemainingRisk(shared,double.NaN)==0,"overbudget and unknown exposure block new risk");
+        T(Math.Abs(CryptoPolicy.AllocationBudget(10,.43,0)-10.0/3)<1e-8,"ordinary first entry leaves room for others");
+        T(CryptoPolicy.AllocationBudget(10,9.9,0)==9.9,"large affordable minimum may occupy most budget");
+        T(CryptoPolicy.AllocationBudget(3,3.1,1)==0,"no forced unaffordable minimum");
+        T(CryptoPolicy.AllocationBudget(3,.4,1)==1.5&&CryptoPolicy.AllocationBudget(2,.4,2)==2,"remaining slots allocation");
+        T(CryptoPolicy.AllocationBudget(3,.4,3)==0,"no allocation at position ceiling");
+        T(CryptoPolicy.MarginRoom(multi,200,177,23)==17,"aggregate margin subtraction");
+        T(CryptoPolicy.MarginRoom(multi,200,150,41)==0,"aggregate margin ceiling");
+        T(CryptoPolicy.MarginRoom(multi,200,1,0)==.4,"free margin limit remains");
+        T(CryptoPolicy.MarginRoom(multi,200,180,double.NaN)==0,"invalid reserved margin blocked");
+        T(CryptoPolicy.RemainingRisk(CryptoPolicy.Budget(multi,196,.05,true),7)<=1.000001,"floating losses reduce remaining headroom");
         T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,1,0,0),"pending orders block");
         T(CryptoPolicy.MaxDaily==20&&CryptoPolicy.MaxWeekly==140,"seven-day crypto upper bounds");
         foreach(int count in new[]{0,2,4,19})
@@ -27,7 +58,9 @@ class Tests
             T(CryptoPolicy.EntryBlock(false,true,false,true,false,false,true,0,0,0,count)=="WEEKLY_CAP","weekly cap "+count);
         T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,0,-1,0),"invalid daily count");
         T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,0,0,-1),"invalid weekly count");
-        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,1,0,19,139),"one-position guard unchanged near caps");
+        T(CryptoPolicy.MayEnter(false,true,false,true,false,false,true,1,0,19,139),"one final entry allowed including open trades");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,1,0,20,139),"open entries count toward daily cap");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,2,0,19,140),"open entries count toward weekly cap");
         T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,false,0,0,0,0),"market closed");
         T(CryptoPolicy.EntryBlock(false,false,false,true,false,false,true,0,0,0,0)=="ORDERS_DISABLED","disabled reason");
         T(CryptoPolicy.EntryBlock(false,true,false,true,false,true,true,0,0,0,0)=="DAY_PAUSED","day paused reason");
@@ -45,7 +78,7 @@ class Tests
         // R5: simulate the reported three fills and a definitive SOL rejection.
         var sol=new CryptoRejectGate();var btc=new CryptoRejectGate();var eth=new CryptoRejectGate();
         bool clean=CryptoPolicy.DefinitiveNoFill(false,false,false,true,true,3,3,207.15,207.15);
-        T(clean,"unchanged flat account after unsuccessful request");
+        T(clean,"unchanged account snapshot after unsuccessful request");
         foreach(var code in new[]{"BadVolume","InvalidStopLossTakeProfit","MarketClosed","UnknownSymbol"})
             T(CryptoPolicy.RejectScope(code,clean)=="SYMBOL_COOLDOWN","local definitive reject "+code);
         foreach(var code in new[]{"Timeout","TechnicalError","Disconnected","InvalidRequest","NO_ERROR_CODE","EntityNotFound","Unexpected"})
@@ -55,7 +88,7 @@ class Tests
         T(!CryptoPolicy.DefinitiveNoFill(true,false,false,true,true,3,3,207.15,207.15),"success without position is ambiguous");
         T(!CryptoPolicy.DefinitiveNoFill(false,true,false,true,true,3,3,207.15,207.15),"returned position cannot be local");
         T(!CryptoPolicy.DefinitiveNoFill(false,false,true,true,true,3,3,207.15,207.15),"returned pending cannot be local");
-        T(!CryptoPolicy.DefinitiveNoFill(false,false,false,false,true,3,3,207.15,207.15),"nonflat account cannot be local");
+        T(!CryptoPolicy.DefinitiveNoFill(false,false,false,false,true,3,3,207.15,207.15),"changed positions cannot be local");
         T(!CryptoPolicy.DefinitiveNoFill(false,false,false,true,false,3,3,207.15,207.15),"invalid ledger cannot be local");
         T(!CryptoPolicy.DefinitiveNoFill(false,false,false,true,true,3,4,207.15,207.15),"immediate close cannot be local");
         T(!CryptoPolicy.DefinitiveNoFill(false,false,false,true,true,3,3,207.15,207.14),"balance change cannot be local");
