@@ -92,7 +92,7 @@ namespace cAlgo.Robots
         public static bool SampleTimeExit(DateTime now,DateTime entry,bool sample)
             =>sample&&(now-entry).TotalMinutes>=45;
         // Shared upper bounds for all crypto instruments, never entry quotas.
-        public const int MaxDaily=20,MaxWeekly=100;
+        public const int MaxDaily=20,MaxWeekly=140;
         public static bool Finite(double x)=>double.IsFinite(x);
         public static bool Positive(double x)=>Finite(x)&&x>0;
         public static DateTime Monday(DateTime d)=>d.Date.AddDays(-(((int)d.DayOfWeek+6)%7));

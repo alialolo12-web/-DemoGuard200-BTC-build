@@ -144,7 +144,7 @@ namespace cAlgo.Robots
             }
             Positions.Closed+=OnClosed;_ready=true;Timer.Start(1);
             Print("CRYPTO24H DEMO host={0} pairs={1} enabled={2} maintenance={3} | broker market hours 7 days, one shared position, one isolated instance; no news coverage or live approval.",SymbolName,string.Join(",",_ctx.Keys),EnableOrders,Maintenance);
-            Print("CRYPTO_R7_TEST mode={0} riskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | first execution probe per pair, aligned closed bars, min volume, no live trading.",ExecutionTest,RiskPercent,100*CryptoPolicy.DailyLossLimit(ExecutionTest));
+            Print("CRYPTO_R8_TEST mode={0} riskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | first execution probe per pair, aligned closed bars, min volume, no live trading.",ExecutionTest,RiskPercent,100*CryptoPolicy.DailyLossLimit(ExecutionTest));
             Print("CRYPTO_SAMPLE_MODE enabled={0} | optional DEMO continuation arm, minimum volume, 15m per-symbol cooldown, 45m exit request; reference crossover unchanged",SampleMode);
             Report(ledger);
         }
