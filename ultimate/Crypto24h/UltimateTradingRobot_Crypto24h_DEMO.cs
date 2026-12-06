@@ -16,7 +16,8 @@ namespace cAlgo.Robots
         {
             public Symbol S;public Bars M5,M15;public ExponentialMovingAverage Fast,Slow,TrendFast,TrendSlow;
             public AverageTrueRange Atr;public CryptoQuoteGuard Feed=new CryptoQuoteGuard();
-            public DateTime Decision=DateTime.MinValue;public double LastClose=-100;public long Ticks,Signals,Fills;
+            public DateTime Decision=DateTime.MinValue;public double LastClose=-100;public long Ticks,Signals,Fills,Attempts,Skips;
+            public string LastDecision="NO_SIGNAL_YET";
         }
         private readonly Dictionary<string,Ctx> _ctx=new Dictionary<string,Ctx>();
         private readonly HashSet<int> _exit=new HashSet<int>();
@@ -148,6 +149,9 @@ namespace cAlgo.Robots
                 var open=Open(c,out var left);
                 Print("CRYPTO_STATUS symbol={0} open={1} minutesLeft={2:F1} quoteReady={3} ticks={4} m5={5} m15={6} signals={7} fills={8} spreadBps={9:F2}",
                     c.S.Name,open,left,c.Feed.Ready(_lastReport),c.Ticks,c.M5.Count,c.M15.Count,c.Signals,c.Fills,CryptoPolicy.SpreadBps(c.S.Bid,c.S.Ask));
+                Print("CRYPTO_DIAGNOSTIC symbol={0} quoteState={1} attempts={2} skips={3} lastDecision={4} ordersEnabled={5} dayPaused={6}",
+                    c.S.Name,c.Feed.Status(_lastReport),c.Attempts,c.Skips,c.LastDecision,EnableOrders,_paused==Server.Time.Date);
+                Preflight(c,s);
             }
             Print("CRYPTO_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z valid={1} hard={2} balanceUSD={3:F4} equityUSD={4:F4} weekNet={5:F4} dayNet={6:F4} total={7} open={8} maintenance={9}",
                 Server.Time,s.Valid,_hard,s.Balance,Equity,s.WeekNet,s.DayNet,s.Total,Positions.Count,Maintenance);
@@ -194,54 +198,104 @@ namespace cAlgo.Robots
         }
         private double Risk(Ctx c,double volume,double stop,double spread,double range)
             =>c.S.AmountRisked(volume,stop+2*spread+2*range)+CryptoPolicy.FeeReserve;
-        private bool Eligible(Ctx c,CryptoLedger l)
+        // Read-only estimate: current quote and latest closed ATR, not a signal and never an order.
+        private void Preflight(Ctx c,CryptoLedger l)
+        {
+            try
+            {
+                if(c.M15.Count<101){Print("CRYPTO_PREFLIGHT symbol={0} reason=HISTORY_NOT_READY",c.S.Name);return;}
+                var sym=c.S;double atr=c.Atr.Result[c.M15.Count-2],bid=sym.Bid,ask=sym.Ask;
+                double stop=CryptoPolicy.StopPips(bid,ask,atr,sym.PipSize);
+                double range=CryptoPolicy.RangePips(ask,stop,sym.PipSize,sym.TickSize);
+                string gate=CryptoPolicy.PriceBlock(bid,ask,stop,sym.PipSize,range);
+                double budget=CryptoPolicy.Budget(l,Equity,RiskPercent/100),room=CryptoPolicy.MarginRoom(l,Equity,Account.FreeMargin);
+                if(gate!="CLEAR"){Print("CRYPTO_PREFLIGHT symbol={0} priceGate={1} spreadBps={2:F2} budgetUSD={3:F3} roomUSD={4:F3}",sym.Name,gate,CryptoPolicy.SpreadBps(bid,ask),budget,room);return;}
+                double spread=(ask-bid)/sym.PipSize,min=sym.VolumeInUnitsMin,minRisk=Risk(c,min,stop,spread,range);
+                double buyMargin=sym.GetEstimatedMargin(TradeType.Buy,min),sellMargin=sym.GetEstimatedMargin(TradeType.Sell,min);
+                Print("CRYPTO_PREFLIGHT symbol={0} hypotheticalOnly=True minUnits={1} minRiskUSD={2:F4} minBuyMarginUSD={3:F4} minSellMarginUSD={4:F4} budgetUSD={5:F3} roomUSD={6:F3} buyFits={7} sellFits={8}",
+                    sym.Name,min,minRisk,buyMargin,sellMargin,budget,room,
+                    CryptoPolicy.Fits(min,min,sym.VolumeInUnitsMax,minRisk,buyMargin,budget,room),
+                    CryptoPolicy.Fits(min,min,sym.VolumeInUnitsMax,minRisk,sellMargin,budget,room));
+            }
+            catch(Exception ex){Print("CRYPTO_PREFLIGHT symbol={0} estimateUnavailable={1}",c.S.Name,ex.GetType().Name);}
+        }
+        private void Skip(Ctx c,string reason)
+        {
+            if(c.Skips<long.MaxValue)c.Skips++;
+            c.LastDecision=reason;
+            Print("CRYPTO_SKIP symbol={0} signalUtc={1:yyyy-MM-ddTHH:mm:ss}Z reason={2}",c.S.Name,c.Decision,reason);
+        }
+        private string EntryGate(Ctx c,CryptoLedger l)
         {
             bool market=Open(c,out var left)&&CryptoPolicy.SessionAllows(true,left);
             var own=Own();
-            return CryptoPolicy.MayEnter(Account.IsLive,EnableOrders,Maintenance,l.Valid,_hard||l.Hard,_paused==Server.Time.Date||l.DayBreach,
+            string gate=CryptoPolicy.EntryBlock(Account.IsLive,EnableOrders,Maintenance,l.Valid,_hard||l.Hard,_paused==Server.Time.Date||l.DayBreach,
                 market&&Isolated(own)&&c.Feed.Ready(_clock.Elapsed.TotalSeconds)&&!(Server.Time.Hour==23&&Server.Time.Minute>=50),
-                Positions.Count,PendingOrders.Count,l.Today,l.Week)&&!_sending&&_exit.Count==0&&
-                Server.Time>=c.Decision&&(Server.Time-c.Decision).TotalSeconds<=30;
+                Positions.Count,PendingOrders.Count,l.Today,l.Week);
+            if(gate=="MARKET_OR_FEED_GATE")
+            {
+                if(!market)return "MARKET_CLOSED_OR_NEAR_CLOSE";
+                if(!Isolated(own))return "ACCOUNT_NOT_ISOLATED";
+                if(!c.Feed.Ready(_clock.Elapsed.TotalSeconds))return c.Feed.Status(_clock.Elapsed.TotalSeconds);
+                return "UTC_ROLLOVER";
+            }
+            if(gate!="CLEAR")return gate;
+            if(_sending||_exit.Count!=0)return "ORDER_OR_EXIT_IN_PROGRESS";
+            if(Server.Time<c.Decision||(Server.Time-c.Decision).TotalSeconds>30)return "SIGNAL_EXPIRED";
+            return "CLEAR";
         }
         private void Enter(Ctx c,int d,double atr)
         {
-            var l=Ledger();if(!Eligible(c,l))return;
+            var l=Ledger();string gate=EntryGate(c,l);
+            if(gate!="CLEAR"){Skip(c,gate);return;}
             var sym=c.S;var side=d>0?TradeType.Buy:TradeType.Sell;
             double bid=sym.Bid,ask=sym.Ask,stop=CryptoPolicy.StopPips(bid,ask,atr,sym.PipSize);
             double requested=d>0?ask:bid,range=CryptoPolicy.RangePips(requested,stop,sym.PipSize,sym.TickSize);
-            if(!CryptoPolicy.SpreadAllows(bid,ask,stop,sym.PipSize)||!CryptoPolicy.Positive(range))return;
+            gate=CryptoPolicy.PriceBlock(bid,ask,stop,sym.PipSize,range);
+            if(gate!="CLEAR"){Skip(c,gate);return;}
             double spread=(ask-bid)/sym.PipSize,budget=CryptoPolicy.Budget(l,Equity,RiskPercent/100),room=CryptoPolicy.MarginRoom(l,Equity,Account.FreeMargin);
             if(budget<=CryptoPolicy.FeeReserve||room<=0)
-            {Print("CRYPTO_SKIP symbol={0} reason=insufficient-capital-or-margin budgetUSD={1:F3} roomUSD={2:F3}",sym.Name,budget,room);return;}
+            {Skip(c,"INSUFFICIENT_CAPITAL_OR_MARGIN");Print("CRYPTO_COST symbol={0} budgetUSD={1:F4} roomUSD={2:F4}",sym.Name,budget,room);return;}
             try
             {
                 double raw=sym.VolumeForFixedRisk(budget-CryptoPolicy.FeeReserve,stop+2*spread+2*range);
                 double vol=CryptoPolicy.Size(raw,sym.VolumeInUnitsMin,sym.VolumeInUnitsMax,sym.VolumeInUnitsStep,budget,room,
                     v=>sym.NormalizeVolumeInUnits(v,RoundingMode.Down),v=>Risk(c,v,stop,spread,range),v=>sym.GetEstimatedMargin(side,v));
-                if(vol<=0){Print("CRYPTO_SKIP symbol={0} reason=min-volume-risk-margin minUnits={1} budget={2:F3} room={3:F3}",sym.Name,sym.VolumeInUnitsMin,budget,room);return;}
-                // Fresh ledger, session, prices, risk and margin immediately before sending.
-                l=Ledger();if(!Eligible(c,l))return;
+                if(vol<=0)
+                {
+                    double min=sym.VolumeInUnitsMin,minRisk=Risk(c,min,stop,spread,range),minMargin=sym.GetEstimatedMargin(side,min);
+                    Skip(c,CryptoPolicy.MinimumBlock(raw,min,minRisk,minMargin,budget,room));
+                    Print("CRYPTO_COST symbol={0} rawUnits={1} minUnits={2} minRiskUSD={3:F4} minMarginUSD={4:F4} budgetUSD={5:F4} roomUSD={6:F4} spreadBps={7:F2}",sym.Name,raw,min,minRisk,minMargin,budget,room,CryptoPolicy.SpreadBps(bid,ask));
+                    return;
+                }
+                l=Ledger();gate=EntryGate(c,l);if(gate!="CLEAR"){Skip(c,"RECHECK_"+gate);return;}
                 bid=sym.Bid;ask=sym.Ask;requested=d>0?ask:bid;
                 stop=CryptoPolicy.StopPips(bid,ask,atr,sym.PipSize);range=CryptoPolicy.RangePips(requested,stop,sym.PipSize,sym.TickSize);
-                if(!CryptoPolicy.SpreadAllows(bid,ask,stop,sym.PipSize)||!CryptoPolicy.Positive(range))return;
+                gate=CryptoPolicy.PriceBlock(bid,ask,stop,sym.PipSize,range);
+                if(gate!="CLEAR"){Skip(c,"RECHECK_"+gate);return;}
                 spread=(ask-bid)/sym.PipSize;budget=CryptoPolicy.Budget(l,Equity,RiskPercent/100);room=CryptoPolicy.MarginRoom(l,Equity,Account.FreeMargin);
                 double risk=Risk(c,vol,stop,spread,range),margin=sym.GetEstimatedMargin(side,vol);
-                if(!CryptoPolicy.Fits(vol,sym.VolumeInUnitsMin,sym.VolumeInUnitsMax,risk,margin,budget,room)||Account.IsLive||!EnableOrders||Maintenance)return;
+                if(!CryptoPolicy.Fits(vol,sym.VolumeInUnitsMin,sym.VolumeInUnitsMax,risk,margin,budget,room)||Account.IsLive||!EnableOrders||Maintenance)
+                {Skip(c,"RECHECK_RISK_MARGIN_OR_MODE");Print("CRYPTO_COST symbol={0} units={1} riskUSD={2:F4} marginUSD={3:F4} budgetUSD={4:F4} roomUSD={5:F4}",sym.Name,vol,risk,margin,budget,room);return;}
                 _sending=true;var timer=Stopwatch.StartNew();
+                if(c.Attempts<long.MaxValue)c.Attempts++;
+                c.LastDecision="ORDER_SENT";
+                Print("CRYPTO_ATTEMPT symbol={0} side={1} units={2} riskUSD={3:F4} marginUSD={4:F4}",sym.Name,side,vol,risk,margin);
                 var result=ExecuteMarketRangeOrder(side,sym.Name,vol,range,requested,Label,stop,stop*1.5,"Crypto 24h diagnostic DEMO");
                 if(!result.IsSuccessful||result.Position==null)
-                {_paused=Server.Time.Date;Print("CRYPTO_REJECT symbol={0} error={1}; pause UTC day",sym.Name,result.Error);return;}
+                {_paused=Server.Time.Date;c.LastDecision="BROKER_REJECT";Print("CRYPTO_REJECT symbol={0} error={1}; pause UTC day",sym.Name,result.Error);return;}
                 var p=result.Position;
                 if(c.Fills<long.MaxValue)c.Fills++;
+                c.LastDecision="FILLED";
                 Print("CRYPTO_FILL id={0} symbol={1} utc={2:yyyy-MM-ddTHH:mm:ss}Z side={3} units={4} requested={5} fill={6} stopPips={7} rangePips={8} riskUSD={9:F4} marginUSD={10:F4} spreadPips={11} elapsedMs={12:F1}",
                     p.Id,p.SymbolName,p.EntryTime,p.TradeType,p.VolumeInUnits,requested,p.EntryPrice,stop,range,risk,p.Margin,spread,timer.Elapsed.TotalMilliseconds);
                 var after=Ledger();
                 if(!CryptoPolicy.FillSafe(sym.Name,p.SymbolName,p.TradeType==side,p.Label==Label,d>0,requested,p.EntryPrice,p.StopLoss,p.TakeProfit,
                     sym.PipSize,sym.TickSize,stop,range,p.VolumeInUnits,vol,p.Margin,room)||!after.Valid||!Isolated(Own())||
                     !CryptoPolicy.Positive(Equity)||Equity<=CryptoPolicy.Floor(after.Peak))
-                {_hard=true;_exit.Add(p.Id);Print("CRYPTO FILL/PROTECTION MISMATCH; inspect positions.");}
+                {_hard=true;_exit.Add(p.Id);c.LastDecision="FILL_PROTECTION_MISMATCH";Print("CRYPTO FILL/PROTECTION MISMATCH; inspect positions.");}
             }
-            catch(Exception ex){_hard=true;Print("CRYPTO ORDER OR SIZE EXCEPTION {0}; inspect positions",ex.GetType().Name);}
+            catch(Exception ex){_hard=true;c.LastDecision="ORDER_OR_SIZE_EXCEPTION";Print("CRYPTO ORDER OR SIZE EXCEPTION {0}; inspect positions",ex.GetType().Name);}
             finally{_sending=false;}
         }
         protected override void OnTimer()

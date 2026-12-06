@@ -59,8 +59,41 @@ namespace cAlgo.Robots
         public static bool Binding(string requested,string actual,string m5,string m15,bool frames)
             =>Pairs.Contains(requested)&&requested==actual&&requested==m5&&requested==m15&&frames;
         public static bool SessionAllows(bool open,double minutesToClose)=>open&&Finite(minutesToClose)&&minutesToClose>5;
+        public static string EntryBlock(bool live,bool enabled,bool maintenance,bool valid,bool hard,bool paused,bool market,int open,int pending,int daily,int weekly)
+        {
+            if(live)return "LIVE_BLOCKED";
+            if(!enabled)return "ORDERS_DISABLED";
+            if(maintenance)return "MAINTENANCE";
+            if(!valid)return "LEDGER_INVALID";
+            if(hard)return "HARD_LATCH";
+            if(paused)return "DAY_PAUSED";
+            if(!market)return "MARKET_OR_FEED_GATE";
+            if(open!=0)return "OPEN_POSITION";
+            if(pending!=0)return "PENDING_ORDER";
+            if(daily<0||daily>=MaxDaily)return "DAILY_CAP";
+            if(weekly<0||weekly>=MaxWeekly)return "WEEKLY_CAP";
+            return "CLEAR";
+        }
         public static bool MayEnter(bool live,bool enabled,bool maintenance,bool valid,bool hard,bool paused,bool market,int open,int pending,int daily,int weekly)
-            =>!live&&enabled&&!maintenance&&valid&&!hard&&!paused&&market&&open==0&&pending==0&&daily>=0&&daily<MaxDaily&&weekly>=0&&weekly<MaxWeekly;
+            =>EntryBlock(live,enabled,maintenance,valid,hard,paused,market,open,pending,daily,weekly)=="CLEAR";
+        public static string PriceBlock(double bid,double ask,double stop,double pip,double range)
+        {
+            if(!Positive(bid)||!Positive(ask)||ask<bid||!Positive(pip))return "INVALID_QUOTE";
+            if(SpreadBps(bid,ask)>15)return "SPREAD_OVER_15_BPS";
+            if(!Positive(stop))return "STOP_INVALID_OR_TOO_WIDE";
+            if(!SpreadAllows(bid,ask,stop,pip))return "SPREAD_VS_STOP";
+            if(!Positive(range))return "RANGE_BELOW_TICK_OR_INVALID";
+            return "CLEAR";
+        }
+        public static string MinimumBlock(double raw,double min,double risk,double margin,double budget,double room)
+        {
+            if(!Positive(raw)||!Positive(min))return "INVALID_VOLUME_ESTIMATE";
+            if(raw<min)return "RAW_VOLUME_BELOW_MINIMUM";
+            if(!Positive(risk)||!Positive(margin))return "INVALID_MINIMUM_COST";
+            if(risk>budget+1e-8)return "MINIMUM_RISK_EXCEEDS_BUDGET";
+            if(margin>room+1e-8)return "MINIMUM_MARGIN_EXCEEDS_ROOM";
+            return "NORMALIZATION_OR_VOLUME_SEARCH";
+        }
         // No weekday filter: cryptocurrency sessions are queried from broker metadata.
         public static bool TimeExit(DateTime now,DateTime opened,bool market,double minutesToClose)
             =>now<opened||now.Date!=opened.Date||(now-opened).TotalMinutes>=120||
@@ -169,5 +202,14 @@ namespace cAlgo.Robots
         public bool Fresh(double now)=>!_fault&&_valid&&CryptoPolicy.Finite(now)&&now>=_last&&now-_last<=5;
         public bool Outage(double now)=>_fault||!CryptoPolicy.Finite(now)||now<_last||now-(_last>=0?_last:0)>30;
         public bool Ready(double now)=>Fresh(now)&&now>=_until&&_since>=0&&now-_since>=60&&_ticks>=20;
+        public string Status(double now)
+        {
+            if(_fault)return "CLOCK_FAULT";
+            if(_last<0)return "WAITING_QUOTES";
+            if(!Fresh(now))return "STALE_OR_INVALID_QUOTE";
+            if(now<_until)return "QUOTE_QUARANTINE";
+            if(!Ready(now))return "QUOTE_WARMUP";
+            return "READY";
+        }
     }
 }
