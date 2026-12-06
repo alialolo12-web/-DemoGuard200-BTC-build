@@ -17,8 +17,17 @@ class Tests
         T(!CryptoPolicy.MayEnter(false,true,true,true,false,false,true,0,0,0,0),"maintenance blocks");
         T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,1,0,0,0),"one position across all pairs");
         T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,1,0,0),"pending orders block");
-        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,0,4,0),"daily cap");
-        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,0,0,20),"weekly cap");
+        T(CryptoPolicy.MaxDaily==20&&CryptoPolicy.MaxWeekly==100,"agreed upper bounds");
+        foreach(int count in new[]{0,2,4,19})
+            T(CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,0,count,count),"below cap is eligible, not compulsory: "+count);
+        foreach(int count in new[]{20,21})
+            T(CryptoPolicy.EntryBlock(false,true,false,true,false,false,true,0,0,count,count)=="DAILY_CAP","daily cap "+count);
+        T(CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,0,19,99),"last possible weekly entry");
+        foreach(int count in new[]{100,101})
+            T(CryptoPolicy.EntryBlock(false,true,false,true,false,false,true,0,0,0,count)=="WEEKLY_CAP","weekly cap "+count);
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,0,-1,0),"invalid daily count");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,0,0,0,-1),"invalid weekly count");
+        T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,true,1,0,19,99),"one-position guard unchanged near caps");
         T(!CryptoPolicy.MayEnter(false,true,false,true,false,false,false,0,0,0,0),"market closed");
         T(CryptoPolicy.EntryBlock(false,false,false,true,false,false,true,0,0,0,0)=="ORDERS_DISABLED","disabled reason");
         T(CryptoPolicy.EntryBlock(false,true,false,true,false,true,true,0,0,0,0)=="DAY_PAUSED","day paused reason");
@@ -68,7 +77,25 @@ class Tests
         var dayLedger=CryptoPolicy.Rebuild(Array.Empty<CryptoDeal>(),sat,203.44,true);
         T(!CryptoPolicy.DailyLossBreach(dayLedger,203.44,true)&&CryptoPolicy.DailyLossBreach(dayLedger,191,true),"floating daily loss protection preserved");
         T(CryptoPolicy.EntryBlock(false,true,false,true,false,true,true,0,0,3,3)=="DAY_PAUSED","global loss pause supersedes any symbol cooldown");
-        T(CryptoPolicy.EntryBlock(false,true,false,true,false,false,true,0,0,4,4)=="DAILY_CAP","portfolio trade cap remains unchanged");
+        T(CryptoPolicy.EntryBlock(false,true,false,true,false,false,true,0,0,4,4)=="CLEAR","old cap no longer blocks qualifying entry");
+        // Rebuild from interleaved closed positions of all three instruments.
+        var limitDay=sat.Date.AddHours(12);
+        var limitHistory=new System.Collections.Generic.List<CryptoDeal>();
+        for(int day=0;day<5;day++)
+            for(int k=0;k<20;k++)
+            {
+                var entry=CryptoPolicy.Monday(limitDay).AddDays(day).AddHours(1).AddMinutes(k*2);
+                limitHistory.Add(new CryptoDeal(day*20+k+1,CryptoPolicy.Pairs[k%3],entry,entry.AddMinutes(1),0,1));
+            }
+        var fullWeek=CryptoPolicy.Rebuild(limitHistory,limitDay,203.44,true);
+        T(fullWeek.Valid&&fullWeek.Total==100&&fullWeek.Today==0&&fullWeek.Week==100,"shared weekly ledger across pairs");
+        T(CryptoPolicy.EntryBlock(false,true,false,true,false,false,true,0,0,fullWeek.Today,fullWeek.Week)=="WEEKLY_CAP","week cap blocks even with fresh day");
+        var lastFriday=limitDay.Date.AddDays(-1).AddHours(12);
+        var fullDay=CryptoPolicy.Rebuild(limitHistory,lastFriday,203.44,true);
+        T(fullDay.Valid&&fullDay.Today==20&&fullDay.Week==100,"shared day ledger across pairs");
+        T(CryptoPolicy.EntryBlock(false,true,false,true,false,false,true,0,0,fullDay.Today,fullDay.Week)=="DAILY_CAP","day cap across all instruments");
+        var nextMonday=CryptoPolicy.Rebuild(limitHistory,CryptoPolicy.Monday(limitDay).AddDays(7),203.44,true);
+        T(nextMonday.Valid&&nextMonday.Today==0&&nextMonday.Week==0&&nextMonday.Total==100,"UTC Monday resets counters without deleting history");
         T(!CryptoPolicy.TimeExit(sat,sat.AddMinutes(-30),true,100),"Saturday hold allowed");
         T(!CryptoPolicy.TimeExit(sat.AddDays(1),sat.AddDays(1).AddMinutes(-30),true,100),"Sunday hold allowed");
         T(CryptoPolicy.TimeExit(sat,sat.AddMinutes(-120),true,100),"time exit");

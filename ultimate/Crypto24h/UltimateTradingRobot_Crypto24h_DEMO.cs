@@ -135,7 +135,7 @@ namespace cAlgo.Robots
             }
             Positions.Closed+=OnClosed;_ready=true;Timer.Start(1);
             Print("CRYPTO24H DEMO host={0} pairs={1} enabled={2} maintenance={3} | broker market hours 7 days, one shared position, one isolated instance; no news coverage or live approval.",SymbolName,string.Join(",",_ctx.Keys),EnableOrders,Maintenance);
-            Print("CRYPTO_R5_TEST mode={0} riskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | first execution probe per pair, aligned closed bars, min volume, no live trading.",ExecutionTest,RiskPercent,100*CryptoPolicy.DailyLossLimit(ExecutionTest));
+            Print("CRYPTO_R6_TEST mode={0} riskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | first execution probe per pair, aligned closed bars, min volume, no live trading.",ExecutionTest,RiskPercent,100*CryptoPolicy.DailyLossLimit(ExecutionTest));
             Report(ledger);
         }
         private void OnQuote(SymbolTickEventArgs e)
@@ -171,6 +171,13 @@ namespace cAlgo.Robots
                 Preflight(c,s);
             }
             Print("CRYPTO_GLOBAL_GATE dayPaused={0} reason={1} hard={2}",_paused==Server.Time.Date,_paused==Server.Time.Date?_pauseReason:"NONE",_hard);
+            // Replayed closed trades counted by entry date, plus any currently open own trade.
+            // Entry still requires a flat account and a fresh qualified signal.
+            var reportUtc=Server.Time;var own=Own();
+            int dayUsed=s.Today+own.Count(x=>x.EntryTime.Date==reportUtc.Date);
+            int weekUsed=s.Week+own.Count(x=>CryptoPolicy.Monday(x.EntryTime)==CryptoPolicy.Monday(reportUtc));
+            Print("CRYPTO_TRADE_LIMITS utc={0:yyyy-MM-ddTHH:mm:ss}Z ledgerValid={1} dayUsed={2} dayMax={3} weekUsed={4} weekMax={5} | ceilings, not quotas",
+                reportUtc,s.Valid,dayUsed,CryptoPolicy.MaxDaily,weekUsed,CryptoPolicy.MaxWeekly);
             Print("CRYPTO_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z valid={1} hard={2} balanceUSD={3:F4} equityUSD={4:F4} weekNet={5:F4} dayNet={6:F4} total={7} open={8} maintenance={9}",
                 Server.Time,s.Valid,_hard,s.Balance,Equity,s.WeekNet,s.DayNet,s.Total,Positions.Count,Maintenance);
             Print("CRYPTO_CAPITAL balanceUSD={0:F2} equityUSD={1:F2} freeMarginUSD={2:F2} riskBudgetUSD={3:F3} marginRoomUSD={4:F3}",Account.Balance,Account.Equity,Account.FreeMargin,
