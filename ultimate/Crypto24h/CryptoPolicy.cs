@@ -55,8 +55,18 @@ namespace cAlgo.Robots
         public static string RejectScope(string error,bool confirmedNoFill)
             =>!confirmedNoFill?"ACCOUNT_HARD":LocalReject(error)?"SYMBOL_COOLDOWN":
               error=="NoMoney"||error=="NoTradingPermission"?"ACCOUNT_DAY":"ACCOUNT_HARD";
-        public static bool RestartDayPause(int today,bool dayBreach,int recoveredOpen)
-            =>today!=0||dayBreach||recoveredOpen!=0;
+        // A dated operator attestation is only valid for a reconciled, flat DEMO handover.
+        // Prior runtime-only faults cannot be reconstructed from history: the operator must
+        // inspect the previous instance's journal, including any rejects, cooldowns or hard/day latch.
+        public static string HandoverDate(DateTime utc)=>utc.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+        public static bool ReviewedHandover(bool live,bool executionTest,bool reviewed,string journalDate,
+            DateTime utc,CryptoLedger s,double equity,int open,int pending,bool isolated)
+            =>!live&&executionTest&&reviewed&&utc.Kind!=DateTimeKind.Local&&journalDate==HandoverDate(utc)&&
+                s.Valid&&!s.Hard&&!s.DayBreach&&s.Total>0&&s.Today>0&&s.Today<MaxDaily&&s.Week>=s.Today&&s.Week<MaxWeekly&&
+                open==0&&pending==0&&isolated&&Reconciled(s.Balance,equity)&&
+                !DailyLossBreach(s,equity,executionTest)&&equity>Floor(s.Peak)&&Budget(s,equity,RiskLimit(executionTest),executionTest)>FeeReserve;
+        public static bool RestartDayPause(int today,bool dayBreach,int recoveredOpen,bool reviewedHandover=false)
+            =>(today!=0&&!reviewedHandover)||dayBreach||recoveredOpen!=0;
         public static bool DailyLossBreach(CryptoLedger s,double equity,bool executionTest)
             =>s.DayBreach||!Finite(equity)||s.DayNet+Math.Min(0,equity-s.Balance)<=-DailyLossLimit(executionTest)*s.DayStart;
         public static readonly string[] Pairs={"BTCUSD","ETHUSD","SOLUSD"};

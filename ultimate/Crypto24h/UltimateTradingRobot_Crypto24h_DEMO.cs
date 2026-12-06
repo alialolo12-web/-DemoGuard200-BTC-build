@@ -48,6 +48,8 @@ namespace cAlgo.Robots
         public bool Maintenance {get;set;}
         [Parameter("Reviewed restart",DefaultValue=false)]
         public bool ReviewedRestart {get;set;}
+        [Parameter("Clean prior journal UTC date (DEMO handover)",DefaultValue="")]
+        public string CleanJournalDate {get;set;}
         private double Equity=>Account.Equity;
         private bool SampleMode=>CryptoPolicy.SampleEnabled(Account.IsLive,ExecutionTest,ExpandedSample);
         private string SignalKind(bool probe,bool sample)=>probe?"EXECUTION_PROBE":sample?"EXPANDED_SAMPLE":"REFERENCE_SIGNAL";
@@ -172,7 +174,14 @@ namespace cAlgo.Robots
             var own=Own();var ledger=Ledger();
             if(!ledger.Valid||!Isolated(own)){Print("CRYPTO BLOCK: USD DEMO baseline/history not reconciled, other positions/pending orders, or cash movements. Check existing closed history and account isolation; no fixed starting balance required.");Stop();return;}
             _hard=ledger.Hard||(ledger.Total>0&&!ReviewedRestart);
-            if(CryptoPolicy.RestartDayPause(ledger.Today,ledger.DayBreach,own.Length))
+            bool handover=CryptoPolicy.ReviewedHandover(Account.IsLive,ExecutionTest,ReviewedRestart,CleanJournalDate,
+                Server.Time,ledger,Equity,own.Length,PendingOrders.Count,Isolated(own));
+            if(ledger.Today>0)
+            {
+                Print("CRYPTO_HANDOVER accepted={0} utcDate={1} today={2} week={3} closedTotal={4} balanceUSD={5:F2} equityUSD={6:F2} open={7} replayHard={8} replayDayBreach={9} | operator must review ALL previous journal faults/cooldowns; history cannot prove prior runtime state",
+                    handover,CryptoPolicy.HandoverDate(Server.Time),ledger.Today,ledger.Week,ledger.Total,ledger.Balance,Equity,own.Length,ledger.Hard,ledger.DayBreach);
+            }
+            if(CryptoPolicy.RestartDayPause(ledger.Today,ledger.DayBreach,own.Length,handover))
                 PauseDay(ledger.DayBreach?"REPLAYED_DAILY_LOSS":own.Length>0?"RECOVERED_OPEN_POSITION":"SAME_DAY_RESTART_REVIEW");
             foreach(var p in own)_exit.Add(p.Id);
             foreach(var c in _ctx.Values)
@@ -185,7 +194,7 @@ namespace cAlgo.Robots
             }
             Positions.Closed+=OnClosed;_ready=true;Timer.Start(1);
             Print("CRYPTO24H DEMO host={0} pairs={1} enabled={2} maintenance={3} | broker market hours 7 days, up to 3 positions, one per symbol, one isolated instance; no news coverage or live approval.",SymbolName,string.Join(",",_ctx.Keys),EnableOrders,Maintenance);
-            Print("CRYPTO_R9_TEST mode={0} portfolioRiskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | first execution probe per pair, aligned closed bars, min volume, no live trading.",ExecutionTest,RiskPercent,100*CryptoPolicy.DailyLossLimit(ExecutionTest));
+            Print("CRYPTO_R10_TEST mode={0} portfolioRiskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | first execution probe per pair, aligned closed bars, min volume, no live trading.",ExecutionTest,RiskPercent,100*CryptoPolicy.DailyLossLimit(ExecutionTest));
             Print("CRYPTO_SAMPLE_MODE enabled={0} | optional DEMO continuation arm, minimum volume, 15m per-symbol cooldown, 45m exit request; reference crossover unchanged",SampleMode);
             Report(ledger);
         }
