@@ -33,6 +33,42 @@ class Tests
         T(CryptoPolicy.MinimumBlock(.02,.01,1,50,2.034,40.688)=="MINIMUM_MARGIN_EXCEEDS_ROOM","minimum margin reason");
         var quote=new CryptoQuoteGuard();T(quote.Status(0)=="WAITING_QUOTES","await initial quote");
         quote.Observe(sat,0,100,100.69);T(quote.Status(0)=="QUOTE_QUARANTINE","observed wide spread quarantine");
+        // R5: simulate the reported three fills and a definitive SOL rejection.
+        var sol=new CryptoRejectGate();var btc=new CryptoRejectGate();var eth=new CryptoRejectGate();
+        bool clean=CryptoPolicy.DefinitiveNoFill(false,false,false,true,true,3,3,207.15,207.15);
+        T(clean,"unchanged flat account after unsuccessful request");
+        foreach(var code in new[]{"BadVolume","InvalidStopLossTakeProfit","MarketClosed","UnknownSymbol"})
+            T(CryptoPolicy.RejectScope(code,clean)=="SYMBOL_COOLDOWN","local definitive reject "+code);
+        foreach(var code in new[]{"Timeout","TechnicalError","Disconnected","InvalidRequest","NO_ERROR_CODE","EntityNotFound","Unexpected"})
+            T(CryptoPolicy.RejectScope(code,clean)=="ACCOUNT_HARD","unknown or ambiguous reject "+code);
+        T(CryptoPolicy.RejectScope("NoMoney",clean)=="ACCOUNT_DAY","funding reject remains global");
+        T(CryptoPolicy.RejectScope("NoTradingPermission",clean)=="ACCOUNT_DAY","permission reject remains global");
+        T(!CryptoPolicy.DefinitiveNoFill(true,false,false,true,true,3,3,207.15,207.15),"success without position is ambiguous");
+        T(!CryptoPolicy.DefinitiveNoFill(false,true,false,true,true,3,3,207.15,207.15),"returned position cannot be local");
+        T(!CryptoPolicy.DefinitiveNoFill(false,false,true,true,true,3,3,207.15,207.15),"returned pending cannot be local");
+        T(!CryptoPolicy.DefinitiveNoFill(false,false,false,false,true,3,3,207.15,207.15),"nonflat account cannot be local");
+        T(!CryptoPolicy.DefinitiveNoFill(false,false,false,true,false,3,3,207.15,207.15),"invalid ledger cannot be local");
+        T(!CryptoPolicy.DefinitiveNoFill(false,false,false,true,true,3,4,207.15,207.15),"immediate close cannot be local");
+        T(!CryptoPolicy.DefinitiveNoFill(false,false,false,true,true,3,3,207.15,207.14),"balance change cannot be local");
+        T(CryptoPolicy.RejectScope("BadVolume",false)=="ACCOUNT_HARD","local code without no-fill proof is global");
+        T(sol.Record(sat,"BadVolume",clean)&&sol.Blocked(sat)&&sol.Blocked(sat.AddMinutes(14)),"SOL cooldown");
+        T(!btc.Blocked(sat)&&!eth.Blocked(sat),"BTC ETH unaffected by SOL-only rejection");
+        T(!sol.Blocked(sat.AddMinutes(15)),"first local cooldown expires");
+        T(sol.Record(sat.AddMinutes(15),"InvalidStopLossTakeProfit",clean)&&sol.Blocked(sat.Date.AddHours(23)),"second reject locks only SOL for UTC day");
+        T(!sol.Blocked(sat.Date.AddDays(1)),"next UTC day after second reject");
+        T(sol.Record(sat.Date.AddDays(1),"MarketClosed",clean)&&sol.Count==1,"new UTC day resets symbol count");
+        T(!sol.Record(sat,"BadVolume",true),"backwards UTC date refused");
+        T(!btc.Record(sat,"Timeout",clean)&&!btc.Blocked(sat),"ambiguous code not classified local");
+        T(!eth.Record(sat,"BadVolume",false),"no-fill evidence required");
+        var late=new CryptoRejectGate();
+        var midnight=sat.Date.AddDays(1);
+        T(late.Record(midnight.AddMinutes(-20),"BadVolume",true)&&late.Record(midnight.AddMinutes(-5),"BadVolume",true)&&late.Blocked(midnight.AddMinutes(9))&&!late.Blocked(midnight.AddMinutes(10)),"cooldown not truncated by midnight");
+        T(CryptoPolicy.RestartDayPause(3,false,0),"same-day upgrade preserves conservative restart pause");
+        T(CryptoPolicy.RestartDayPause(0,true,0)&&CryptoPolicy.RestartDayPause(0,false,1)&&!CryptoPolicy.RestartDayPause(0,false,0),"restart protection cases");
+        var dayLedger=CryptoPolicy.Rebuild(Array.Empty<CryptoDeal>(),sat,203.44,true);
+        T(!CryptoPolicy.DailyLossBreach(dayLedger,203.44,true)&&CryptoPolicy.DailyLossBreach(dayLedger,191,true),"floating daily loss protection preserved");
+        T(CryptoPolicy.EntryBlock(false,true,false,true,false,true,true,0,0,3,3)=="DAY_PAUSED","global loss pause supersedes any symbol cooldown");
+        T(CryptoPolicy.EntryBlock(false,true,false,true,false,false,true,0,0,4,4)=="DAILY_CAP","portfolio trade cap remains unchanged");
         T(!CryptoPolicy.TimeExit(sat,sat.AddMinutes(-30),true,100),"Saturday hold allowed");
         T(!CryptoPolicy.TimeExit(sat.AddDays(1),sat.AddDays(1).AddMinutes(-30),true,100),"Sunday hold allowed");
         T(CryptoPolicy.TimeExit(sat,sat.AddMinutes(-120),true,100),"time exit");

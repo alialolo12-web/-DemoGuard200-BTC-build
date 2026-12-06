@@ -18,12 +18,14 @@ namespace cAlgo.Robots
             public AverageTrueRange Atr;public CryptoQuoteGuard Feed=new CryptoQuoteGuard();
             public DateTime Decision=DateTime.MinValue;public double LastClose=-100;public long Ticks,Signals,Fills,Attempts,Skips;
             public string LastDecision="NO_SIGNAL_YET";public bool HasExecuted;
+            public CryptoRejectGate RejectGate=new CryptoRejectGate();
         }
         private readonly Dictionary<string,Ctx> _ctx=new Dictionary<string,Ctx>();
         private readonly HashSet<int> _exit=new HashSet<int>(),_probePositions=new HashSet<int>();
         private readonly Stopwatch _clock=Stopwatch.StartNew();
         private bool _ready,_hard,_sending,_hardReported;
         private DateTime _paused=DateTime.MinValue;
+        private string _pauseReason="NONE";
         private double _lastReport=-100,_openingBalance;
         private string _baselineSignature=null;
         [Parameter("Enable diagnostic DEMO orders",DefaultValue=false)]
@@ -123,7 +125,8 @@ namespace cAlgo.Robots
             var own=Own();var ledger=Ledger();
             if(!ledger.Valid||!Isolated(own)){Print("CRYPTO BLOCK: USD DEMO baseline/history not reconciled, other positions/pending orders, or cash movements. Check existing closed history and account isolation; no fixed starting balance required.");Stop();return;}
             _hard=ledger.Hard||(ledger.Total>0&&!ReviewedRestart);
-            if(ledger.Today>0||ledger.DayBreach||own.Length>0)_paused=Server.Time.Date;
+            if(CryptoPolicy.RestartDayPause(ledger.Today,ledger.DayBreach,own.Length))
+                PauseDay(ledger.DayBreach?"REPLAYED_DAILY_LOSS":own.Length>0?"RECOVERED_OPEN_POSITION":"SAME_DAY_RESTART_REVIEW");
             foreach(var p in own)_exit.Add(p.Id);
             foreach(var c in _ctx.Values)
             {
@@ -132,7 +135,7 @@ namespace cAlgo.Robots
             }
             Positions.Closed+=OnClosed;_ready=true;Timer.Start(1);
             Print("CRYPTO24H DEMO host={0} pairs={1} enabled={2} maintenance={3} | broker market hours 7 days, one shared position, one isolated instance; no news coverage or live approval.",SymbolName,string.Join(",",_ctx.Keys),EnableOrders,Maintenance);
-            Print("CRYPTO_R4_TEST mode={0} riskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | first execution probe per pair, aligned closed bars, min volume, no live trading.",ExecutionTest,RiskPercent,100*CryptoPolicy.DailyLossLimit(ExecutionTest));
+            Print("CRYPTO_R5_TEST mode={0} riskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | first execution probe per pair, aligned closed bars, min volume, no live trading.",ExecutionTest,RiskPercent,100*CryptoPolicy.DailyLossLimit(ExecutionTest));
             Report(ledger);
         }
         private void OnQuote(SymbolTickEventArgs e)
@@ -163,18 +166,30 @@ namespace cAlgo.Robots
                 Print("CRYPTO_DIAGNOSTIC symbol={0} quoteState={1} attempts={2} skips={3} lastDecision={4} ordersEnabled={5} dayPaused={6}",
                     c.S.Name,c.Feed.Status(_lastReport),c.Attempts,c.Skips,c.LastDecision,EnableOrders,_paused==Server.Time.Date);
                 Print("CRYPTO_TEST_STATUS symbol={0} probePending={1} hasExecuted={2} spreadLimitBps={3} probeVolume=MINIMUM",c.S.Name,ProbePending(c),c.HasExecuted,CryptoPolicy.EntrySpreadLimit(Wide(c,ProbePending(c))));
+                Print("CRYPTO_SYMBOL_GATE symbol={0} blocked={1} untilUtc={2:yyyy-MM-ddTHH:mm:ss}Z rejectsOnRecordedDay={3} lastError={4}",
+                    c.S.Name,c.RejectGate.Blocked(Server.Time),c.RejectGate.Until,c.RejectGate.Count,c.RejectGate.LastError);
                 Preflight(c,s);
             }
+            Print("CRYPTO_GLOBAL_GATE dayPaused={0} reason={1} hard={2}",_paused==Server.Time.Date,_paused==Server.Time.Date?_pauseReason:"NONE",_hard);
             Print("CRYPTO_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z valid={1} hard={2} balanceUSD={3:F4} equityUSD={4:F4} weekNet={5:F4} dayNet={6:F4} total={7} open={8} maintenance={9}",
                 Server.Time,s.Valid,_hard,s.Balance,Equity,s.WeekNet,s.DayNet,s.Total,Positions.Count,Maintenance);
             Print("CRYPTO_CAPITAL balanceUSD={0:F2} equityUSD={1:F2} freeMarginUSD={2:F2} riskBudgetUSD={3:F3} marginRoomUSD={4:F3}",Account.Balance,Account.Equity,Account.FreeMargin,
                 CryptoPolicy.Budget(s,Equity,RiskPercent/100,ExecutionTest),CryptoPolicy.MarginRoom(s,Equity,Account.FreeMargin));
         }
+        private void PauseDay(string reason)
+        {
+            // Do not lose the original cause of the day's account-wide pause.
+            if(_paused!=Server.Time.Date)
+            {
+                _paused=Server.Time.Date;_pauseReason=reason;
+                Print("CRYPTO_DAY_PAUSE utc={0:yyyy-MM-ddTHH:mm:ss}Z reason={1}",Server.Time,reason);
+            }
+        }
         private void Manage(CryptoLedger s)
         {
             var own=Own();double eq=Equity,now=_clock.Elapsed.TotalSeconds;
             if(!s.Valid||!Isolated(own)||s.Hard||!CryptoPolicy.Positive(eq)||eq<=CryptoPolicy.Floor(s.Peak))_hard=true;
-            if(s.DayBreach||!CryptoPolicy.Finite(eq)||s.DayNet+Math.Min(0,eq-s.Balance)<=-CryptoPolicy.DailyLossLimit(ExecutionTest)*s.DayStart)_paused=Server.Time.Date;
+            if(CryptoPolicy.DailyLossBreach(s,eq,ExecutionTest))PauseDay("DAILY_LOSS_OR_EQUITY");
             foreach(var p in own)
             {
                 var c=_ctx[p.SymbolName];bool open=Open(c,out var left);
@@ -254,6 +269,7 @@ namespace cAlgo.Robots
                 return "UTC_ROLLOVER";
             }
             if(gate!="CLEAR")return gate;
+            if(c.RejectGate.Blocked(Server.Time))return "SYMBOL_REJECT_COOLDOWN";
             if(_sending||_exit.Count!=0)return "ORDER_OR_EXIT_IN_PROGRESS";
             if(Server.Time<c.Decision||(Server.Time-c.Decision).TotalSeconds>30)return "SIGNAL_EXPIRED";
             return "CLEAR";
@@ -293,13 +309,36 @@ namespace cAlgo.Robots
                 double risk=Risk(c,vol,stop,spread,range),margin=sym.GetEstimatedMargin(side,vol);
                 if(!CryptoPolicy.Fits(vol,sym.VolumeInUnitsMin,sym.VolumeInUnitsMax,risk,margin,budget,room)||Account.IsLive||!EnableOrders||Maintenance)
                 {Skip(c,"RECHECK_RISK_MARGIN_OR_MODE");Print("CRYPTO_COST symbol={0} units={1} riskUSD={2:F4} marginUSD={3:F4} budgetUSD={4:F4} roomUSD={5:F4}",sym.Name,vol,risk,margin,budget,room);return;}
+                // Snapshot account state immediately before order transmission.
+                // An unexpected account change is not a definitive local rejection.
+                int closedBefore=History.Count;
+                double balanceBefore=Account.Balance;
                 _sending=true;var timer=Stopwatch.StartNew();
                 if(c.Attempts<long.MaxValue)c.Attempts++;
                 c.LastDecision="ORDER_SENT";
                 Print("CRYPTO_ATTEMPT symbol={0} side={1} units={2} riskUSD={3:F4} marginUSD={4:F4} kind={5}",sym.Name,side,vol,risk,margin,probe?"EXECUTION_PROBE":"REFERENCE_SIGNAL");
                 var result=ExecuteMarketRangeOrder(side,sym.Name,vol,range,requested,Label,stop,stop*1.5,probe?"Crypto DEMO execution probe":"Crypto DEMO reference signal");
                 if(!result.IsSuccessful||result.Position==null)
-                {_paused=Server.Time.Date;c.LastDecision="BROKER_REJECT";Print("CRYPTO_REJECT symbol={0} error={1}; pause UTC day",sym.Name,result.Error);return;}
+                {
+                    string error=result.Error?.ToString()??"NO_ERROR_CODE";
+                    var rejectedLedger=Ledger();
+                    bool noFill=CryptoPolicy.DefinitiveNoFill(result.IsSuccessful,result.Position!=null,result.PendingOrder!=null,
+                        Positions.Count==0&&PendingOrders.Count==0,rejectedLedger.Valid,closedBefore,History.Count,balanceBefore,Account.Balance);
+                    string scope=CryptoPolicy.RejectScope(error,noFill);
+                    c.LastDecision="BROKER_REJECT_"+scope;
+                    if(scope=="SYMBOL_COOLDOWN"&&c.RejectGate.Record(Server.Time,error,noFill))
+                    {
+                        Print("CRYPTO_REJECT symbol={0} error={1} scope={2} confirmedNoFill={3} untilUtc={4:yyyy-MM-ddTHH:mm:ss}Z rejects={5}",
+                            sym.Name,error,scope,noFill,c.RejectGate.Until,c.RejectGate.Count);
+                    }
+                    else
+                    {
+                        if(scope=="ACCOUNT_DAY")PauseDay("BROKER_"+error);
+                        else{_hard=true;PauseDay("AMBIGUOUS_OR_SYSTEM_REJECT_"+error);}
+                        Print("CRYPTO_REJECT symbol={0} error={1} scope={2} confirmedNoFill={3}",sym.Name,error,_hard?"ACCOUNT_HARD":"ACCOUNT_DAY",noFill);
+                    }
+                    return;
+                }
                 var p=result.Position;
                 c.HasExecuted=true;
                 if(probe){_probePositions.Add(p.Id);Print("CRYPTO_EXECUTION_PROBE_FILLED id={0} symbol={1} | minimum volume, not strategy validation",p.Id,p.SymbolName);}
@@ -328,6 +367,7 @@ namespace cAlgo.Robots
                 var d=Scan(c,out var atr,out var probe);if(d==0)continue;
                 Print("CRYPTO_SIGNAL symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z side={2} demoOrdersEnabled={3} kind={4}",c.S.Name,c.Decision,d>0?"BUY":"SELL",EnableOrders,probe?"EXECUTION_PROBE":"REFERENCE_SIGNAL");
                 Enter(c,d,atr,probe);
+                // Local rejects must not terminate the scan for other instruments.
                 if(_hard||_paused==Server.Time.Date)break;
             }
         }

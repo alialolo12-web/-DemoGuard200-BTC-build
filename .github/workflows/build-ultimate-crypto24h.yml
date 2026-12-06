@@ -34,12 +34,12 @@ jobs:
           x="$(find ultimate/Crypto24h/bin/Release -type f -name '*.algo' -print -quit)"
           test -n "$x"
           mkdir -p out
-          cp "$x" out/UltimateTradingRobot_Crypto24h_DEMO.algo
+          cp "$x" out/Crypto24H_R5_DEMO.algo
           cp ultimate/Crypto24h/README.md out/README.md
-          sha256sum out/UltimateTradingRobot_Crypto24h_DEMO.algo | tee out/SHA256.txt
+          sha256sum out/Crypto24H_R5_DEMO.algo | tee out/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Ultimate-Crypto24h-DEMO-DIAGNOSTIC
+          name: Crypto24H-R5-DEMO
           path: out/
           if-no-files-found: error
           retention-days: 14

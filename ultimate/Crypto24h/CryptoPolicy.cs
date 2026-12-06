@@ -21,8 +21,44 @@ namespace cAlgo.Robots
         public int Today,Week,Total;
         public bool Valid=true,Hard,DayBreach;
     }
+    // Independent per-symbol circuit breaker, only for definitive no-fill contract/session rejections.
+    public sealed class CryptoRejectGate
+    {
+        public int Count {get;private set;}
+        public DateTime Day {get;private set;}=DateTime.MinValue;
+        public DateTime Until {get;private set;}=DateTime.MinValue;
+        public string LastError {get;private set;}="NONE";
+        public bool Blocked(DateTime utc)=>utc<Until;
+        public bool Record(DateTime utc,string error,bool confirmedNoFill)
+        {
+            if(!confirmedNoFill||!CryptoPolicy.LocalReject(error)||utc.Kind==DateTimeKind.Local||utc.Date<Day)return false;
+            if(Day!=utc.Date){Day=utc.Date;Count=0;}
+            Count=Math.Min(2,Count+1);
+            LastError=error;
+            var cooldown=utc.AddMinutes(15);
+            // At most two definitive rejections per UTC day for the same instrument.
+            // Do not shorten an existing cooldown at rollover.
+            var next=Count>=2&&utc.Date.AddDays(1)>cooldown?utc.Date.AddDays(1):cooldown;
+            if(next>Until)Until=next;
+            return true;
+        }
+    }
     public static class CryptoPolicy
     {
+        // Unknown, account-wide and ambiguous execution outcomes are not local.
+        public static bool LocalReject(string error)
+            =>error=="BadVolume"||error=="InvalidStopLossTakeProfit"||error=="MarketClosed"||error=="UnknownSymbol";
+        public static bool DefinitiveNoFill(bool success,bool returnedPosition,bool returnedPending,bool flat,bool ledgerValid,
+            int closedBefore,int closedAfter,double balanceBefore,double balanceAfter)
+            =>!success&&!returnedPosition&&!returnedPending&&flat&&ledgerValid&&closedBefore>=0&&closedBefore==closedAfter&&
+              Positive(balanceBefore)&&Positive(balanceAfter)&&Math.Abs(balanceBefore-balanceAfter)<=.005;
+        public static string RejectScope(string error,bool confirmedNoFill)
+            =>!confirmedNoFill?"ACCOUNT_HARD":LocalReject(error)?"SYMBOL_COOLDOWN":
+              error=="NoMoney"||error=="NoTradingPermission"?"ACCOUNT_DAY":"ACCOUNT_HARD";
+        public static bool RestartDayPause(int today,bool dayBreach,int recoveredOpen)
+            =>today!=0||dayBreach||recoveredOpen!=0;
+        public static bool DailyLossBreach(CryptoLedger s,double equity,bool executionTest)
+            =>s.DayBreach||!Finite(equity)||s.DayNet+Math.Min(0,equity-s.Balance)<=-DailyLossLimit(executionTest)*s.DayStart;
         public static readonly string[] Pairs={"BTCUSD","ETHUSD","SOLUSD"};
         public const double FeeReserve=.10;
         public static double RiskLimit(bool executionTest)=>executionTest?.05:.02;
