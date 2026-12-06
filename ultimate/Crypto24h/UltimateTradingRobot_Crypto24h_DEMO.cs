@@ -19,9 +19,11 @@ namespace cAlgo.Robots
             public DateTime Decision=DateTime.MinValue;public double LastClose=-100;public long Ticks,Signals,Fills,Attempts,Skips;
             public string LastDecision="NO_SIGNAL_YET";public bool HasExecuted;
             public CryptoRejectGate RejectGate=new CryptoRejectGate();
+            public DateTime LastEntryUtc=DateTime.MinValue,LastClosedUtc=DateTime.MinValue;
+            public long SampleSignals,SampleFills;
         }
         private readonly Dictionary<string,Ctx> _ctx=new Dictionary<string,Ctx>();
-        private readonly HashSet<int> _exit=new HashSet<int>(),_probePositions=new HashSet<int>();
+        private readonly HashSet<int> _exit=new HashSet<int>(),_probePositions=new HashSet<int>(),_samplePositions=new HashSet<int>();
         private readonly Stopwatch _clock=Stopwatch.StartNew();
         private bool _ready,_hard,_sending,_hardReported;
         private DateTime _paused=DateTime.MinValue;
@@ -32,6 +34,8 @@ namespace cAlgo.Robots
         public bool EnableOrders {get;set;}
         [Parameter("DEMO execution test mode",DefaultValue=true)]
         public bool ExecutionTest {get;set;}
+        [Parameter("DEMO expanded sample mode",DefaultValue=false)]
+        public bool ExpandedSample {get;set;}
         [Parameter("Risk per trade (%) diagnostic",DefaultValue=5.0,MinValue=.25,MaxValue=5.0,Step=.25)]
         public double RiskPercent {get;set;}
         [Parameter("Pause and flatten for maintenance",DefaultValue=false)]
@@ -39,6 +43,8 @@ namespace cAlgo.Robots
         [Parameter("Reviewed restart",DefaultValue=false)]
         public bool ReviewedRestart {get;set;}
         private double Equity=>Account.Equity;
+        private bool SampleMode=>CryptoPolicy.SampleEnabled(Account.IsLive,ExecutionTest,ExpandedSample);
+        private string SignalKind(bool probe,bool sample)=>probe?"EXECUTION_PROBE":sample?"EXPANDED_SAMPLE":"REFERENCE_SIGNAL";
         private bool ProbePending(Ctx c)=>CryptoPolicy.ProbePending(ExecutionTest,c.HasExecuted);
         private bool Wide(Ctx c,bool probe)=>CryptoPolicy.WideSolProbe(c.S.Name,ExecutionTest,probe);
         private Position[] Own()=>Positions.Where(p=>p.Label==Label&&_ctx.ContainsKey(p.SymbolName)).ToArray();
@@ -130,12 +136,16 @@ namespace cAlgo.Robots
             foreach(var p in own)_exit.Add(p.Id);
             foreach(var c in _ctx.Values)
             {
-                c.HasExecuted=History.Any(h=>h.Label==Label&&h.SymbolName==c.S.Name)||own.Any(p=>p.SymbolName==c.S.Name);
+                var closed=History.Where(h=>h.Label==Label&&h.SymbolName==c.S.Name).ToArray();
+                c.HasExecuted=closed.Length!=0||own.Any(p=>p.SymbolName==c.S.Name);
+                c.LastEntryUtc=closed.Select(h=>h.EntryTime).Concat(own.Where(p=>p.SymbolName==c.S.Name).Select(p=>p.EntryTime)).DefaultIfEmpty(DateTime.MinValue).Max();
+                c.LastClosedUtc=closed.Select(h=>h.ClosingTime).DefaultIfEmpty(DateTime.MinValue).Max();
                 c.S.Tick+=OnQuote;
             }
             Positions.Closed+=OnClosed;_ready=true;Timer.Start(1);
             Print("CRYPTO24H DEMO host={0} pairs={1} enabled={2} maintenance={3} | broker market hours 7 days, one shared position, one isolated instance; no news coverage or live approval.",SymbolName,string.Join(",",_ctx.Keys),EnableOrders,Maintenance);
-            Print("CRYPTO_R6_TEST mode={0} riskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | first execution probe per pair, aligned closed bars, min volume, no live trading.",ExecutionTest,RiskPercent,100*CryptoPolicy.DailyLossLimit(ExecutionTest));
+            Print("CRYPTO_R7_TEST mode={0} riskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | first execution probe per pair, aligned closed bars, min volume, no live trading.",ExecutionTest,RiskPercent,100*CryptoPolicy.DailyLossLimit(ExecutionTest));
+            Print("CRYPTO_SAMPLE_MODE enabled={0} | optional DEMO continuation arm, minimum volume, 15m per-symbol cooldown, 45m exit request; reference crossover unchanged",SampleMode);
             Report(ledger);
         }
         private void OnQuote(SymbolTickEventArgs e)
@@ -148,12 +158,15 @@ namespace cAlgo.Robots
         {
             var p=e.Position;if(p.Label!=Label||!_ctx.ContainsKey(p.SymbolName))return;
             _exit.Remove(p.Id);
-            bool probe=_probePositions.Remove(p.Id);
+            var ctx=_ctx[p.SymbolName];
+            ctx.LastClosedUtc=Server.Time;
+            bool probe=_probePositions.Remove(p.Id),sample=_samplePositions.Remove(p.Id);
             if(probe)Print("CRYPTO_EXECUTION_PROBE_CLOSED id={0} symbol={1} | execution evidence only",p.Id,p.SymbolName);
             var h=History.FindByPositionId(p.Id).LastOrDefault();
             if(h==null){Print("CRYPTO_CLOSE id={0} ledger not visible; check History",p.Id);return;}
             Print("CRYPTO_CLOSE id={0} symbol={1} utc={2:yyyy-MM-ddTHH:mm:ss}Z units={3} netUSD={4:F4} grossUSD={5:F4} commissionUSD={6:F4} swapUSD={7:F4} reason={8}",
                 p.Id,p.SymbolName,h.ClosingTime,h.VolumeInUnits,h.NetProfit,h.GrossProfit,h.Commissions,h.Swap,e.Reason);
+            Print("CRYPTO_TRADE_ARM id={0} symbol={1} kind={2} netUSD={3:F4}",p.Id,p.SymbolName,probe||sample?SignalKind(probe,sample):"REFERENCE_OR_RECOVERED",h.NetProfit);
         }
         private void Report(CryptoLedger s)
         {
@@ -168,6 +181,8 @@ namespace cAlgo.Robots
                 Print("CRYPTO_TEST_STATUS symbol={0} probePending={1} hasExecuted={2} spreadLimitBps={3} probeVolume=MINIMUM",c.S.Name,ProbePending(c),c.HasExecuted,CryptoPolicy.EntrySpreadLimit(Wide(c,ProbePending(c))));
                 Print("CRYPTO_SYMBOL_GATE symbol={0} blocked={1} untilUtc={2:yyyy-MM-ddTHH:mm:ss}Z rejectsOnRecordedDay={3} lastError={4}",
                     c.S.Name,c.RejectGate.Blocked(Server.Time),c.RejectGate.Until,c.RejectGate.Count,c.RejectGate.LastError);
+                Print("CRYPTO_SAMPLE_STATUS symbol={0} enabled={1} continuationSignals={2} continuationFills={3} lastEntryUtc={4:yyyy-MM-ddTHH:mm:ss}Z lastCloseUtc={5:yyyy-MM-ddTHH:mm:ss}Z",
+                    c.S.Name,SampleMode,c.SampleSignals,c.SampleFills,c.LastEntryUtc,c.LastClosedUtc);
                 Preflight(c,s);
             }
             Print("CRYPTO_GLOBAL_GATE dayPaused={0} reason={1} hard={2}",_paused==Server.Time.Date,_paused==Server.Time.Date?_pauseReason:"NONE",_hard);
@@ -201,7 +216,8 @@ namespace cAlgo.Robots
             {
                 var c=_ctx[p.SymbolName];bool open=Open(c,out var left);
                 if(_hard||_paused==Server.Time.Date||Maintenance||!EnableOrders||!p.StopLoss.HasValue||!p.TakeProfit.HasValue||
-                    c.Feed.Outage(now)||CryptoPolicy.TimeExit(Server.Time,p.EntryTime,open,left)||CryptoPolicy.ProbeTimeExit(Server.Time,p.EntryTime,_probePositions.Contains(p.Id)))_exit.Add(p.Id);
+                    c.Feed.Outage(now)||CryptoPolicy.TimeExit(Server.Time,p.EntryTime,open,left)||CryptoPolicy.ProbeTimeExit(Server.Time,p.EntryTime,_probePositions.Contains(p.Id))||
+                    CryptoPolicy.SampleTimeExit(Server.Time,p.EntryTime,_samplePositions.Contains(p.Id)))_exit.Add(p.Id);
                 if(!_exit.Contains(p.Id)||!open||!c.Feed.Fresh(now)||now-c.LastClose<10||Account.IsLive)continue;
                 c.LastClose=now;
                 try{var r=ClosePosition(p);Print("CRYPTO_EXIT id={0} success={1} error={2}",p.Id,r.IsSuccessful,r.Error);}
@@ -210,9 +226,9 @@ namespace cAlgo.Robots
             if(_hard&&Own().Length==0&&!_hardReported)
             {_hardReported=true;Print("CRYPTO HARD LATCH: no more orders; monitoring stays active. Review before any restart.");}
         }
-        private int Scan(Ctx c,out double atr,out bool probe)
+        private int Scan(Ctx c,out double atr,out bool probe,out bool sample)
         {
-            atr=0;probe=false;var now=Server.Time;
+            atr=0;probe=false;sample=false;var now=Server.Time;
             if(!c.Feed.Ready(_clock.Elapsed.TotalSeconds)||c.M5.Count<102||c.M15.Count<101)return 0;
             int i=c.M5.Count-2,j=c.M15.Count-2;
             var decision=c.M5.OpenTimes[i].AddMinutes(5);
@@ -229,6 +245,12 @@ namespace cAlgo.Robots
             probe=ProbePending(c);
             int d=probe?CryptoPolicy.ProbeDirection(f,s,tf,ts,c.M5.ClosePrices[i]):
                 oldF<=oldS&&f>s&&tf>ts?1:oldF>=oldS&&f<s&&tf<ts?-1:0;
+            if(d==0&&!probe&&SampleMode&&CryptoPolicy.SampleCooldown(decision,c.LastClosedUtc))
+            {
+                d=CryptoPolicy.SampleDirection(f,s,tf,ts,c.M5.ClosePrices[i],c.M5.OpenPrices[i],c.M5.ClosePrices[i-1]);
+                sample=d!=0;
+                if(sample&&c.SampleSignals<long.MaxValue)c.SampleSignals++;
+            }
             if(d!=0&&c.Signals<long.MaxValue)c.Signals++;
             return d;
         }
@@ -281,10 +303,11 @@ namespace cAlgo.Robots
             if(Server.Time<c.Decision||(Server.Time-c.Decision).TotalSeconds>30)return "SIGNAL_EXPIRED";
             return "CLEAR";
         }
-        private void Enter(Ctx c,int d,double atr,bool probe)
+        private void Enter(Ctx c,int d,double atr,bool probe,bool sample)
         {
             bool wide=Wide(c,probe);
             if(probe&&!ProbePending(c)){Skip(c,"PROBE_ALREADY_EXECUTED");return;}
+            if(sample&&(!SampleMode||probe||!CryptoPolicy.SampleCooldown(c.Decision,c.LastClosedUtc))){Skip(c,"SAMPLE_MODE_OR_COOLDOWN");return;}
             var l=Ledger();string gate=EntryGate(c,l);
             if(gate!="CLEAR"){Skip(c,gate);return;}
             var sym=c.S;var side=d>0?TradeType.Buy:TradeType.Sell;
@@ -298,7 +321,7 @@ namespace cAlgo.Robots
             try
             {
                 double raw=sym.VolumeForFixedRisk(budget-CryptoPolicy.FeeReserve,stop+2*spread+2*range);
-                double vol=CryptoPolicy.Size(probe?Math.Min(raw,sym.VolumeInUnitsMin):raw,sym.VolumeInUnitsMin,sym.VolumeInUnitsMax,sym.VolumeInUnitsStep,budget,room,
+                double vol=CryptoPolicy.Size(probe||sample?Math.Min(raw,sym.VolumeInUnitsMin):raw,sym.VolumeInUnitsMin,sym.VolumeInUnitsMax,sym.VolumeInUnitsStep,budget,room,
                     v=>sym.NormalizeVolumeInUnits(v,RoundingMode.Down),v=>Risk(c,v,stop,spread,range),v=>sym.GetEstimatedMargin(side,v));
                 if(vol<=0)
                 {
@@ -323,8 +346,8 @@ namespace cAlgo.Robots
                 _sending=true;var timer=Stopwatch.StartNew();
                 if(c.Attempts<long.MaxValue)c.Attempts++;
                 c.LastDecision="ORDER_SENT";
-                Print("CRYPTO_ATTEMPT symbol={0} side={1} units={2} riskUSD={3:F4} marginUSD={4:F4} kind={5}",sym.Name,side,vol,risk,margin,probe?"EXECUTION_PROBE":"REFERENCE_SIGNAL");
-                var result=ExecuteMarketRangeOrder(side,sym.Name,vol,range,requested,Label,stop,stop*1.5,probe?"Crypto DEMO execution probe":"Crypto DEMO reference signal");
+                Print("CRYPTO_ATTEMPT symbol={0} side={1} units={2} riskUSD={3:F4} marginUSD={4:F4} kind={5}",sym.Name,side,vol,risk,margin,SignalKind(probe,sample));
+                var result=ExecuteMarketRangeOrder(side,sym.Name,vol,range,requested,Label,stop,stop*1.5,SignalKind(probe,sample));
                 if(!result.IsSuccessful||result.Position==null)
                 {
                     string error=result.Error?.ToString()??"NO_ERROR_CODE";
@@ -347,12 +370,14 @@ namespace cAlgo.Robots
                     return;
                 }
                 var p=result.Position;
-                c.HasExecuted=true;
+                c.HasExecuted=true;c.LastEntryUtc=p.EntryTime;
+                if(sample){_samplePositions.Add(p.Id);if(c.SampleFills<long.MaxValue)c.SampleFills++;Print("CRYPTO_SAMPLE_FILLED id={0} symbol={1} | experimental continuation minimum volume",p.Id,p.SymbolName);}
                 if(probe){_probePositions.Add(p.Id);Print("CRYPTO_EXECUTION_PROBE_FILLED id={0} symbol={1} | minimum volume, not strategy validation",p.Id,p.SymbolName);}
                 if(c.Fills<long.MaxValue)c.Fills++;
                 c.LastDecision="FILLED";
                 Print("CRYPTO_FILL id={0} symbol={1} utc={2:yyyy-MM-ddTHH:mm:ss}Z side={3} units={4} requested={5} fill={6} stopPips={7} rangePips={8} riskUSD={9:F4} marginUSD={10:F4} spreadPips={11} elapsedMs={12:F1}",
                     p.Id,p.SymbolName,p.EntryTime,p.TradeType,p.VolumeInUnits,requested,p.EntryPrice,stop,range,risk,p.Margin,spread,timer.Elapsed.TotalMilliseconds);
+                Print("CRYPTO_FILL_ARM id={0} kind={1}",p.Id,SignalKind(probe,sample));
                 var after=Ledger();
                 if(!CryptoPolicy.FillSafe(sym.Name,p.SymbolName,p.TradeType==side,p.Label==Label,d>0,requested,p.EntryPrice,p.StopLoss,p.TakeProfit,
                     sym.PipSize,sym.TickSize,stop,range,p.VolumeInUnits,vol,p.Margin,room)||!after.Valid||!Isolated(Own())||
@@ -369,11 +394,11 @@ namespace cAlgo.Robots
             var s=Ledger();Manage(s);if(!_ready)return;
             if(_clock.Elapsed.TotalSeconds-_lastReport>=300)Report(s);
             if(_hard)return;
-            foreach(var c in _ctx.Values.OrderBy(x=>!ProbePending(x)).ThenBy(x=>x.S.Name))
+            foreach(var c in _ctx.Values.OrderBy(x=>!ProbePending(x)).ThenBy(x=>SampleMode?x.LastEntryUtc:DateTime.MinValue).ThenBy(x=>x.S.Name))
             {
-                var d=Scan(c,out var atr,out var probe);if(d==0)continue;
-                Print("CRYPTO_SIGNAL symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z side={2} demoOrdersEnabled={3} kind={4}",c.S.Name,c.Decision,d>0?"BUY":"SELL",EnableOrders,probe?"EXECUTION_PROBE":"REFERENCE_SIGNAL");
-                Enter(c,d,atr,probe);
+                var d=Scan(c,out var atr,out var probe,out var sample);if(d==0)continue;
+                Print("CRYPTO_SIGNAL symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z side={2} demoOrdersEnabled={3} kind={4}",c.S.Name,c.Decision,d>0?"BUY":"SELL",EnableOrders,SignalKind(probe,sample));
+                Enter(c,d,atr,probe,sample);
                 // Local rejects must not terminate the scan for other instruments.
                 if(_hard||_paused==Server.Time.Date)break;
             }

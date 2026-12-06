@@ -77,6 +77,20 @@ namespace cAlgo.Robots
         }
         public static bool ProbeTimeExit(DateTime now,DateTime entry,bool probe)
             =>probe&&(now-entry).TotalMinutes>=20;
+        public static bool SampleEnabled(bool live,bool executionTest,bool requested)
+            =>!live&&executionTest&&requested;
+        public static bool SampleCooldown(DateTime decision,DateTime lastClose)
+            =>lastClose==DateTime.MinValue||decision>=lastClose.AddMinutes(15);
+        public static int SampleDirection(double fast,double slow,double trendFast,double trendSlow,
+            double close,double open,double previousClose)
+        {
+            if(!Positive(open)||!Positive(previousClose))return 0;
+            int dir=ProbeDirection(fast,slow,trendFast,trendSlow,close);
+            return dir>0&&close>open&&close>previousClose?1:
+                   dir<0&&close<open&&close<previousClose?-1:0;
+        }
+        public static bool SampleTimeExit(DateTime now,DateTime entry,bool sample)
+            =>sample&&(now-entry).TotalMinutes>=45;
         // Shared upper bounds for all crypto instruments, never entry quotas.
         public const int MaxDaily=20,MaxWeekly=100;
         public static bool Finite(double x)=>double.IsFinite(x);
