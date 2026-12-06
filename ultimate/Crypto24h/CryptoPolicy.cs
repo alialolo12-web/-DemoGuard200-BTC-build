@@ -25,6 +25,22 @@ namespace cAlgo.Robots
     {
         public static readonly string[] Pairs={"BTCUSD","ETHUSD","SOLUSD"};
         public const double FeeReserve=.10;
+        public static double RiskLimit(bool executionTest)=>executionTest?.05:.02;
+        public static double DailyLossLimit(bool executionTest)=>executionTest?.06:.03;
+        public static bool WideSolProbe(string symbol,bool executionTest,bool probe)
+            =>symbol=="SOLUSD"&&executionTest&&probe;
+        public static double EntrySpreadLimit(bool wideSolProbe)=>wideSolProbe?75:15;
+        public static double QuoteSpreadLimit(bool wideSolProbe)=>wideSolProbe?85:25;
+        public static bool ProbePending(bool executionTest,bool hasExecuted)=>executionTest&&!hasExecuted;
+        // Deterministic execution test, not a validated trading edge: closed M5/M15 trend alignment.
+        public static int ProbeDirection(double fast,double slow,double trendFast,double trendSlow,double close)
+        {
+            if(new[]{fast,slow,trendFast,trendSlow,close}.Any(x=>!Positive(x)))return 0;
+            return fast>slow&&trendFast>trendSlow&&close>=fast?1:
+                   fast<slow&&trendFast<trendSlow&&close<=fast?-1:0;
+        }
+        public static bool ProbeTimeExit(DateTime now,DateTime entry,bool probe)
+            =>probe&&(now-entry).TotalMinutes>=20;
         public const int MaxDaily=4,MaxWeekly=20;
         public static bool Finite(double x)=>double.IsFinite(x);
         public static bool Positive(double x)=>Finite(x)&&x>0;
@@ -76,12 +92,12 @@ namespace cAlgo.Robots
         }
         public static bool MayEnter(bool live,bool enabled,bool maintenance,bool valid,bool hard,bool paused,bool market,int open,int pending,int daily,int weekly)
             =>EntryBlock(live,enabled,maintenance,valid,hard,paused,market,open,pending,daily,weekly)=="CLEAR";
-        public static string PriceBlock(double bid,double ask,double stop,double pip,double range)
+        public static string PriceBlock(double bid,double ask,double stop,double pip,double range,bool wideSolProbe=false)
         {
             if(!Positive(bid)||!Positive(ask)||ask<bid||!Positive(pip))return "INVALID_QUOTE";
-            if(SpreadBps(bid,ask)>15)return "SPREAD_OVER_15_BPS";
+            if(SpreadBps(bid,ask)>EntrySpreadLimit(wideSolProbe))return wideSolProbe?"SPREAD_OVER_75_BPS":"SPREAD_OVER_15_BPS";
             if(!Positive(stop))return "STOP_INVALID_OR_TOO_WIDE";
-            if(!SpreadAllows(bid,ask,stop,pip))return "SPREAD_VS_STOP";
+            if(!SpreadAllows(bid,ask,stop,pip,wideSolProbe))return "SPREAD_VS_STOP";
             if(!Positive(range))return "RANGE_BELOW_TICK_OR_INVALID";
             return "CLEAR";
         }
@@ -98,7 +114,7 @@ namespace cAlgo.Robots
         public static bool TimeExit(DateTime now,DateTime opened,bool market,double minutesToClose)
             =>now<opened||now.Date!=opened.Date||(now-opened).TotalMinutes>=120||
               (now.Hour==23&&now.Minute>=55)||!market||!Finite(minutesToClose)||minutesToClose<=2;
-        public static CryptoLedger Rebuild(IEnumerable<CryptoDeal> history,DateTime now,double opening)
+        public static CryptoLedger Rebuild(IEnumerable<CryptoDeal> history,DateTime now,double opening,bool executionTest=false)
         {
             var s=new CryptoLedger{Opening=opening,Balance=opening,Peak=opening,DayStart=opening};
             if(!Positive(opening)){s.Valid=false;return s;}
@@ -113,30 +129,30 @@ namespace cAlgo.Robots
                 if(Monday(d.Entry)==Monday(now))s.Week++;
                 if(Monday(d.Close)==Monday(now))s.WeekNet+=d.Net;
                 if(s.Balance<=Floor(s.Peak)+1e-8)s.Hard=true;
-                if(day==now.Date&&daily<=-.03*start+1e-8)s.DayBreach=true;
+                if(day==now.Date&&daily<=-DailyLossLimit(executionTest)*start+1e-8)s.DayBreach=true;
             }
             if(day==now.Date){s.DayStart=start;s.DayNet=daily;}else s.DayStart=s.Balance;
             s.Valid=Positive(s.Balance)&&Positive(s.DayStart)&&Finite(s.Peak)&&Finite(s.WeekNet);
             return s;
         }
-        public static double Budget(CryptoLedger s,double equity,double fraction)
+        public static double Budget(CryptoLedger s,double equity,double fraction,bool executionTest=false)
         {
-            if(!s.Valid||s.Hard||s.DayBreach||!Positive(equity)||!Positive(fraction)||fraction>.02)return 0;
+            if(!s.Valid||s.Hard||s.DayBreach||!Positive(equity)||!Positive(fraction)||fraction>RiskLimit(executionTest))return 0;
             double capital=Math.Min(s.Balance,equity);
-            return Math.Max(0,Math.Min(fraction*capital,Math.Min(.03*s.DayStart+s.DayNet+Math.Min(0,equity-s.Balance),equity-Floor(s.Peak))));
+            return Math.Max(0,Math.Min(fraction*capital,Math.Min(DailyLossLimit(executionTest)*s.DayStart+s.DayNet+Math.Min(0,equity-s.Balance),equity-Floor(s.Peak))));
         }
         public static double MarginRoom(CryptoLedger s,double equity,double free)
             =>s.Valid&&Positive(equity)&&Positive(free)?Math.Max(0,Math.Min(.20*Math.Min(s.Balance,equity),.40*free)):0;
         public static double SpreadBps(double bid,double ask)
             =>Positive(bid)&&Positive(ask)&&ask>=bid?10000*(ask-bid)/(bid+(ask-bid)/2):double.PositiveInfinity;
-        public static double StopPips(double bid,double ask,double atr,double pip)
+        public static double StopPips(double bid,double ask,double atr,double pip,bool wideSolProbe=false)
         {
             if(!Positive(bid)||!Positive(ask)||ask<bid||!Positive(atr)||!Positive(pip))return 0;
             double mid=bid+(ask-bid)/2,span=Math.Max(Math.Max(1.8*atr,5*(ask-bid)),.001*mid);
-            return Positive(span)&&span<=.03*mid?span/pip:0;
+            return Positive(span)&&span<=(wideSolProbe?.04:.03)*mid?span/pip:0;
         }
-        public static bool SpreadAllows(double bid,double ask,double stop,double pip)
-            =>Positive(stop)&&Positive(pip)&&SpreadBps(bid,ask)<=15&&(ask-bid)/pip<=.20*stop+1e-8;
+        public static bool SpreadAllows(double bid,double ask,double stop,double pip,bool wideSolProbe=false)
+            =>Positive(stop)&&Positive(pip)&&SpreadBps(bid,ask)<=EntrySpreadLimit(wideSolProbe)&&(ask-bid)/pip<=.20*stop+1e-8;
         public static double RangePips(double price,double stop,double pip,double tick)
         {
             if(!Positive(price)||!Positive(stop)||!Positive(pip)||!Positive(tick))return 0;
@@ -181,7 +197,7 @@ namespace cAlgo.Robots
         private int _ticks;
         private DateTime _utc=DateTime.MinValue;
         private bool _valid,_fault;
-        public bool Observe(DateTime utc,double elapsed,double bid,double ask)
+        public bool Observe(DateTime utc,double elapsed,double bid,double ask,bool wideSolProbe=false)
         {
             if(_fault||!CryptoPolicy.Finite(elapsed)||elapsed<0||elapsed<_last||utc<_utc||utc.Kind==DateTimeKind.Local)
             {_fault=true;_valid=false;return false;}
@@ -190,7 +206,7 @@ namespace cAlgo.Robots
             if(!CryptoPolicy.Positive(bid)||!CryptoPolicy.Positive(ask)||ask<bid)
             {_valid=false;_mid=0;Reset(elapsed);return false;}
             double mid=bid+(ask-bid)/2;
-            bool shock=CryptoPolicy.SpreadBps(bid,ask)>25||(_mid>0&&10000*Math.Abs(mid-_mid)/_mid>50);
+            bool shock=CryptoPolicy.SpreadBps(bid,ask)>CryptoPolicy.QuoteSpreadLimit(wideSolProbe)||(_mid>0&&10000*Math.Abs(mid-_mid)/_mid>50);
             _valid=true;_mid=mid;
             if(gap||shock){Reset(elapsed);return true;}
             if(elapsed<_until)return true;
