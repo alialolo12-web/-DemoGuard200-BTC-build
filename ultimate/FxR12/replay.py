@@ -2,8 +2,9 @@
 """Frozen R12 signal screen; reused bid/ask M5 quotes, not broker execution or portfolio simulation."""
 import sys,bisect,datetime as dt,json,math,statistics
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"audit"/"v11-regime-lab"))
-import lab as v
+import importlib.util
+spec=importlib.util.spec_from_file_location("r12_v11_helpers",Path(__file__).resolve().parents[2]/"audit"/"v11-regime-lab"/"lab.py")
+v=importlib.util.module_from_spec(spec);spec.loader.exec_module(v)
 PIP=.0001
 FIVE=dt.timedelta(minutes=5)
 def prepare(q):
