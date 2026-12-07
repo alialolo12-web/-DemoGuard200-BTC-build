@@ -1,0 +1,47 @@
+name: Ultimate unified R11 DEMO compile and safety tests
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/UnifiedR11/**'
+      - 'ultimate/ExecutionProbe/**'
+      - 'ultimate/PortfolioPilot/PortfolioPolicy.cs'
+      - '.github/workflows/build-ultimate-unified-r11.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - name: Unified policy synthetic tests
+        run: dotnet run --project ultimate/UnifiedR11/tests/Tests.csproj -c Release
+      - name: Verify bounded diagnostic only execution
+        run: |
+          set -eu
+          grep -n 'Account.IsLive' ultimate/UnifiedR11/UltimateTradingRobot_Unified_R11_DEMO.cs
+          grep -n 'DefaultValue=false' ultimate/UnifiedR11/UltimateTradingRobot_Unified_R11_DEMO.cs
+          grep -n 'MarketHours.IsOpened()' ultimate/UnifiedR11/UltimateTradingRobot_Unified_R11_DEMO.cs
+          grep -n 'ExecuteMarketRangeOrder(side,sym.Name,vol,range' ultimate/UnifiedR11/UltimateTradingRobot_Unified_R11_DEMO.cs
+          ! grep -En 'ExecuteMarketOrder|PlaceLimitOrder|PlaceStopOrder|AccessRights.FullAccess|HttpClient' ultimate/UnifiedR11/*.cs
+      - name: Compile cTrader unified DEMO
+        run: dotnet build ultimate/UnifiedR11/UltimateTradingRobot_Unified_R11_DEMO.csproj -c Release -p:AlgoPublish=false
+      - name: Package diagnostic
+        run: |
+          set -eu
+          x="$(find ultimate/UnifiedR11/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/Ultimate_R11_DEMO.algo
+          cp ultimate/UnifiedR11/README.md out/README.md
+          sha256sum out/Ultimate_R11_DEMO.algo | tee out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-R11-DEMO
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
