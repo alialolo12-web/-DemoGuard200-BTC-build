@@ -19,7 +19,7 @@ class Tests
             T(!FxPortfolioPolicy.FillSafe(p,p,true,true,true,1.1,1.1,null,1.1025,.0001,.00001,10,1,1000,1000,5,10),"missing stop blocked "+p);
             T(!FxPortfolioPolicy.FillSafe(p,"BTCUSD",true,true,true,1.1,1.1,1.099,1.1025,.0001,.00001,10,1,1000,1000,5,10),"wrong filled symbol "+p);
         }
-        foreach(var p in new[]{"BTCUSD","ETHUSD","SOLUSD","USDJPY"})
+        foreach(var p in new[]{"BTCUSD","ETHUSD","SOLUSD","EURJPY"})
         {
             T(!FxPortfolioPolicy.Binding(p,p,p,p,true),"unapproved pair blocked "+p);
             T(!FxPortfolioPolicy.Isolated(new[]{p},1,0),"foreign position blocked "+p);
