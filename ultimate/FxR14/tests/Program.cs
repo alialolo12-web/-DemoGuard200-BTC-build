@@ -135,9 +135,9 @@ class Tests
         T(!FxPortfolioPolicy.CleanUpgrade(true,true,true,false,false,true,0,0,198.44,198.44),"live blocked");
         T(!FxPortfolioPolicy.CleanUpgrade(false,true,true,false,false,true,0,0,198.44,197),"balance must reconcile");
         T(FxResearchSignal.EvaluateR14(1.1,1.099,1.1005,1.0999,1.1003,1.1,1.10025,1.10026,1.1007,1.10019,1.10061,1.10053,1.1008,1.1002,.001,1.104,1.096,.0001,true,out var arm14,out _)==1&&arm14=="TREND_PULLBACK_RETEST","new aligned retest");
-        T(FxResearchSignal.EvaluateR14(1.1,1.1001,1.1,1.10001,1.0995,1.0998,1.0996,1.0971,1.0977,1.0969,1.09765,1.0972,1.0978,1.097,.001,1.101,1.097,.0001,true,out arm14,out _)==1&&arm14=="RANGE_REJECTION","flat regime rejection");
+        T(FxResearchSignal.EvaluateR14(1.1,1.1001,1.1,1.10001,1.0995,1.0998,1.0996,1.0971,1.0977,1.0969,1.09765,1.0972,1.0978,1.097,.001,1.102,1.097,.0001,true,out arm14,out _)==1&&arm14=="RANGE_REJECTION","flat regime rejection");
         T(FxResearchSignal.EvaluateR14(1.1,1.1001,1.1,1.10001,1.0995,1.0998,1.0996,1.0971,1.0977,1.0969,1.09765,1.0972,1.0978,1.097,.001,1.099,1.097,.0001,true,out _,out _)==0,"range target cannot fit");
-        T(FxResearchSignal.EvaluateR14(1.1,1.1001,1.1,1.10001,1.0995,1.0998,1.0996,1.0971,1.0977,1.0969,1.09765,1.0972,1.0978,1.097,.001,1.101,1.097,.0001,false,out _,out _)==0,"extra arms opt-in only");
+        T(FxResearchSignal.EvaluateR14(1.1,1.1001,1.1,1.10001,1.0995,1.0998,1.0996,1.0971,1.0977,1.0969,1.09765,1.0972,1.0978,1.097,.001,1.102,1.097,.0001,false,out _,out _)==0,"extra arms opt-in only");
         Console.WriteLine("ALL "+n+" FX R14 synthetic checks passed; not broker execution or profitability.");
     }
 }
