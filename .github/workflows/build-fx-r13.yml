@@ -1,0 +1,80 @@
+name: FX R13 DEMO compile and historical signal screen
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/FxR13/**'
+      - '.github/workflows/build-fx-r13.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - name: Existing R11 regression
+        run: dotnet run --project ultimate/UnifiedR11/tests/Tests.csproj -c Release
+      - name: Existing R12 regression
+        run: dotnet run --project ultimate/FxR12/tests/Tests.csproj -c Release
+      - name: FX R13 synthetic tests
+        run: dotnet run --project ultimate/FxR13/tests/Tests.csproj -c Release
+      - name: Compile demo-only FX R13
+        run: |
+          set -eu
+          grep -n 'Account.IsLive' ultimate/FxR13/UltimateTradingRobot_FX_R13_DEMO.cs
+          ! grep -En 'ExecuteMarketOrder|PlaceLimitOrder|PlaceStopOrder|AccessRights.FullAccess|HttpClient|BTCUSD|ETHUSD|SOLUSD|_probePositions|_samplePositions' ultimate/FxR13/UltimateTradingRobot_FX_R13_DEMO.cs
+          dotnet build ultimate/FxR13/UltimateTradingRobot_FX_R13_DEMO.csproj -c Release -p:AlgoPublish=false
+      - name: Package
+        run: |
+          set -eu
+          x="$(find ultimate/FxR13/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/Ultimate_FX_R13_DEMO.algo
+          cp ultimate/FxR13/README.md out/README.md
+          sha256sum out/Ultimate_FX_R13_DEMO.algo | tee out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-FX-R13-DEMO
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: v10-quotes-*
+          run-id: 47479096443
+          github-token: ${{ github.token }}
+          path: data
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: v11-quotes-*
+          run-id: 47479472495
+          github-token: ${{ github.token }}
+          path: data
+          merge-multiple: true
+      - name: Frozen historical per-pair screen
+        run: |
+          set -euo pipefail
+          sha256sum data/*.csv > quote-sha256.txt
+          python ultimate/FxR13/replay.py | tee r13-replay.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FX-R13-historical-research-only
+          path: |
+            r13-replay.json
+            r13-replay.txt
+            quote-sha256.txt
+          if-no-files-found: error
