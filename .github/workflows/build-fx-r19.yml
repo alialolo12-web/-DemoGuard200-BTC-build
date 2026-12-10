@@ -1,0 +1,82 @@
+name: R19 2026 learned FX DEMO research and build
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/FxR19/**'
+      - '.github/workflows/build-fx-r19.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [eurusd, gbpusd, audusd, nzdusd, usdjpy, usdcad, usdchf]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Train and test locked model
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet numpy==1.26.4 scikit-learn==1.5.2
+          mkdir -p data results
+          for side in bid ask; do
+            timeout 240 npx --yes dukascopy-node@1.52.0 -i "${{ matrix.symbol }}" -from 2026-06-01 -to 2026-12-10 -t m5 -p "$side" -f csv -dir data -fn "${{ matrix.symbol }}-$side"
+          done
+          python ultimate/FxR19/train.py --symbol "${{ matrix.symbol }}" | tee "results/${{ matrix.symbol }}.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r19-model-${{ matrix.symbol }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 30
+  build:
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r19-model-*
+          path: results
+          merge-multiple: true
+      - name: Generate exact fitted model bank
+        run: python ultimate/FxR19/generate.py
+      - name: R17 regression
+        run: dotnet run --project ultimate/FxR17/tests/Tests.csproj -c Release
+      - name: R19 synthetic checks
+        run: dotnet run --project ultimate/FxR19/tests/Tests.csproj -c Release
+      - name: Compile DEMO-only R19
+        run: |
+          set -eu
+          ! grep -En 'ExecuteMarketOrder|PlaceLimitOrder|PlaceStopOrder|AccessRights.FullAccess|HttpClient|BTCUSD|ETHUSD|SOLUSD' ultimate/FxR19/UltimateTradingRobot_FX_R19_DEMO.cs
+          dotnet build ultimate/FxR19/UltimateTradingRobot_FX_R19_DEMO.csproj -c Release -p:AlgoPublish=false
+      - name: Package
+        run: |
+          set -eu
+          x="$(find ultimate/FxR19/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/Ultimate_FX_R19_DEMO.algo
+          cp ultimate/FxR19/{README.md,FxLearnedBank.generated.cs,train.py,generate.py} out/
+          cp r19-results.json out/
+          sha256sum out/Ultimate_FX_R19_DEMO.algo | tee out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-FX-R19-DEMO
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
