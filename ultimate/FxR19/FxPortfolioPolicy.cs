@@ -189,6 +189,8 @@ namespace cAlgo.Robots
             if(!SessionEntry(utc))return "FX_SESSION_OR_ROLLOVER_CLOSED";
             if(active==null||!active.Valid||utc.AddMinutes(lookahead)>=active.ValidUntil)return "FX_CALENDAR_SCOPE_EXPIRED";
             if(R19Local(pair,utc,lookahead))return "FX_PAIR_NEWS_BLOCK";
+            if(InWindow(utc,lookahead,"2026-12-17T12:45:00Z","2026-12-17T16:00:00Z")||
+                InWindow(utc,lookahead,"2026-12-18T13:00:00Z","2026-12-18T16:30:00Z"))return "FX_CALENDAR_BLOCK";
             return ReviewedCalendarPayload.Blocked(active,compiled,utc,lookahead,out _)?"FX_CALENDAR_BLOCK":"CLEAR";
         }
         public static bool R19Runway(string pair,DateTime utc,CalendarGate active,CalendarGate compiled)

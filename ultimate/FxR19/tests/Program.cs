@@ -227,7 +227,7 @@ class Tests
         var future=new CalendarGate(D(16,0),D(16,0),D(22,0),new[]{new NewsWindow(D(17,12),D(17,16),"reviewed new window")});
         T(FxPortfolioPolicy.R19Gate("USDCHF",D(18,8),future,cal19)=="CLEAR","reviewed renewal without build");
         T(FxPortfolioPolicy.R19Gate("USDJPY",D(18,8),future,cal19)=="FX_PAIR_NEWS_BLOCK","known BOJ event retained under renewal");
-        T(FxPortfolioPolicy.R19Gate("USDCHF",D(16,13,30),future,cal19)=="FX_CALENDAR_BLOCK","overlay cannot remove known USD window");
+        T(FxPortfolioPolicy.R19Gate("EURUSD",D(16,13,30),future,cal19)=="FX_CALENDAR_BLOCK","overlay cannot remove known USD window");
         foreach(var pair in FxPortfolioPolicy.Pairs)
         {
             var w19=FxLearnedBank.Weights(pair);

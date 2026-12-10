@@ -260,7 +260,7 @@ namespace cAlgo.Robots
             bool seen=c.FxFeed.Observe(Server.Time,_clock.Elapsed.TotalSeconds,e.Bid,e.Ask,c.S.PipSize);
             if(seen)
             {if(c.Ticks<long.MaxValue)c.Ticks++;if(c.Ticks==1)Print("FX_R19_FIRST_QUOTE symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z",e.SymbolName,Server.Time);}
-            ObservePaper(c,e.Bid,e.Ask);
+            if(seen)ObservePaper(c,e.Bid,e.Ask);
             if(c.FxFeed.ConsumeRecoveryExit())
                 Print("FX_R19_FEED_RECOVERY symbol={0}; entry quarantine only, broker protection retained",c.S.Name);
         }
@@ -405,7 +405,8 @@ namespace cAlgo.Robots
             if(!FxPortfolioPolicy.Positive(StopFor(c,atr))){reason="STOP_OUTSIDE_RESEARCH_RANGE";return 0;}
             var weights=FxLearnedBank.Weights(c.S.Name);
             double hour=decision.TimeOfDay.TotalHours;
-            double[] X(int d)=>FxLearnedSignal.Features(d,atr,c.M5.OpenPrices[i],c.M5.HighPrices[i],c.M5.LowPrices[i],c.M5.ClosePrices[i],
+            double featureAtr=atr;
+            double[] X(int d)=>FxLearnedSignal.Features(d,featureAtr,c.M5.OpenPrices[i],c.M5.HighPrices[i],c.M5.LowPrices[i],c.M5.ClosePrices[i],
                 c.M5.ClosePrices[i-1],c.M5.ClosePrices[i-6],c.M5.ClosePrices[i-12],Mean(c.M5,i,5),Mean(c.M5,i,20),
                 c.M15.ClosePrices[j],Mean(c.M15,j,5),Mean(c.M15,j,20),c.H1.ClosePrices[k],Mean(c.H1,k,5),Mean(c.H1,k,20),hour);
             c.BuyScore=FxLearnedSignal.Probability(X(1),weights);c.SellScore=FxLearnedSignal.Probability(X(-1),weights);
@@ -427,7 +428,8 @@ namespace cAlgo.Robots
             if(!stop&&!target)return;
             // Model of one exit slip and commission; gap stop uses observed executable-side quote.
             double pip=c.S.PipSize,carry=.5*pip*Math.Max(0,(Server.Time.Date-p.Time.Date).Days);
-            double net=(p.Direction*(px-p.Entry)-.85*pip-carry)/(p.Stop+.85*pip);
+            double exit=stop?px:p.TP;
+            double net=(p.Direction*(exit-p.Entry)-.85*pip-carry)/(p.Stop+.85*pip);
             _paper.Remove(c.S.Name);_paperClosed++;if(net>0)_paperWins++;_paperNetR+=net;
             Print("FX_R19_PAPER_CLOSE symbol={0} result={1} netR={2:F3} score={3:F3}; hypothetical only",c.S.Name,stop?"STOP":"TARGET",net,p.Score);
         }
@@ -437,6 +439,8 @@ namespace cAlgo.Robots
                 !FxPortfolioPolicy.R19Runway(c.S.Name,Server.Time,_calendar,_compiled))return;
             double stop=StopFor(c,atr),bid=c.S.Bid,ask=c.S.Ask,pip=c.S.PipSize;
             if(PriceGate(c,bid,ask,stop,RangeFor(c))!="CLEAR"||!FxPortfolioPolicy.PriceStillNear((bid+ask)/2,c.SignalClose,stop,pip))return;
+            double riskPips=stop+2*(ask-bid)/pip+2+.60,netPips=1.5*stop-(riskPips-stop);
+            if(netPips<.65*riskPips||c.Score*netPips-(1-c.Score)*riskPips<.05*riskPips)return;
             double entry=(d>0?ask:bid)+d*.25*pip,dist=stop*pip;
             _paper[c.S.Name]=new Paper{Direction=d,Entry=entry,SL=entry-d*dist,TP=entry+d*FxLearnedSignal.GrossTargetR*dist,Stop=dist,Time=Server.Time,Score=c.Score};
             Print("FX_R19_PAPER_OPEN symbol={0} direction={1} score={2:F3} sl={3} tp={4}; hypothetical only, no broker order",c.S.Name,d,c.Score,entry-d*dist,entry+d*FxLearnedSignal.GrossTargetR*dist);
