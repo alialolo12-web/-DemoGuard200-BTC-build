@@ -1,0 +1,49 @@
+name: FX R17 DEMO build and regression
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/FxR17/**'
+      - '.github/workflows/build-fx-r17.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - name: R13 regression
+        run: dotnet run --project ultimate/FxR13/tests/Tests.csproj -c Release
+      - name: R14 regression
+        run: dotnet run --project ultimate/FxR14/tests/Tests.csproj -c Release
+      - name: R15 regression
+        run: dotnet run --project ultimate/FxR15/tests/Tests.csproj -c Release
+      - name: R16 regression
+        run: dotnet run --project ultimate/FxR16/tests/Tests.csproj -c Release
+      - name: R17 synthetic checks
+        run: dotnet run --project ultimate/FxR17/tests/Tests.csproj -c Release
+      - name: Compile demo-only FX R17
+        run: |
+          set -eu
+          grep -n 'Account.IsLive' ultimate/FxR17/UltimateTradingRobot_FX_R17_DEMO.cs
+          ! grep -En 'ExecuteMarketOrder|PlaceLimitOrder|PlaceStopOrder|AccessRights.FullAccess|HttpClient|BTCUSD|ETHUSD|SOLUSD' ultimate/FxR17/UltimateTradingRobot_FX_R17_DEMO.cs
+          dotnet build ultimate/FxR17/UltimateTradingRobot_FX_R17_DEMO.csproj -c Release -p:AlgoPublish=false
+      - name: Package
+        run: |
+          set -eu
+          x="$(find ultimate/FxR17/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/Ultimate_FX_R17_DEMO.algo
+          cp ultimate/FxR17/README.md out/README.md
+          sha256sum out/Ultimate_FX_R17_DEMO.algo | tee out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-FX-R17-DEMO
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
