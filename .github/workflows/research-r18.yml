@@ -1,0 +1,69 @@
+name: R18 2026 frozen multi-market research (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/research-r18/**'
+      - '.github/workflows/research-r18.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        symbol: [eurusd, gbpusd, audusd, nzdusd, usdjpy, usdcad, usdchf, btcusd, ethusd]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Frozen research unit checks
+        run: python ultimate/research-r18/lab.py --selftest
+      - name: Retrieve 2026 independent bid and ask data
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data results
+          for side in bid ask; do
+            timeout 240 npx --yes dukascopy-node@1.52.0 -i "${{ matrix.symbol }}" -from 2026-06-01 -to 2026-12-01 -t m5 -p "$side" -f csv -dir data -fn "${{ matrix.symbol }}-$side"
+          done
+          sha256sum data/*.csv
+      - name: Run locked historical screen
+        run: python ultimate/research-r18/lab.py --symbol "${{ matrix.symbol }}" --out "results/${{ matrix.symbol }}.json" | tee "results/${{ matrix.symbol }}.log"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r18-result-${{ matrix.symbol }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 30
+  aggregate:
+    needs: screen
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r18-result-*
+          path: results
+          merge-multiple: true
+      - name: Aggregate research results
+        run: python ultimate/research-r18/aggregate.py | tee r18-summary.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r18-summary
+          path: |
+            r18-summary.json
+            r18-summary.txt
+          if-no-files-found: error
+          retention-days: 30
