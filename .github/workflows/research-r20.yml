@@ -1,0 +1,64 @@
+name: R20 predeclared FX setup screen (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/research-r20/**'
+      - '.github/workflows/research-r20.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [eurusd, gbpusd, audusd, nzdusd, usdjpy, usdcad, usdchf]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Download quotes and evaluate frozen rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet numpy==1.26.4 scikit-learn==1.5.2
+          mkdir -p data results
+          for side in bid ask; do
+            timeout 360 npx --yes dukascopy-node@1.52.0 -i "${{ matrix.symbol }}" -from 2026-01-01 -to 2026-12-11 -t m5 -p "$side" -f csv -dir data -fn "${{ matrix.symbol }}-$side"
+          done
+          python ultimate/research-r20/lab.py --symbol "${{ matrix.symbol }}" | tee "results/${{ matrix.symbol }}.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r20-screen-${{ matrix.symbol }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 30
+  aggregate:
+    needs: screen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r20-screen-*
+          path: results
+          merge-multiple: true
+      - name: Compare unchanged selection against chronological checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python ultimate/research-r20/aggregate.py | tee r20-summary.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r20-summary
+          path: |
+            r20-summary.json
+            r20-summary.txt
+          retention-days: 30
