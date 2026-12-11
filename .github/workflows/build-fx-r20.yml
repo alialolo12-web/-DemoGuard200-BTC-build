@@ -1,0 +1,56 @@
+name: R20 frozen setup DEMO research build
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/FxR20/**'
+      - '.github/workflows/build-fx-r20.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: r20-summary
+          run-id: 48740948416
+          github-token: ${{ github.token }}
+          path: evidence
+      - name: Verify frozen evidence and generate plan bank and predicate parity tests
+        run: python ultimate/FxR20/generate.py
+      - name: R17 regression
+        run: dotnet run --project ultimate/FxR17/tests/Tests.csproj -c Release
+      - name: R20 checks
+        run: dotnet run --project ultimate/FxR20/tests/Tests.csproj -c Release
+      - name: Compile DEMO-only R20
+        shell: bash
+        run: |
+          set -euo pipefail
+          ! grep -En 'ExecuteMarketOrder|PlaceLimitOrder|PlaceStopOrder|AccessRights.FullAccess|HttpClient|BTCUSD|ETHUSD|SOLUSD|FxLearnedBank|\.Probability\(' ultimate/FxR20/UltimateTradingRobot_FX_R20_DEMO.cs
+          dotnet build ultimate/FxR20/UltimateTradingRobot_FX_R20_DEMO.csproj -c Release -p:AlgoPublish=false
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          x="$(find ultimate/FxR20/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/Ultimate_FX_R20_DEMO.algo
+          cp ultimate/FxR20/{README.md,FxSetupBank.generated.cs,FxSetupSignal.cs,generate.py} out/
+          cp evidence/r20-summary.* out/
+          sha256sum out/Ultimate_FX_R20_DEMO.algo | tee out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-FX-R20-DEMO
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
