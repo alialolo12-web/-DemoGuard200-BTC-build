@@ -1,0 +1,41 @@
+name: R22 session range and matched direction control research (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/research-r22/**'
+      - '.github/workflows/research-r22.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r21-quotes-*
+          path: data
+          merge-multiple: true
+          run-id: 48928804836
+          github-token: ${{ github.token }}
+      - name: Test frozen session range and paired direction hypotheses
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find data -name '*.csv' | wc -l)" -eq 14
+          python -m pip install --quiet numpy==1.26.4
+          python ultimate/research-r22/lab.py | tee r22-log.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r22-results
+          path: |
+            r22-results.json
+            r22-log.txt
+          if-no-files-found: error
+          retention-days: 30
