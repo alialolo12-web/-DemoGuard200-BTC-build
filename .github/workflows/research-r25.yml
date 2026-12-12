@@ -1,0 +1,53 @@
+name: R25 pooled prediction discrimination benchmark (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/research-r25/**'
+      - '.github/workflows/research-r25.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r24-quotes-*
+          path: historical
+          merge-multiple: true
+          run-id: 48938548782
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r21-quotes-*
+          path: recent
+          merge-multiple: true
+          run-id: 48928804836
+          github-token: ${{ github.token }}
+      - name: Train, calibrate, lock and compare 2020 and 2026
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find historical -name '*.csv' | wc -l)" -eq 14
+          test "$(find recent -name '*.csv' | wc -l)" -eq 14
+          python -m pip install --quiet numpy==1.26.4 scikit-learn==1.5.2
+          python ultimate/research-r25/lab.py | tee r25-log.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r25-results
+          path: |
+            r25-results.json
+            r25-log.txt
+          if-no-files-found: error
+          retention-days: 30
