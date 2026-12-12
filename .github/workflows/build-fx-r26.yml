@@ -1,0 +1,126 @@
+name: R26 tick research observer and executable quote benchmark
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/FxR26/**'
+      - '.github/workflows/build-fx-r26.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - name: Legacy protection regression
+        run: dotnet run --project ultimate/FxR17/tests/Tests.csproj -c Release
+      - name: Tick engine synthetic checks
+        run: dotnet run --project ultimate/FxR26/tests/Tests.csproj -c Release
+      - name: Compile read-only cTrader DEMO observer
+        shell: bash
+        run: |
+          set -euo pipefail
+          ! grep -En 'ExecuteMarket(Order|RangeOrder)|PlaceLimitOrder|PlaceStopOrder|ClosePosition|ModifyPosition|CancelPendingOrder|AccessRights.FullAccess|HttpClient' ultimate/FxR26/{UltimateTradingRobot_FX_R26_TICK_RESEARCH_DEMO.cs,TickEngine.cs}
+          dotnet build ultimate/FxR26/UltimateTradingRobot_FX_R26_TICK_RESEARCH_DEMO.csproj -c Release -p:AlgoPublish=false
+      - name: Package observer
+        shell: bash
+        run: |
+          set -euo pipefail
+          x="$(find ultimate/FxR26/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/Ultimate_FX_R26_TICK_RESEARCH_DEMO.algo
+          cp ultimate/FxR26/{README.md,TickEngine.cs,UltimateTradingRobot_FX_R26_TICK_RESEARCH_DEMO.cs} out/
+          sha256sum out/Ultimate_FX_R26_TICK_RESEARCH_DEMO.algo | tee out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-FX-R26-TICK-RESEARCH-DEMO
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
+  quotes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [eurusd, gbpusd, usdjpy]
+        phase: [development, check1, check2]
+    steps:
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Download frozen tick windows (bid and ask)
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${{ matrix.phase }}" in
+            development) start=2026-06-08; end=2026-06-11;;
+            check1) start=2026-10-05; end=2026-10-08;;
+            check2) start=2026-12-07; end=2026-12-10;;
+          esac
+          mkdir -p data
+          timeout 480 npx --yes dukascopy-node@1.52.0 -i "${{ matrix.pair }}" -from "$start" -to "$end" -t tick -f csv -dir data -fn "${{ matrix.pair }}"
+          test -s "data/${{ matrix.pair }}.csv"
+          head -n 2 "data/${{ matrix.pair }}.csv"
+          wc -l "data/${{ matrix.pair }}.csv"
+          sha256sum "data/${{ matrix.pair }}.csv" > "data/${{ matrix.pair }}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r26-ticks-${{ matrix.phase }}-${{ matrix.pair }}
+          path: data/
+          if-no-files-found: error
+          retention-days: 7
+  replay:
+    needs: quotes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [development, check1, check2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r26-ticks-${{ matrix.phase }}-*
+          path: data
+          merge-multiple: true
+      - name: Shared C# tick engine replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c data/*.sha256
+          dotnet run --project ultimate/FxR26/tests/Tests.csproj -c Release -- replay data "${{ matrix.phase }}" | tee r26-replay.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r26-replay-${{ matrix.phase }}
+          path: |
+            r26-${{ matrix.phase }}.json
+          if-no-files-found: error
+          retention-days: 30
+  aggregate:
+    needs: replay
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r26-replay-*
+          path: results
+          merge-multiple: true
+      - run: python ultimate/FxR26/aggregate.py | tee r26-summary.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r26-summary
+          path: |
+            r26-summary.json
+            r26-summary.txt
+          retention-days: 30
