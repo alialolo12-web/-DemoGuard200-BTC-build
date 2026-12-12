@@ -1,0 +1,72 @@
+name: R24 additional historical regimes and 2026 locked comparison (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/research-r24/**'
+      - '.github/workflows/research-r24.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  quotes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [eurusd, gbpusd, audusd, nzdusd, usdjpy, usdcad, usdchf]
+    steps:
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Retrieve 2019-2020 executable-side bars
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p historical
+          for side in bid ask; do
+            timeout 420 npx --yes dukascopy-node@1.52.0 -i "${{ matrix.pair }}" -from 2019-01-01 -to 2021-01-01 -t m15 -p "$side" -f csv -dir historical -fn "${{ matrix.pair }}-$side"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r24-quotes-${{ matrix.pair }}
+          path: historical/
+          if-no-files-found: error
+          retention-days: 14
+  research:
+    needs: quotes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r24-quotes-*
+          path: historical
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r21-quotes-*
+          path: recent
+          merge-multiple: true
+          run-id: 48928804836
+          github-token: ${{ github.token }}
+      - name: Evaluate preregistered rules on both time ranges
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find historical -name '*.csv' | wc -l)" -eq 14
+          test "$(find recent -name '*.csv' | wc -l)" -eq 14
+          python -m pip install --quiet numpy==1.26.4
+          python ultimate/research-r24/lab.py | tee r24-log.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r24-results
+          path: |
+            r24-results.json
+            r24-log.txt
+          if-no-files-found: error
+          retention-days: 30
