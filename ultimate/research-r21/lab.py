@@ -23,7 +23,7 @@ RISK=.02;TOTAL=.03;DAY=.03;DRAWDOWN=.10
 CONFIGS=[(arm,rr) for arm in ("factor_trend","relative_break","relative_retest","relative_reversal") for rr in (1.,1.5)]
 STEP=dt.timedelta(minutes=15)
 def usd_value(j,units,delta,price):
-    return units*delta/price if USD[j]==1 else units*delta
+    return float(units*delta/price if USD[j]==1 else units*delta)
 def direction(j,d):return int(USD[j]*d)
 def load():
     allq=[];coverage={};hashes={}
@@ -168,7 +168,7 @@ def main():
         dev={p:{c:replay(times,q,signals,arm,rr,c,p) for c in PROFILES} for p in ("dev1","dev2")}
         ok=all(eligible(dev[p][c],20,c) for p in dev for c in PROFILES)
         rows.append(dict(arm=arm,rr=rr,development=dev,eligible=ok,rank=min(dev[p]["stress"]["netUSD"] for p in dev)))
-        print("DEVELOPMENT",arm,rr,"eligible",ok,json.dumps(dev,separators=(",",":")),flush=True)
+        print("DEVELOPMENT",arm,rr,"eligible",ok,json.dumps(dev,separators=(",",":"),allow_nan=False),flush=True)
     passing=[x for x in rows if x["eligible"]]
     enough=[x for x in rows if all(x["development"][p][c]["n"]>=20 for p in ("dev1","dev2") for c in PROFILES)]
     chosen=max(passing or enough or rows,key=lambda x:x["rank"])
@@ -176,5 +176,5 @@ def main():
     positive=chosen["eligible"] and all(eligible(checks[p][c],25,c) for p in ("check1","check2") for c in PROFILES)
     target80=positive and all(checks[p][c]["winPct"]>=80 for p in ("check1","check2") for c in PROFILES) and all(checks["recent"][c]["n"]>=5 and checks["recent"][c]["netUSD"]>0 for c in PROFILES)
     out={"status":"RESEARCH_ONLY","coverage":coverage,"seedUSD":START,"candidateCount":len(rows),"developmentEligible":len(passing),"chosen":chosen,"checks":checks,"positiveScreen":positive,"target80":target80,"development":rows}
-    Path("r21-results.json").write_text(json.dumps(out,indent=2));print("R21_RESULT",json.dumps({k:x for k,x in out.items() if k not in ("coverage","development")},separators=(",",":")),flush=True)
+    Path("r21-results.json").write_text(json.dumps(out,indent=2,allow_nan=False));print("R21_RESULT",json.dumps({k:x for k,x in out.items() if k not in ("coverage","development")},separators=(",",":")),flush=True)
 if __name__=="__main__":main()

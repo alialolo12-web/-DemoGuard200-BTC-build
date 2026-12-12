@@ -1,4 +1,4 @@
-name: R21 synchronized portfolio research (NO ORDERS)
+name: R21 synchronized portfolio research (pinned quote replay)
 on:
   push:
     branches: ['research/ultimate-trading-robot']
@@ -8,35 +8,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
-  quotes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        pair: [eurusd, gbpusd, audusd, nzdusd, usdjpy, usdcad, usdchf]
-    steps:
-      - uses: actions/setup-node@v4
-        with: {node-version: '22'}
-      - name: Retrieve aligned 15-minute executable-side quotes
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p data
-          for side in bid ask; do
-            timeout 360 npx --yes dukascopy-node@1.52.0 -i "${{ matrix.pair }}" -from 2026-01-01 -to 2026-12-12 -t m15 -p "$side" -f csv -dir data -fn "${{ matrix.pair }}-$side"
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: r21-quotes-${{ matrix.pair }}
-          path: data/
-          if-no-files-found: error
-          retention-days: 7
   research:
-    needs: quotes
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,10 +22,13 @@ jobs:
           pattern: r21-quotes-*
           path: data
           merge-multiple: true
-      - name: Evaluate single shared USD account
+          run-id: 48928804836
+          github-token: ${{ github.token }}
+      - name: Replay original frozen portfolio rules
         shell: bash
         run: |
           set -euo pipefail
+          test "$(find data -name '*.csv' | wc -l)" -eq 14
           python -m pip install --quiet numpy==1.26.4
           python ultimate/research-r21/lab.py | tee r21-log.txt
       - uses: actions/upload-artifact@v4
