@@ -1,0 +1,41 @@
+name: R23 passive entry and retained peak audit (NO ORDERS)
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/research-r23/**'
+      - '.github/workflows/research-r23.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r21-quotes-*
+          path: data
+          merge-multiple: true
+          run-id: 48928804836
+          github-token: ${{ github.token }}
+      - name: Compare fixed market and limit execution hypotheses
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find data -name '*.csv' | wc -l)" -eq 14
+          python -m pip install --quiet numpy==1.26.4
+          python ultimate/research-r23/lab.py | tee r23-log.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r23-results
+          path: |
+            r23-results.json
+            r23-log.txt
+          if-no-files-found: error
+          retention-days: 30
