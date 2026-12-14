@@ -18,10 +18,9 @@ namespace cAlgo.Robots
             public AverageTrueRange Atr;public FeedGuard FxFeed=new FeedGuard();
             public DateTime Decision=DateTime.MinValue;public double LastClose=-100;public long Ticks,Signals,Fills,Attempts,Skips;
             public string LastDecision="NO_SIGNAL_YET",Arm="NO_SIGNAL",ScanReason="NOT_SCANNED";
-            public DateTime LastScanLog=DateTime.MinValue;public long Evaluated,ContinuationSignals;public double SignalClose,RangeEdge,LastNet;public int LossStreak;public long PullbackSignals,RangeSignals;
+            public DateTime LastScanLog=DateTime.MinValue;public long Evaluated,PullbackSignals,BreakoutSignals;public double SignalClose,LastNet;public int LossStreak;
             public FxRejectGate RejectGate=new FxRejectGate();
             public DateTime LastEntryUtc=DateTime.MinValue,LastClosedUtc=DateTime.MinValue;
-            public long ReclaimSignals,BreakoutSignals;
         }
         private sealed class Paper
         {
@@ -302,11 +301,11 @@ namespace cAlgo.Robots
                 Print("FX_R27_FX_STATUS symbol={0} calendarGate={1} currentOperationalGate={2} spreadPips={3:F2}",c.S.Name,FxPortfolioPolicy.R19Gate(c.S.Name,Server.Time,_calendar,_compiled),EntryGate(c,s,false),(c.S.Ask-c.S.Bid)/c.S.PipSize);
                 Print("FX_R27_SYMBOL_GATE symbol={0} blocked={1} untilUtc={2:yyyy-MM-ddTHH:mm:ss}Z rejectsOnRecordedDay={3} lastError={4}",
                     c.S.Name,c.RejectGate.Blocked(Server.Time),c.RejectGate.Until,c.RejectGate.Count,c.RejectGate.LastError);
-                Print("FX_R27_STRATEGY symbol={0} reclaimSignals={1} breakoutSignals={2} lastEntryUtc={3:yyyy-MM-ddTHH:mm:ss}Z lastCloseUtc={4:yyyy-MM-ddTHH:mm:ss}Z",
-                    c.S.Name,c.ReclaimSignals,c.BreakoutSignals,c.LastEntryUtc,c.LastClosedUtc);
-                Print("FX_R27_SCAN_SUMMARY symbol={0} evaluated={1} lastBarUtc={2:yyyy-MM-ddTHH:mm:ss}Z reason={3} continuationSignals={4}",
-                    c.S.Name,c.Evaluated,c.Decision,c.ScanReason,c.ContinuationSignals);
-                Print("FX_R27_PATTERNS symbol={0} pullbacks={1} ranges={2} lossStreak={3} cooldownMin={4}",c.S.Name,c.PullbackSignals,c.RangeSignals,c.LossStreak,FxPortfolioPolicy.CooldownMinutes(c.LastNet,c.LossStreak));
+                Print("FX_R27_STRATEGY symbol={0} pullbackSignals={1} breakoutSignals={2} lastEntryUtc={3:yyyy-MM-ddTHH:mm:ss}Z lastCloseUtc={4:yyyy-MM-ddTHH:mm:ss}Z",
+                    c.S.Name,c.PullbackSignals,c.BreakoutSignals,c.LastEntryUtc,c.LastClosedUtc);
+                Print("FX_R27_SCAN_SUMMARY symbol={0} evaluated={1} lastBarUtc={2:yyyy-MM-ddTHH:mm:ss}Z reason={3} totalSignals={4}",
+                    c.S.Name,c.Evaluated,c.Decision,c.ScanReason,c.Signals);
+                Print("FX_R27_PATTERNS symbol={0} pullbacks={1} breakouts={2} lossStreak={3} cooldownMin={4}",c.S.Name,c.PullbackSignals,c.BreakoutSignals,c.LossStreak,FxPortfolioPolicy.CooldownMinutes(c.LastNet,c.LossStreak));
                 Preflight(c,s);
             }
             foreach(var item in _sessionStats)
@@ -489,7 +488,12 @@ namespace cAlgo.Robots
             int d=EvaluateBar(c,j,out atr,out var pattern,out c.ScanReason);
             Count(_scanReasons,c.ScanReason);
             Print("FX_R27_SCAN symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z direction={2} pattern={3} result={4} calendar={5}",c.S.Name,decision,d,pattern,c.ScanReason,FxPortfolioPolicy.R19Gate(c.S.Name,decision,_calendar,_compiled));
-            if(d!=0&&c.Signals<long.MaxValue)c.Signals++;
+            if(d!=0)
+            {
+                if(c.Signals<long.MaxValue)c.Signals++;
+                if(pattern=="PULLBACK_RECOVERY"&&c.PullbackSignals<long.MaxValue)c.PullbackSignals++;
+                if(pattern=="RANGE_BREAK"&&c.BreakoutSignals<long.MaxValue)c.BreakoutSignals++;
+            }
             return d;
         }
         private double Money(Ctx c,double volume,double pips,bool upper)
