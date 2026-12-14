@@ -1,0 +1,62 @@
+name: R27 active DEMO experiment build and historical signal check
+on:
+  push:
+    branches: ['research/ultimate-trading-robot']
+    paths:
+      - 'ultimate/FxR27/**'
+      - '.github/workflows/build-fx-r27.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '6.0.x'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r21-quotes-*
+          path: data
+          merge-multiple: true
+          run-id: 48928804836
+          github-token: ${{ github.token }}
+      - name: Prior unchanged regression
+        run: dotnet run --project ultimate/FxR17/tests/Tests.csproj -c Release
+      - name: R27 policy checks and actual shared C# signal export
+        run: dotnet run --project ultimate/FxR27/tests/Tests.csproj -c Release -- export data r27-signals.csv
+      - name: Historical approximate portfolio comparison
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet numpy==1.26.4
+          python ultimate/FxR27/replay.py | tee r27-replay.log
+      - name: Compile opt-in active DEMO
+        shell: bash
+        run: |
+          set -euo pipefail
+          ! grep -En 'ExecuteMarketOrder\(|PlaceLimitOrder|PlaceStopOrder|AccessRights.FullAccess|HttpClient|BTCUSD|ETHUSD|SOLUSD|FxLearnedBank|\.Probability\(' ultimate/FxR27/UltimateTradingRobot_FX_R27_DEMO.cs
+          test "$(grep -c 'ExecuteMarketRangeOrder(' ultimate/FxR27/UltimateTradingRobot_FX_R27_DEMO.cs)" -eq 1
+          dotnet build ultimate/FxR27/UltimateTradingRobot_FX_R27_DEMO.csproj -c Release -p:AlgoPublish=false
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          x="$(find ultimate/FxR27/bin/Release -type f -name '*.algo' -print -quit)"
+          test -n "$x"
+          mkdir -p out
+          cp "$x" out/Ultimate_FX_R27_DEMO.algo
+          cp ultimate/FxR27/{README.md,RecoverySignal.cs,UltimateTradingRobot_FX_R27_DEMO.cs,FxPortfolioPolicy.cs} out/
+          cp r27-results.json r27-replay.log out/
+          sha256sum out/Ultimate_FX_R27_DEMO.algo | tee out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-FX-R27-DEMO
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
