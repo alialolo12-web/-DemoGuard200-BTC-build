@@ -11,7 +11,7 @@ static class Program
         for(int i=0;i<33;i++)
         {
             double o=1.1+.0001*i,c=o+.00005;
-            if(i==32){o=1.1032;c=1.10365;}
+            if(i==32){o=1.1032;c=1.10340;}
             var b=new RecoveryBar(D(i),o,Math.Max(o,c)+.00008,Math.Min(o,c)-.00008,c);
             x[i]=buy?b:new RecoveryBar(b.Time,2.2-b.O,2.2-b.L,2.2-b.H,2.2-b.C);
         }
