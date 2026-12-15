@@ -45,6 +45,22 @@ namespace cAlgo.Robots
         private readonly Stopwatch _clock=Stopwatch.StartNew();
         private bool _ready,_hard,_sending,_hardReported,_reviewRequired,_accountEmergency;
         private string _hardReason="NONE";
+        private double _ledgerInvalidSince=-1;
+        private void ObserveLedgerFault(FxLedger ledger,bool isolated,double equity)
+        {
+            if(!isolated){LatchHard("ACCOUNT_NOT_ISOLATED");return;}
+            if(!FxPortfolioPolicy.Positive(equity)){LatchHard("INVALID_EQUITY");return;}
+            if(!ledger.Valid)
+            {
+                double now=_clock.Elapsed.TotalSeconds;
+                if(_ledgerInvalidSince<0){_ledgerInvalidSince=now;Print("FX_R28_LEDGER_WAIT balance={0:F4} equity={1:F4}",Account.Balance,equity);}
+                if(now-_ledgerInvalidSince>=30)LatchHard("LEDGER_INVALID_PERSISTENT");
+                return;
+            }
+            if(_ledgerInvalidSince>=0){Print("FX_R28_LEDGER_RECOVERED seconds={0:F2}",_clock.Elapsed.TotalSeconds-_ledgerInvalidSince);_ledgerInvalidSince=-1;}
+            var reason=FxPortfolioPolicy.RuntimeHardReason(ledger,isolated,equity);
+            if(reason!="NONE")LatchHard(reason);
+        }
         private double _lastCompact=-100;
         private long _blockedSignals;
         private void LatchHard(string reason)
@@ -347,15 +363,14 @@ namespace cAlgo.Robots
         private void Manage(FxLedger s)
         {
             var own=Own();double eq=Equity,now=_clock.Elapsed.TotalSeconds;
-            var hardReason=FxPortfolioPolicy.RuntimeHardReason(s,Isolated(own),eq);
-            if(hardReason!="NONE")LatchHard(hardReason);
+            ObserveLedgerFault(s,Isolated(own),eq);
             if(FxPortfolioPolicy.AccountEmergency(s,eq)&&!_accountEmergency)
             {
                 _accountEmergency=true;LatchHard("ACCOUNT_EQUITY_EMERGENCY");
                 Print("FX_R27_EQUITY_EMERGENCY equity={0:F4} peak={1:F4} floor={2:F4}; emergency close requested",eq,s.Peak,FxPortfolioPolicy.Floor(s.Peak));
             }
             // The daily loss limit suspends further entries, not normal protected positions.
-            if(FxPortfolioPolicy.DailyLossBreach(s,RiskEquity(own),ExecutionTest))PauseDay("DAILY_LOSS_OR_EQUITY");
+            if(s.Valid&&FxPortfolioPolicy.DailyLossBreach(s,RiskEquity(own),ExecutionTest))PauseDay("DAILY_LOSS_OR_EQUITY");
             foreach(var p in own)
             {
                 var c=_ctx[p.SymbolName];bool open=Open(c,out _);
@@ -669,8 +684,7 @@ namespace cAlgo.Robots
                     Print("FX_R27_RESERVE id={0} symbol={1} riskUSD={2:F4} open={3} maxOpen={4}",p.Id,p.SymbolName,reserve,Positions.Count,FxPortfolioPolicy.MaxOpen);
                     // A calendar or account entry gate changing immediately after a valid fill is
                     // not a protection mismatch. Keep broker SL/TP and block new entries as appropriate.
-                    var afterReason=FxPortfolioPolicy.RuntimeHardReason(after,Isolated(Own()),Equity);
-                    if(afterReason!="NONE")LatchHard(afterReason);
+                    ObserveLedgerFault(after,Isolated(Own()),Equity);
                     if(FxPortfolioPolicy.AccountEmergency(after,Equity))
                     {
                         _accountEmergency=true;LatchHard("ACCOUNT_EQUITY_EMERGENCY");
