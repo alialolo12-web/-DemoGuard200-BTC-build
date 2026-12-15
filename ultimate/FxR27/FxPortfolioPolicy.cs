@@ -20,6 +20,10 @@ namespace cAlgo.Robots
         public double Opening,Balance,Peak,DayStart,DayNet,WeekNet;
         public int Today,Week,Total,FxWeek;
         public bool Valid=true,Hard,DayBreach;
+        public string Fault="NONE";
+        public bool Retryable;
+        public static FxLedger Invalid(string reason,bool retryable=false)
+            =>new FxLedger{Valid=false,Fault=reason,Retryable=retryable};
     }
     // Independent per-symbol circuit breaker, only for definitive no-fill contract/session rejections.
     public sealed class FxRejectGate
@@ -298,6 +302,15 @@ namespace cAlgo.Robots
             if(equity<=Floor(ledger.Peak))return "EQUITY_DRAWDOWN";
             return "NONE";
         }
+        // A transient broker snapshot is an entry hold, not a permission to trade or liquidate.
+        // Resume only after a fresh snapshot reconciles with the original baseline.
+        public static string LedgerAction(FxLedger s,bool isolated,double equity)
+        {
+            if(!isolated)return "ACCOUNT_NOT_ISOLATED";
+            if(!Positive(equity))return "INVALID_EQUITY";
+            if(!s.Valid)return s.Retryable?"LEDGER_WAIT":"LEDGER_"+s.Fault;
+            return RuntimeHardReason(s,isolated,equity);
+        }
         // Real account-wide emergency, separate from an entry-only latch. A valid replayed
         // peak is necessary; a malformed ledger or unavailable equity cannot authorize mass liquidation.
         public static bool AccountEmergency(FxLedger ledger,double equity)
@@ -328,7 +341,7 @@ namespace cAlgo.Robots
         }
         public static bool SampleTimeExit(DateTime now,DateTime entry,bool sample)
             =>sample&&(now-entry).TotalMinutes>=45;
-        // Shared upper bounds for all crypto instruments, never entry quotas.
+        // Shared portfolio upper bounds, never entry quotas.
         public const int MaxOpen=2,MaxDaily=300,MaxWeekly=1500;
         public static bool Isolated(IEnumerable<string> ownPairs,int allPositions,int pending)
         {
@@ -425,12 +438,13 @@ namespace cAlgo.Robots
         public static FxLedger Rebuild(IEnumerable<FxDeal> history,DateTime now,double opening,bool executionTest=false)
         {
             var s=new FxLedger{Opening=opening,Balance=opening,Peak=opening,DayStart=opening};
-            if(!Positive(opening)){s.Valid=false;return s;}
+            if(!Positive(opening))return FxLedger.Invalid("OPENING_INVALID");
             var ids=new HashSet<int>();DateTime day=DateTime.MinValue;double daily=0,start=opening;
             foreach(var d in history.OrderBy(x=>x.Close).ThenBy(x=>x.Id))
             {
-                if(d.Id<=0||!ids.Add(d.Id)||!Pairs.Contains(d.Pair)||!Finite(d.Net)||!Positive(d.Units)||d.Entry>d.Close||d.Close>now)
-                {s.Valid=false;return s;}
+                if(d.Id<=0||!ids.Add(d.Id)||!Pairs.Contains(d.Pair)||!Finite(d.Net)||!Positive(d.Units)||d.Entry>d.Close)
+                    return FxLedger.Invalid("HISTORY_ROW_INVALID");
+                if(d.Close>now)return FxLedger.Invalid("HISTORY_CLOCK_AHEAD",true);
                 if(d.Close.Date!=day){day=d.Close.Date;daily=0;start=s.Balance;}
                 s.Balance+=d.Net;daily+=d.Net;s.Peak=Math.Max(s.Peak,s.Balance);s.Total++;
                 if(d.Entry.Date==now.Date)s.Today++;
@@ -441,6 +455,7 @@ namespace cAlgo.Robots
             }
             if(day==now.Date){s.DayStart=start;s.DayNet=daily;}else s.DayStart=s.Balance;
             s.Valid=Positive(s.Balance)&&Positive(s.DayStart)&&Finite(s.Peak)&&Finite(s.WeekNet);
+            if(!s.Valid)s.Fault="REPLAY_TOTAL_INVALID";
             return s;
         }
         public static double Budget(FxLedger s,double equity,double fraction,bool executionTest=false)
