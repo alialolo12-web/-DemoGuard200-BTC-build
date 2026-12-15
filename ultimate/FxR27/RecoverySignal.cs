@@ -17,7 +17,7 @@ namespace cAlgo.Robots
         public static double Stop(double atr,double pip)
             =>FxPortfolioPolicy.Positive(atr)&&FxPortfolioPolicy.Positive(pip)&&1.2*atr/pip<=25?Math.Max(12,1.2*atr/pip):0;
         public static bool DirectionRoom(int usd,int same)=>usd!=0&&same==0;
-        public static bool DayAllows(int entries,int losses)=>entries>=0&&entries<6&&losses>=0&&losses<2;
+        public static bool DayAllows(int entries,int losses)=>entries>=0&&entries<FxPortfolioPolicy.MaxDaily&&losses>=0;
         public static int Evaluate(RecoveryBar[] x,double pip,out double atr,out string pattern,out string reason)
         {
             atr=0;pattern="NONE";reason="M15_HISTORY_INVALID";
