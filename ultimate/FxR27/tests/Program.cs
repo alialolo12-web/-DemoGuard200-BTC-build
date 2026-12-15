@@ -28,8 +28,37 @@ static class Program
         b[31]=new RecoveryBar(b[31].Time.AddMinutes(-1),b[31].O,b[31].H,b[31].L,b[31].C);
         T(RecoverySignal.Evaluate(b,.0001,out _,out _,out _)==0,"recent gap");
         T(RecoverySignal.DirectionRoom(1,0)&&!RecoverySignal.DirectionRoom(1,1)&&!RecoverySignal.DirectionRoom(0,0),"one USD direction");
-        T(RecoverySignal.DayAllows(5,1)&&!RecoverySignal.DayAllows(6,1)&&!RecoverySignal.DayAllows(2,2),"day limits");
-        T(FxPortfolioPolicy.MaxOpen==2&&FxPortfolioPolicy.MaxDaily==6&&FxPortfolioPolicy.MaxWeekly==30,"caps");
+        T(RecoverySignal.DayAllows(299,0)&&!RecoverySignal.DayAllows(300,0)&&RecoverySignal.DayAllows(2,2)&&!RecoverySignal.DayAllows(-1,0)&&!RecoverySignal.DayAllows(0,-1),"day limits");
+        T(FxPortfolioPolicy.MaxOpen==2&&FxPortfolioPolicy.MaxDaily==300&&FxPortfolioPolicy.MaxWeekly==1500,"caps");
+        T(FxPortfolioPolicy.MayEnter(false,true,false,true,false,false,true,0,0,299,1499),"entry below caps");
+        T(!FxPortfolioPolicy.MayEnter(false,true,false,true,false,false,true,0,0,300,1499),"day ceiling");
+        T(!FxPortfolioPolicy.MayEnter(false,true,false,true,false,false,true,0,0,299,1500),"week ceiling");
+        T(!FxPortfolioPolicy.MayEnter(false,true,false,false,false,false,true,0,0,0,0),"invalid ledger never authorizes entry");
+        var stamp=D(32);
+        var clean=FxPortfolioPolicy.Rebuild(Array.Empty<FxDeal>(),stamp,200,true);
+        T(FxPortfolioPolicy.LedgerAction(clean,true,200)=="NONE","healthy ledger");
+        foreach(var why2 in new[]{"CLOSE_HISTORY_PENDING","BALANCE_HISTORY_MISMATCH","BALANCE_CHANGED_DURING_READ","HISTORY_POSITION_OVERLAP","HISTORY_CLOCK_AHEAD","READ_EXCEPTION"})
+        {
+            var wait=FxLedger.Invalid(why2,true);
+            T(FxPortfolioPolicy.LedgerAction(wait,true,200)=="LEDGER_WAIT","retryable "+why2);
+            T(!FxPortfolioPolicy.AccountEmergency(wait,170),"no emergency close from invalid snapshot "+why2);
+            T(FxPortfolioPolicy.LedgerAction(clean,true,200)=="NONE","reconciled after "+why2);
+        }
+        T(FxPortfolioPolicy.LedgerAction(FxLedger.Invalid("BASELINE_CHANGED"),true,200)=="LEDGER_BASELINE_CHANGED","baseline change hard fault");
+        T(FxPortfolioPolicy.LedgerAction(FxLedger.Invalid("FOREIGN_HISTORY"),true,200)=="LEDGER_FOREIGN_HISTORY","foreign history hard fault");
+        T(FxPortfolioPolicy.LedgerAction(FxLedger.Invalid("CLOSE_HISTORY_PENDING",true),false,200)=="ACCOUNT_NOT_ISOLATED","isolation overrides sync wait");
+        T(FxPortfolioPolicy.LedgerAction(clean,true,double.NaN)=="INVALID_EQUITY","invalid equity remains blocked");
+        T(FxPortfolioPolicy.LedgerAction(clean,true,179)=="EQUITY_DRAWDOWN","genuine drawdown still hard");
+        T(FxPortfolioPolicy.AccountEmergency(clean,179),"genuine account emergency retained");
+        var future=FxPortfolioPolicy.Rebuild(new[]{new FxDeal(1,"EURUSD",stamp.AddMinutes(-5),stamp.AddSeconds(1),-1,1000)},stamp,200,true);
+        T(!future.Valid&&future.Retryable&&future.Fault=="HISTORY_CLOCK_AHEAD","future close snapshot waits");
+        var settled=FxPortfolioPolicy.Rebuild(new[]{new FxDeal(1,"EURUSD",stamp.AddMinutes(-5),stamp.AddSeconds(1),-1,1000)},stamp.AddSeconds(2),200,true);
+        T(settled.Valid&&settled.Total==1&&FxPortfolioPolicy.Reconciled(settled.Balance,199),"same close reconciles when clock catches up");
+        T(FxPortfolioPolicy.LedgerAction(settled,true,199)=="NONE","reconciled close resumes");
+        var duplicate=FxPortfolioPolicy.Rebuild(new[]{new FxDeal(1,"EURUSD",stamp.AddMinutes(-5),stamp,-1,1000),new FxDeal(1,"EURUSD",stamp.AddMinutes(-5),stamp,-1,1000)},stamp,200,true);
+        T(!duplicate.Valid&&!duplicate.Retryable&&duplicate.Fault=="HISTORY_ROW_INVALID","duplicate IDs cannot pass reconciliation");
+        var loss=FxPortfolioPolicy.Rebuild(new[]{new FxDeal(2,"EURUSD",stamp.AddMinutes(-5),stamp,-7,1000)},stamp,200,true);
+        T(loss.Valid&&loss.DayBreach&&FxPortfolioPolicy.DailyLossBreach(loss,193,true),"daily loss protection retained");
         T(FxPortfolioPolicy.DailyLossLimit(true)==.03&&FxPortfolioPolicy.RiskLimit(true)==.03,"risk limits");
         T(FxPortfolioPolicy.EntryAllocation(10,1.0,0,188.95,true)<=.015*188.95,"single risk cap");
         T(FxPortfolioPolicy.Floor(200)==180,"original floor");
@@ -38,7 +67,7 @@ static class Program
         T(FxSetupSignal.OrderAuthorized(false,true,true,true,false),"demo experiment authorized");
         T(FxPortfolioPolicy.CreateR19Calendar().Valid,"retained calendar");
         foreach(var p in FxPortfolioPolicy.Pairs)T(FxSetupBank.Plan(p)!=null&&!FxSetupBank.Plan(p).Qualified,"no fake qualification "+p);
-        Console.WriteLine("R27_CHECKS "+n+" passed");
+        Console.WriteLine("R28_CHECKS "+n+" passed");
     }
     static DateTime Parse(string s)=>long.TryParse(s,NumberStyles.Integer,CultureInfo.InvariantCulture,out long z)?DateTimeOffset.FromUnixTimeMilliseconds(z).UtcDateTime:DateTimeOffset.Parse(s,CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal).UtcDateTime;
     static double Num(string s)=>double.Parse(s,CultureInfo.InvariantCulture);
