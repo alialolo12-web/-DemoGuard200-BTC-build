@@ -67,7 +67,36 @@ static class Program
         T(FxSetupSignal.OrderAuthorized(false,true,true,true,false),"demo experiment authorized");
         T(FxPortfolioPolicy.CreateR19Calendar().Valid,"retained calendar");
         foreach(var p in FxPortfolioPolicy.Pairs)T(FxSetupBank.Plan(p)!=null&&!FxSetupBank.Plan(p).Qualified,"no fake qualification "+p);
-        Console.WriteLine("R28_CHECKS "+n+" passed");
+        // Reproduce the observed R28 state: 19 historical closes and $187.50 of $200.
+        var observed=new DateTime(2026,12,16,18,7,23,DateTimeKind.Utc);
+        var priorDeals=Enumerable.Range(1,19).Select(i=>new FxDeal(i,"EURUSD",observed.AddDays(-i).AddMinutes(-10),observed.AddDays(-i),-12.5/19.0,1000)).ToArray();
+        var observedLedger=FxPortfolioPolicy.Rebuild(priorDeals,observed,200,true);
+        T(observedLedger.Valid&&observedLedger.Total==19&&FxPortfolioPolicy.Reconciled(observedLedger.Balance,187.5)&&observedLedger.Peak==200,"observed prior-trade ledger retained");
+        T(FxPortfolioPolicy.DemoRestartGate(false,true,observedLedger,true,0,0,187.5)=="CLEAR","19 previous trades no longer block reconciled DEMO");
+        T(FxPortfolioPolicy.DemoRestartGate(false,true,observedLedger,true,1,0,187.5)=="RECOVERED_POSITION_WAIT","recovered position waits");
+        T(FxPortfolioPolicy.DemoRestartGate(false,true,observedLedger,false,0,1,187.5)=="ACCOUNT_NOT_ISOLATED","foreign orders block restart");
+        T(FxPortfolioPolicy.DemoRestartGate(false,true,observedLedger,true,0,0,186)=="STARTUP_EQUITY_RECONCILIATION_WAIT","unreconciled equity blocks");
+        T(FxPortfolioPolicy.DemoRestartGate(true,true,observedLedger,true,0,0,187.5)!="CLEAR","real account never restarts");
+        T(FxPortfolioPolicy.DemoRestartGate(false,false,observedLedger,true,0,0,187.5)!="CLEAR","non-test never auto authorizes");
+        T(FxPortfolioPolicy.DemoRestartGate(false,true,FxLedger.Invalid("CLOSE_HISTORY_PENDING",true),true,0,0,187.5)=="STARTUP_LEDGER_WAIT","wait for missing close");
+        T(FxPortfolioPolicy.DemoRestartGate(false,true,observedLedger,true,0,0,179)=="RESTART_RISK_BLOCK","original peak floor retained");
+        var sameDay=FxPortfolioPolicy.Rebuild(new[]{new FxDeal(91,"EURUSD",observed.AddMinutes(-30),observed.AddMinutes(-10),-1,1000)},observed,200,true);
+        T(sameDay.Today==1&&FxPortfolioPolicy.DemoRestartGate(false,true,sameDay,true,0,0,199)=="CLEAR","same-day clean restart no arbitrary pause");
+        T(FxPortfolioPolicy.DemoRestartGate(false,true,loss,true,0,0,193)=="RESTART_DAILY_LOSS","daily loss still blocks");
+        var cal=FxPortfolioPolicy.CreateR19Calendar();
+        var afterExpiry=CalendarGate.Utc("2026-12-21T09:00:00Z");
+        T(FxPortfolioPolicy.R29CalendarGate("EURUSD",afterExpiry,cal,cal,false,true,false)=="CLEAR","expired calendar no blanket DEMO stop");
+        T(FxPortfolioPolicy.R29CalendarGate("EURUSD",afterExpiry,cal,cal,false,true,true)=="FX_CALENDAR_SCOPE_EXPIRED","strict calendar still blocks");
+        T(FxPortfolioPolicy.R29CalendarGate("EURUSD",afterExpiry,cal,cal,true,true,false)=="LIVE_BLOCKED","live cannot use fallback");
+        T(FxPortfolioPolicy.R29CalendarGate("EURUSD",afterExpiry,cal,cal,false,false,false)=="FX_CALENDAR_SCOPE_EXPIRED","non-test cannot use fallback");
+        T(FxPortfolioPolicy.R29CalendarGate("EURUSD",afterExpiry,ReviewedCalendarPayload.Invalid(),cal,false,true,false)=="FX_CALENDAR_INVALID","invalid payload never bypassed");
+        T(FxPortfolioPolicy.R29CalendarGate("EURUSD",CalendarGate.Utc("2026-12-17T13:30:00Z"),cal,cal,false,true,false)!="CLEAR","ECB known event retained");
+        T(FxPortfolioPolicy.R29CalendarGate("USDJPY",CalendarGate.Utc("2026-12-18T09:00:00Z"),cal,cal,false,true,false)!="CLEAR","BOJ known event retained");
+        T(FxPortfolioPolicy.R29CalendarGate("EURUSD",CalendarGate.Utc("2026-12-23T13:30:00Z"),cal,cal,false,true,false)=="FX_CALENDAR_BLOCK","BEA GDP PCE known event retained");
+        T(FxPortfolioPolicy.R29CalendarGate("EURUSD",CalendarGate.Utc("2026-12-19T09:00:00Z"),cal,cal,false,true,false)!="CLEAR","weekend stays closed");
+        T(FxPortfolioPolicy.R29CalendarRunway("EURUSD",afterExpiry,cal,cal,false,true,false),"runway works after calendar expiry");
+        T(!FxPortfolioPolicy.R29CalendarRunway("EURUSD",CalendarGate.Utc("2026-12-23T12:45:00Z"),cal,cal,false,true,false),"runway does not bypass news");
+        Console.WriteLine("R29_CHECKS "+n+" passed");
     }
     static DateTime Parse(string s)=>long.TryParse(s,NumberStyles.Integer,CultureInfo.InvariantCulture,out long z)?DateTimeOffset.FromUnixTimeMilliseconds(z).UtcDateTime:DateTimeOffset.Parse(s,CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal).UtcDateTime;
     static double Num(string s)=>double.Parse(s,CultureInfo.InvariantCulture);
