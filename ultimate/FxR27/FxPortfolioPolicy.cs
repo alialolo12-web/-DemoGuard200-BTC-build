@@ -197,6 +197,35 @@ namespace cAlgo.Robots
                 InWindow(utc,lookahead,"2026-12-18T13:00:00Z","2026-12-18T16:30:00Z"))return "FX_CALENDAR_BLOCK";
             return ReviewedCalendarPayload.Blocked(active,compiled,utc,lookahead,out _)?"FX_CALENDAR_BLOCK":"CLEAR";
         }
+        // R29: expiry alone cannot disable an explicitly enabled DEMO experiment.
+        // Keep known blackout windows and all quote, risk and market checks. Do not claim
+        // that a stale list is a current economic calendar. Invalid payloads still fail closed.
+        public static bool DemoCalendarFallback(DateTime utc,CalendarGate active,CalendarGate compiled,bool live,bool executionTest,bool requireReviewed,int lookahead=5)
+            =>!live&&executionTest&&!requireReviewed&&active!=null&&active.Valid&&compiled!=null&&compiled.Valid&&
+              utc.Kind!=DateTimeKind.Local&&lookahead>=0&&lookahead<=120&&utc>=active.ValidUntil.AddMinutes(-lookahead);
+        private static bool R29KnownGlobal(DateTime utc,int lookahead)
+            =>InWindow(utc,lookahead,"2026-12-17T12:45:00Z","2026-12-17T16:00:00Z")||
+              InWindow(utc,lookahead,"2026-12-18T13:00:00Z","2026-12-18T16:30:00Z")||
+              // BEA release schedule reviewed 2026-12-16: GDP and PCE at 13:30 UTC Dec 23.
+              InWindow(utc,lookahead,"2026-12-23T12:45:00Z","2026-12-23T16:00:00Z");
+        public static string R29CalendarGate(string pair,DateTime utc,CalendarGate active,CalendarGate compiled,bool live,bool executionTest,bool requireReviewed,int lookahead=5)
+        {
+            if(live)return "LIVE_BLOCKED";
+            if(!IsFx(pair))return "UNAPPROVED_PAIR";
+            if(lookahead<0||lookahead>120||!SessionEntry(utc))return "FX_SESSION_OR_ROLLOVER_CLOSED";
+            if(active==null||!active.Valid||compiled==null||!compiled.Valid)return "FX_CALENDAR_INVALID";
+            if(R19Local(pair,utc,lookahead))return "FX_PAIR_NEWS_BLOCK";
+            if(R29KnownGlobal(utc,lookahead))return "FX_CALENDAR_BLOCK";
+            if(active.KnownWindowBlocked(utc,lookahead,out _)||compiled.KnownWindowBlocked(utc,lookahead,out _))return "FX_CALENDAR_BLOCK";
+            if(DemoCalendarFallback(utc,active,compiled,live,executionTest,requireReviewed,lookahead))return "CLEAR";
+            return R19Gate(pair,utc,active,compiled,lookahead);
+        }
+        public static bool R29CalendarRunway(string pair,DateTime utc,CalendarGate active,CalendarGate compiled,bool live,bool executionTest,bool requireReviewed)
+        {
+            for(int i=0;i<=MinimumRunwayMinutes;i++)
+                if(R29CalendarGate(pair,utc.AddMinutes(i),active,compiled,live,executionTest,requireReviewed,0)!="CLEAR")return false;
+            return true;
+        }
         public static bool R19Runway(string pair,DateTime utc,CalendarGate active,CalendarGate compiled)
         {
             for(int i=0;i<=MinimumRunwayMinutes;i++)
@@ -324,6 +353,20 @@ namespace cAlgo.Robots
         public static string PositionExitRequest(bool accountEmergency,bool maintenance,bool protectedPosition,bool reservationMatches)
             =>accountEmergency?"ACCOUNT_EQUITY_EMERGENCY":maintenance?"MANUAL_MAINTENANCE":
                 !protectedPosition?"PROTECTION_MISSING_OR_INVALID":!reservationMatches?"POSITION_RESERVATION_MISMATCH":"NONE";
+        // R29: prior closed trades do not constitute an integrity fault. Auto-authorize a
+        // reconciled, isolated, flat DEMO account only; retain the original ledger and drawdown.
+        // A previous run's runtime-only faults cannot be reconstructed by cTrader Cloud.
+        public static string DemoRestartGate(bool live,bool executionTest,FxLedger s,bool isolated,int open,int pending,double equity)
+        {
+            if(live||!executionTest)return "DEMO_EXECUTION_TEST_REQUIRED";
+            if(s==null||!s.Valid)return "STARTUP_LEDGER_WAIT";
+            if(!isolated||pending!=0)return "ACCOUNT_NOT_ISOLATED";
+            if(open!=0)return "RECOVERED_POSITION_WAIT";
+            if(s.Hard||!Positive(equity)||equity<=Floor(s.Peak))return "RESTART_RISK_BLOCK";
+            if(!Reconciled(s.Balance,equity))return "STARTUP_EQUITY_RECONCILIATION_WAIT";
+            if(s.DayBreach||DailyLossBreach(s,equity,executionTest))return "RESTART_DAILY_LOSS";
+            return "CLEAR";
+        }
         public static bool PriorReviewRequired(int total,int open,bool reviewedClean)
             =>(total>0||open>0)&&!reviewedClean;
         public static string DispatchGate(bool reviewRequired,bool hard,string hardReason)
