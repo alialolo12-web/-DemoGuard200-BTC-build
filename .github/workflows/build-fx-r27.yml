@@ -1,7 +1,7 @@
-name: R28 DEMO ledger recovery verification and build
+name: R29 DEMO ledger recovery verification and build
 on:
   push:
-    branches: ['fix/r28-ledger-recovery']
+    branches: ['fix/r29-demo-restart']
     paths:
       - 'ultimate/FxR27/**'
       - '.github/workflows/build-fx-r27.yml'
@@ -18,7 +18,7 @@ jobs:
         with: {dotnet-version: '6.0.x'}
       - name: Prior unchanged regression
         run: dotnet run --project ultimate/FxR17/tests/Tests.csproj -c Release
-      - name: R28 policy and ledger recovery checks
+      - name: R29 policy and ledger recovery checks
         run: dotnet run --project ultimate/FxR27/tests/Tests.csproj -c Release
       - name: Compile demo-only candidate
         shell: bash
@@ -34,12 +34,12 @@ jobs:
           x="$(find ultimate/FxR27/bin/Release -type f -name '*.algo' -print -quit)"
           test -n "$x"
           mkdir -p out
-          cp "$x" out/Ultimate_FX_R28_DEMO.algo
+          cp "$x" out/Ultimate_FX_R29_DEMO.algo
           cp ultimate/FxR27/{README.md,RecoverySignal.cs,UltimateTradingRobot_FX_R27_DEMO.cs,FxPortfolioPolicy.cs} out/
-          sha256sum out/Ultimate_FX_R28_DEMO.algo | tee out/SHA256.txt
+          sha256sum out/Ultimate_FX_R29_DEMO.algo | tee out/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Ultimate-FX-R28-DEMO
+          name: Ultimate-FX-R29-DEMO
           path: out/
           if-no-files-found: error
           retention-days: 30
