@@ -10,10 +10,11 @@ namespace cAlgo.Robots
     }
     public static class RecoverySignal
     {
-        public const string Arm="R27_M15_RECOVERY";
+        public const string Arm="R30_M15_RECOVERY_ALL_SESSIONS";
         public const double TargetR=1.5;
         public const int Length=33,MaxPositions=2;
-        public static bool Session(DateTime utc)=>utc.Kind!=DateTimeKind.Local&&utc.DayOfWeek!=DayOfWeek.Saturday&&utc.DayOfWeek!=DayOfWeek.Sunday&&utc.Hour>=7&&utc.Hour<19&&!(utc.DayOfWeek==DayOfWeek.Friday&&utc.Hour>=17);
+        // No fixed UTC-hour/day restriction; live entry checks the actual broker market hours.
+        public static bool Session(DateTime utc)=>utc.Kind!=DateTimeKind.Local;
         public static double Stop(double atr,double pip)
             =>FxPortfolioPolicy.Positive(atr)&&FxPortfolioPolicy.Positive(pip)&&1.2*atr/pip<=25?Math.Max(12,1.2*atr/pip):0;
         public static bool DirectionRoom(int usd,int same)=>usd!=0&&same==0;
@@ -26,7 +27,7 @@ namespace cAlgo.Robots
             int n=x.Length-1;
             for(int k=n-4;k<=n;k++)if(x[k].Time-x[k-1].Time!=TimeSpan.FromMinutes(15)){reason="M15_GAP";return 0;}
             var t=x[n].Time.AddMinutes(15);
-            if(!Session(t)){reason="R27_SESSION";return 0;}
+            if(!Session(t)){reason="INVALID_LOCAL_CLOCK";return 0;}
             atr=Enumerable.Range(n-13,14).Average(k=>Math.Max(x[k].H-x[k].L,Math.Max(Math.Abs(x[k].H-x[k-1].C),Math.Abs(x[k].L-x[k-1].C))));
             if(Stop(atr,pip)<=0){reason="STOP_OUTSIDE_12_25_PIPS";return 0;}
             double a=atr,fast=Enumerable.Range(n-7,8).Average(k=>x[k].C),slow=Enumerable.Range(n-31,32).Average(k=>x[k].C);
@@ -48,12 +49,12 @@ namespace cAlgo.Robots
                 if(result!=0){pattern="NONE";reason="DIRECTION_CONFLICT";return 0;}
                 result=d;pattern=pullback?"PULLBACK_RECOVERY":"RANGE_BREAK";
             }
-            reason=result==0?"NO_TREND_RECOVERY":"R27_CANDIDATE";
+            reason=result==0?"NO_TREND_RECOVERY":"R30_CANDIDATE";
             return result;
         }
     }
     public static class FxSetupBank
     {
-        public static FxSetupPlan Plan(string pair)=>FxPortfolioPolicy.IsFx(pair)?new FxSetupPlan(RecoverySignal.Arm,RecoverySignal.TargetR,"europe_us",false,"R27 explicit unvalidated DEMO experiment; no profitability qualification"):null;
+        public static FxSetupPlan Plan(string pair)=>FxPortfolioPolicy.IsFx(pair)?new FxSetupPlan(RecoverySignal.Arm,RecoverySignal.TargetR,"all",false,"R30 all broker sessions, unvalidated DEMO experiment; no profitability qualification"):null;
     }
 }
