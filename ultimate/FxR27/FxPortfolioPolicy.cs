@@ -220,6 +220,27 @@ namespace cAlgo.Robots
             if(DemoCalendarFallback(utc,active,compiled,live,executionTest,requireReviewed,lookahead))return "CLEAR";
             return R19Gate(pair,utc,active,compiled,lookahead);
         }
+        // R30: no fixed clock session, Friday cutoff or rollover clock.
+        // MarketHours.IsOpened and TimeTillClose are separately required at runtime.
+        public static string R30CalendarGate(string pair,DateTime utc,CalendarGate active,CalendarGate compiled,bool live,bool executionTest,bool requireReviewed,int lookahead=5)
+        {
+            if(live)return "LIVE_BLOCKED";
+            if(!IsFx(pair))return "UNAPPROVED_PAIR";
+            if(utc.Kind==DateTimeKind.Local||lookahead<0||lookahead>120)return "INVALID_CLOCK";
+            if(active==null||!active.Valid||compiled==null||!compiled.Valid)return "FX_CALENDAR_INVALID";
+            if(R19Local(pair,utc,lookahead))return "FX_PAIR_NEWS_BLOCK";
+            if(R29KnownGlobal(utc,lookahead)||active.KnownWindowBlocked(utc,lookahead,out _)||compiled.KnownWindowBlocked(utc,lookahead,out _))return "FX_CALENDAR_BLOCK";
+            if(DemoCalendarFallback(utc,active,compiled,live,executionTest,requireReviewed,lookahead))return "CLEAR";
+            if(utc.AddMinutes(lookahead)>=active.ValidUntil)return "FX_CALENDAR_SCOPE_EXPIRED";
+            return ReviewedCalendarPayload.Blocked(active,compiled,utc,lookahead,out _)?"FX_CALENDAR_BLOCK":"CLEAR";
+        }
+        public static bool R30CalendarRunway(string pair,DateTime utc,CalendarGate active,CalendarGate compiled,bool live,bool executionTest,bool requireReviewed)
+        {
+            for(int i=0;i<=MinimumRunwayMinutes;i++)
+                if(R30CalendarGate(pair,utc.AddMinutes(i),active,compiled,live,executionTest,requireReviewed,0)!="CLEAR")return false;
+            return true;
+        }
+        public static bool R30MarketAllows(bool open,double minutesToClose)=>open&&Finite(minutesToClose)&&minutesToClose>5;
         public static bool R29CalendarRunway(string pair,DateTime utc,CalendarGate active,CalendarGate compiled,bool live,bool executionTest,bool requireReviewed)
         {
             for(int i=0;i<=MinimumRunwayMinutes;i++)
