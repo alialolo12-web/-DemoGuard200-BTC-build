@@ -32,6 +32,32 @@ namespace cAlgo.Robots
             =>utc.Kind!=DateTimeKind.Local&&(window=="all"||window=="asia"&&utc.Hour<8||window=="europe_us"&&utc.Hour>=7&&utc.Hour<19);
         public static bool TargetAllows(double net,double risk)
             =>FxPortfolioPolicy.Positive(risk)&&FxPortfolioPolicy.Finite(net)&&net>=1&&net>=.5*risk;
+        // Smallest broker-tick-aligned target satisfying the existing net reward floors.
+        // Do not increase lot size or tighten SL simply to manufacture a trade.
+        // Expanded TP is a new DEMO hypothesis, not a guarantee of reaching it.
+        public static bool TryAdaptiveTarget(double stop,double tickPips,double baseR,double risk,double rawStopRisk,
+            Func<double,double> grossAtPips,out double target,out double net)
+        {
+            target=0;net=double.NaN;
+            if(!FxPortfolioPolicy.Positive(stop)||!FxPortfolioPolicy.Positive(tickPips)||tickPips>1||
+                !FxPortfolioPolicy.Positive(baseR)||baseR>2.5||!FxPortfolioPolicy.Positive(risk)||
+                !FxPortfolioPolicy.Positive(rawStopRisk)||risk<rawStopRisk||grossAtPips==null)return false;
+            double first=Math.Ceiling(stop*baseR/tickPips-1e-9),last=Math.Floor(stop*2.5/tickPips+1e-9);
+            if(first>last)return false;
+            // Use a bounded monotone search, then check the actual rounded estimate.
+            double best=last*tickPips;
+            net=FxPortfolioPolicy.NetTarget(grossAtPips(best),risk,rawStopRisk);
+            if(!TargetAllows(net,risk))return false;
+            double lo=first,hi=last;
+            for(int i=0;i<40&&lo<hi;i++)
+            {
+                double mid=Math.Floor(lo+(hi-lo)/2);
+                double trial=FxPortfolioPolicy.NetTarget(grossAtPips(mid*tickPips),risk,rawStopRisk);
+                if(TargetAllows(trial,risk))hi=mid;else lo=mid+1;
+            }
+            target=hi*tickPips;net=FxPortfolioPolicy.NetTarget(grossAtPips(target),risk,rawStopRisk);
+            return target>=stop*baseR-1e-8&&target<=stop*2.5+1e-8&&TargetAllows(net,risk);
+        }
         public static bool PaperCostAllows(double net,double risk)
             =>FxPortfolioPolicy.Positive(risk)&&FxPortfolioPolicy.Finite(net)&&net>=.5*risk;
         public static bool OrderAuthorized(bool live,bool executionTest,bool enabled,bool experiment,bool qualified)
