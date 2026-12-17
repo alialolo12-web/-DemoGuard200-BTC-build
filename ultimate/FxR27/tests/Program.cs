@@ -96,7 +96,32 @@ static class Program
         T(FxPortfolioPolicy.R29CalendarGate("EURUSD",CalendarGate.Utc("2026-12-19T09:00:00Z"),cal,cal,false,true,false)!="CLEAR","weekend stays closed");
         T(FxPortfolioPolicy.R29CalendarRunway("EURUSD",afterExpiry,cal,cal,false,true,false),"runway works after calendar expiry");
         T(!FxPortfolioPolicy.R29CalendarRunway("EURUSD",CalendarGate.Utc("2026-12-23T12:45:00Z"),cal,cal,false,true,false),"runway does not bypass news");
-        Console.WriteLine("R29_CHECKS "+n+" passed");
+        // No local artificial hour cutoff: real market availability is a separate required check.
+        foreach(var hour in new[]{0,1,6,7,18,19,21,22,23})
+        {
+            var when=CalendarGate.Utc("2026-12-21T00:00:00Z").AddHours(hour);
+            T(RecoverySignal.Session(when),"signal analysis at UTC hour "+hour);
+            T(FxPortfolioPolicy.R30CalendarGate("EURUSD",when,cal,cal,false,true,false)=="CLEAR","no artificial calendar-hour cutoff "+hour);
+        }
+        T(RecoverySignal.Session(CalendarGate.Utc("2026-12-20T23:00:00Z")),"Sunday broker session can be analyzed");
+        T(FxPortfolioPolicy.R30MarketAllows(true,60),"open broker market permits entry regardless of clock");
+        T(!FxPortfolioPolicy.R30MarketAllows(false,60),"closed broker market blocks");
+        T(!FxPortfolioPolicy.R30MarketAllows(true,5),"actual imminent broker close blocks");
+        T(!FxPortfolioPolicy.R30MarketAllows(true,double.NaN),"invalid broker hours block");
+        T(FxPortfolioPolicy.R30CalendarGate("EURUSD",afterExpiry,cal,cal,true,true,false)=="LIVE_BLOCKED","never real orders");
+        T(FxPortfolioPolicy.R30CalendarGate("EURUSD",afterExpiry,cal,cal,false,true,true)=="FX_CALENDAR_SCOPE_EXPIRED","strict calendar still respected");
+        T(FxPortfolioPolicy.R30CalendarGate("EURUSD",CalendarGate.Utc("2026-12-23T13:30:00Z"),cal,cal,false,true,false)=="FX_CALENDAR_BLOCK","known news blackout retained");
+        T(FxPortfolioPolicy.R30CalendarGate("USDJPY",CalendarGate.Utc("2026-12-18T09:00:00Z"),cal,cal,false,true,false)=="FX_PAIR_NEWS_BLOCK","pair news retained");
+        T(FxPortfolioPolicy.R30CalendarRunway("EURUSD",CalendarGate.Utc("2026-12-21T23:50:00Z"),cal,cal,false,true,false),"midnight is not an artificial cutoff");
+        T(!FxSetupSignal.TargetAllows(.55,1.25),"old fixed target too small");
+        T(FxSetupSignal.TryAdaptiveTarget(12,.1,1.5,1.25,.8,p=>p*.055,out var adaptive,out var adaptiveNet),"small-account target can be recovered without enlarging lot or stop");
+        T(adaptive>18&&adaptive<=30&&adaptiveNet>=1&&adaptiveNet>=.625,"bounded adaptive target meets previous floors");
+        T(!FxSetupSignal.TargetAllows(FxPortfolioPolicy.NetTarget((adaptive-.1)*.055,1.25,.8),1.25),"smallest tick-aligned acceptable target");
+        T(FxSetupSignal.TryAdaptiveTarget(12,.1,1.5,1.5,1.2,p=>p*.1,out var normal,out var normalNet)&&Math.Abs(normal-18)<1e-8&&normalNet>=1,"preserve base target if adequate");
+        T(!FxSetupSignal.TryAdaptiveTarget(12,.1,1.5,1.25,.8,p=>p*.02,out _,out _),"unachievable target still rejected");
+        T(!FxSetupSignal.TryAdaptiveTarget(12,.1,1.5,.5,.8,p=>p*.1,out _,out _),"invalid risk model rejected");
+        T(!FxSetupSignal.TryAdaptiveTarget(12,.1,1.5,1.25,.8,p=>double.NaN,out _,out _),"invalid price estimate rejected");
+        Console.WriteLine("R30_CHECKS "+n+" passed");
     }
     static DateTime Parse(string s)=>long.TryParse(s,NumberStyles.Integer,CultureInfo.InvariantCulture,out long z)?DateTimeOffset.FromUnixTimeMilliseconds(z).UtcDateTime:DateTimeOffset.Parse(s,CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal).UtcDateTime;
     static double Num(string s)=>double.Parse(s,CultureInfo.InvariantCulture);
