@@ -9,7 +9,7 @@ namespace cAlgo.Robots
 {
     // Separate research pilot. Never execute on a real account. FX only; new frozen research hypothesis, not a profitable release.
     [Robot(TimeZone=TimeZones.UTC,AccessRights=AccessRights.None)]
-    public class UltimateTradingRobot_FX_R29_DEMO : Robot
+    public class UltimateTradingRobot_FX_R30_DEMO : Robot
     {
         private const string Label="ULTIMATE_FX_R13_DEMO";
         private sealed class Ctx
@@ -57,14 +57,14 @@ namespace cAlgo.Robots
                 if(_ledgerInvalidSince<0)_ledgerInvalidSince=now;
                 if(ledger.Fault!=_lastLedgerFault||now-_lastLedgerWait>=30)
                 {
-                    Print("FX_R29_LEDGER_WAIT reason={0} seconds={1:F1} balance={2:F4} equity={3:F4} pendingClose={4}",ledger.Fault,now-_ledgerInvalidSince,Account.Balance,equity,_pendingCloseIds.Count);
+                    Print("FX_R30_LEDGER_WAIT reason={0} seconds={1:F1} balance={2:F4} equity={3:F4} pendingClose={4}",ledger.Fault,now-_ledgerInvalidSince,Account.Balance,equity,_pendingCloseIds.Count);
                     _lastLedgerWait=now;_lastLedgerFault=ledger.Fault;
                 }
                 return; // Never submit orders with invalid ledger; no timeout bypass.
             }
             if(ledger.Valid&&_ledgerInvalidSince>=0)
             {
-                Print("FX_R29_LEDGER_RECOVERED seconds={0:F2} lastFault={1} hard={2}",now-_ledgerInvalidSince,_lastLedgerFault,_hard);
+                Print("FX_R30_LEDGER_RECOVERED seconds={0:F2} lastFault={1} hard={2}",now-_ledgerInvalidSince,_lastLedgerFault,_hard);
                 _ledgerInvalidSince=-1;_lastLedgerFault="NONE";
             }
             if(action!="NONE")LatchHard(action);
@@ -73,7 +73,7 @@ namespace cAlgo.Robots
         private long _blockedSignals;
         private void LatchHard(string reason)
         {
-            if(!_hard){_hard=true;_hardReason=reason;Print("FX_R29_HARD_CAUSE reason={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z",reason,Server.Time);}
+            if(!_hard){_hard=true;_hardReason=reason;Print("FX_R30_HARD_CAUSE reason={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z",reason,Server.Time);}
         }
         private DateTime _paused=DateTime.MinValue;
         private string _pauseReason="NONE";
@@ -193,13 +193,13 @@ namespace cAlgo.Robots
                 if(_baselineSignature==null)
                 {
                     _baselineSignature=signature;_openingBalance=opening;
-                    Print("FX_R29_BASELINE openingUSD={0:F2} balanceUSD={1:F2} priorClosed={2} ownClosed={3} seedSource={4}",opening,balanceSnapshot,prior.Length,h.Length,seedIdentity.StartsWith("inferred")?"inferred":"broker-deposit");
+                    Print("FX_R30_BASELINE openingUSD={0:F2} balanceUSD={1:F2} priorClosed={2} ownClosed={3} seedSource={4}",opening,balanceSnapshot,prior.Length,h.Length,seedIdentity.StartsWith("inferred")?"inferred":"broker-deposit");
                 }
                 else if(_baselineSignature!=signature||Math.Abs(opening-_openingBalance)>.000001)
                     return FxLedger.Invalid("BASELINE_CHANGED");
                 foreach(var id in _pendingCloseIds.ToArray())
                 {
-                    Print("FX_R29_CLOSE_RECONCILED id={0}",id);
+                    Print("FX_R30_CLOSE_RECONCILED id={0}",id);
                     _pendingCloseIds.Remove(id);
                 }
                 return ledger;
@@ -219,11 +219,11 @@ namespace cAlgo.Robots
         protected override void OnStart()
         {
             if(Account.IsLive||Account.Asset.Name!="USD"||!FxPortfolioPolicy.Finite(RiskPercent)||RiskPercent<.25||RiskPercent>100*FxPortfolioPolicy.RiskLimit(ExecutionTest))
-            {Print("FX R29 BLOCK: isolated USD DEMO only; risk max 3% in execution test and 2% otherwise; never live.");Stop();return;}
+            {Print("FX R30 BLOCK: isolated USD DEMO only; risk max 3% in execution test and 2% otherwise; never live.");Stop();return;}
             _compiled=FxPortfolioPolicy.CreateR19Calendar();_calendar=_compiled;
             if(!string.IsNullOrEmpty(CalendarPayload)&&!ReviewedCalendarPayload.TryParse(CalendarPayload,out _calendar))_calendar=ReviewedCalendarPayload.Invalid();
             if(!_compiled.Valid)_calendar=ReviewedCalendarPayload.Invalid();
-            Print("FX_R29_FX_CALENDAR valid={0} expires={1:yyyy-MM-dd HH:mm} UTC strict={2}; selected event coverage only; seven majors; DEMO only",_calendar.Valid,_calendar.ValidUntil,RequireReviewedCalendar);
+            Print("FX_R30_FX_CALENDAR valid={0} expires={1:yyyy-MM-dd HH:mm} UTC strict={2}; selected event coverage only; seven majors; DEMO only",_calendar.Valid,_calendar.ValidUntil,RequireReviewedCalendar);
             ReportCalendarMode();
             foreach(var name in FxPortfolioPolicy.Pairs)
             {
@@ -243,15 +243,15 @@ namespace cAlgo.Robots
                     c.TrendFast=Indicators.ExponentialMovingAverage(c.M15.ClosePrices,20);c.TrendSlow=Indicators.ExponentialMovingAverage(c.M15.ClosePrices,50);
                     c.Atr=Indicators.AverageTrueRange(c.M15,14,MovingAverageType.WilderSmoothing);
                     _ctx.Add(name,c);
-                    Print("FX_R29_SETUP symbol={0} minUnits={1} step={2} maxUnits={3} pip={4} tick={5} m5={6} m15={7}",name,s.VolumeInUnitsMin,s.VolumeInUnitsStep,s.VolumeInUnitsMax,s.PipSize,s.TickSize,c.M5.Count,c.M15.Count);
+                    Print("FX_R30_SETUP symbol={0} minUnits={1} step={2} maxUnits={3} pip={4} tick={5} m5={6} m15={7}",name,s.VolumeInUnitsMin,s.VolumeInUnitsStep,s.VolumeInUnitsMax,s.PipSize,s.TickSize,c.M5.Count,c.M15.Count);
                 }
-                catch(Exception ex){Print("FX_R29_UNAVAILABLE symbol={0} reason={1}; no fallback",name,ex.GetType().Name);}
+                catch(Exception ex){Print("FX_R30_UNAVAILABLE symbol={0} reason={1}; no fallback",name,ex.GetType().Name);}
             }
-            if(_ctx.Count==0){Print("FX R29 BLOCK: no exact FX contracts available.");Stop();return;}
-            Print("FX_R29_UNIVERSE available={0} requested={1} missing={2}",_ctx.Count,FxPortfolioPolicy.Pairs.Length,string.Join(",",FxPortfolioPolicy.Pairs.Where(x=>!_ctx.ContainsKey(x))));
+            if(_ctx.Count==0){Print("FX R30 BLOCK: no exact FX contracts available.");Stop();return;}
+            Print("FX_R30_UNIVERSE available={0} requested={1} missing={2}",_ctx.Count,FxPortfolioPolicy.Pairs.Length,string.Join(",",FxPortfolioPolicy.Pairs.Where(x=>!_ctx.ContainsKey(x))));
             var own=Own();var ledger=Ledger();
             if(!Isolated(own)||(!ledger.Valid&&!ledger.Retryable))
-            {Print("FX_R29_STARTUP_BLOCK reason={0} isolated={1}",ledger.Fault,Isolated(own));Stop();return;}
+            {Print("FX_R30_STARTUP_BLOCK reason={0} isolated={1}",ledger.Fault,Isolated(own));Stop();return;}
             // Automatic reconciliation on the explicitly enabled DEMO experiment.
             // No manual attestation and no reset of closed losses, seed, peak or day risk.
             _reviewRequired=true;
@@ -269,7 +269,7 @@ namespace cAlgo.Robots
                 {
                     _reserved[p.Id]=new Reservation{Symbol=p.SymbolName,Buy=buy,Units=p.VolumeInUnits,
                         Risk=double.NaN,Range=double.NaN,SL=p.StopLoss,TP=p.TakeProfit,Arm="RECOVERED_PROTECTED"};
-                    Print("FX_R29_RECOVERED_HOLD id={0} symbol={1} sl={2} tp={3}; new orders blocked until flat reconciled account",p.Id,p.SymbolName,p.StopLoss,p.TakeProfit);
+                    Print("FX_R30_RECOVERED_HOLD id={0} symbol={1} sl={2} tp={3}; new orders blocked until flat reconciled account",p.Id,p.SymbolName,p.StopLoss,p.TakeProfit);
                 }
             }
             foreach(var c in _ctx.Values)
@@ -283,12 +283,12 @@ namespace cAlgo.Robots
                 c.S.Tick+=OnQuote;
             }
             Positions.Closed+=OnClosed;_ready=true;Timer.Start(1);
-            Print("FX R29 DEMO host={0} pairs={1} enabled={2} maintenance={3} | 2 shared positions, 300/day 1500/week ceilings; never live.",SymbolName,string.Join(",",_ctx.Keys),EnableOrders,Maintenance);
-            Print("FX_R29_PROFILE mode={0} portfolioRiskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | 1.5% max entry in test, max 1000 units, closed M15 bars, no probes or timed exit",ExecutionTest,RiskPercent,100*FxPortfolioPolicy.DailyLossLimit(ExecutionTest));
-            Print("FX_R29_EXIT_POLICY broker SL/TP; news, session, UTC day, feed, daily pause and disabled entries do not close protected positions; explicit maintenance and verified emergency/fault exceptions");
-            Print("FX_R29_TARGET stopATR=1.2 minStopPips=12 maxStopPips=25 targetR=1.5 minEstimatedNetTargetUSD=1 minEstimatedNetRR=.50; targets not guaranteed");
-            Print("FX_R29_RESEARCH M15 recovery experiment={0} paper={1} orders={2} preservedLabel={3}; unvalidated DEMO experiment only",ExperimentalOrders,PaperTest,EnableOrders,Label);
-            foreach(var c in _ctx.Values)Print("FX_R29_PLAN symbol={0} arm={1} targetR={2} windowUTC={3} researchGatePassed={4} evidence={5}",c.S.Name,c.Plan.Arm,c.Plan.RR,c.Plan.Window,c.Plan.Qualified,c.Plan.Evidence);
+            Print("FX R30 DEMO host={0} pairs={1} enabled={2} maintenance={3} | all broker market hours, no fixed clock cutoff; 2 shared positions, 300/day 1500/week ceilings; never live.",SymbolName,string.Join(",",_ctx.Keys),EnableOrders,Maintenance);
+            Print("FX_R30_PROFILE mode={0} portfolioRiskPct={1:F2} dailyPct={2:F2} hardDrawdownPct=10 | 1.5% max entry in test, max 1000 units, closed M15 bars, no probes or timed exit",ExecutionTest,RiskPercent,100*FxPortfolioPolicy.DailyLossLimit(ExecutionTest));
+            Print("FX_R30_EXIT_POLICY broker SL/TP; news, session, UTC day, feed, daily pause and disabled entries do not close protected positions; explicit maintenance and verified emergency/fault exceptions");
+            Print("FX_R30_TARGET stopATR=1.2 minStopPips=12 maxStopPips=25 targetR=1.5 to 2.5 adaptive minEstimatedNetTargetUSD=1 minEstimatedNetRR=.50; targets not guaranteed");
+            Print("FX_R30_RESEARCH M15 recovery experiment={0} paper={1} orders={2} preservedLabel={3}; unvalidated DEMO experiment only",ExperimentalOrders,PaperTest,EnableOrders,Label);
+            foreach(var c in _ctx.Values)Print("FX_R30_PLAN symbol={0} arm={1} targetR={2} windowUTC={3} researchGatePassed={4} evidence={5}",c.S.Name,c.Plan.Arm,c.Plan.RR,c.Plan.Window,c.Plan.Qualified,c.Plan.Evidence);
             foreach(var c in _ctx.Values)AuditRecent(c,Server.Time);
             Compact(ledger);
             Report(ledger);
@@ -298,10 +298,10 @@ namespace cAlgo.Robots
             if(!_ready||Account.IsLive||!_ctx.TryGetValue(e.SymbolName,out var c))return;
             bool seen=c.FxFeed.Observe(Server.Time,_clock.Elapsed.TotalSeconds,e.Bid,e.Ask,c.S.PipSize);
             if(seen)
-            {if(c.Ticks<long.MaxValue)c.Ticks++;if(c.Ticks==1)Print("FX_R29_FIRST_QUOTE symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z",e.SymbolName,Server.Time);}
+            {if(c.Ticks<long.MaxValue)c.Ticks++;if(c.Ticks==1)Print("FX_R30_FIRST_QUOTE symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z",e.SymbolName,Server.Time);}
             if(seen)ObservePaper(c,e.Bid,e.Ask);
             if(c.FxFeed.ConsumeRecoveryExit())
-                Print("FX_R29_FEED_RECOVERY symbol={0}; entry quarantine only, broker protection retained",c.S.Name);
+                Print("FX_R30_FEED_RECOVERY symbol={0}; entry quarantine only, broker protection retained",c.S.Name);
         }
         private void OnClosed(PositionClosedEventArgs e)
         {
@@ -312,11 +312,11 @@ namespace cAlgo.Robots
             ctx.LastClosedUtc=Server.Time;
             _pendingCloseIds.Add(p.Id);
             var h=History.FindByPositionId(p.Id).LastOrDefault();
-            if(h==null){Print("FX_R29_CLOSE id={0} ledger not visible; check History",p.Id);return;}
-            Print("FX_R29_CLOSE id={0} symbol={1} utc={2:yyyy-MM-ddTHH:mm:ss}Z units={3} netUSD={4:F4} grossUSD={5:F4} commissionUSD={6:F4} swapUSD={7:F4} reason={8}",
+            if(h==null){Print("FX_R30_CLOSE id={0} ledger not visible; check History",p.Id);return;}
+            Print("FX_R30_CLOSE id={0} symbol={1} utc={2:yyyy-MM-ddTHH:mm:ss}Z units={3} netUSD={4:F4} grossUSD={5:F4} commissionUSD={6:F4} swapUSD={7:F4} reason={8}",
                 p.Id,p.SymbolName,h.ClosingTime,h.VolumeInUnits,h.NetProfit,h.GrossProfit,h.Commissions,h.Swap,e.Reason);
             ctx.LastNet=h.NetProfit;ctx.LossStreak=h.NetProfit<0?Math.Min(2,ctx.LossStreak+1):0;
-            Print("FX_R29_TRADE_ARM id={0} symbol={1} kind={2} netUSD={3:F4} exitRequest={4} brokerReason={5} bestObservedNet={6:F4} worstObservedNet={7:F4} cooldownMin={8}",
+            Print("FX_R30_TRADE_ARM id={0} symbol={1} kind={2} netUSD={3:F4} exitRequest={4} brokerReason={5} bestObservedNet={6:F4} worstObservedNet={7:F4} cooldownMin={8}",
                 p.Id,p.SymbolName,arm,h.NetProfit,requestedExit,e.Reason,res?.BestNet??0,res?.WorstNet??0,FxPortfolioPolicy.CooldownMinutes(ctx.LastNet,ctx.LossStreak));
             if(res!=null)
             {
@@ -331,45 +331,45 @@ namespace cAlgo.Robots
             foreach(var c in _ctx.Values)
             {
                 var open=Open(c,out var left);
-                Print("FX_R29_STATUS symbol={0} open={1} minutesLeft={2:F1} quoteReady={3} ticks={4} m5={5} m15={6} signals={7} fills={8} spreadBps={9:F2}",
+                Print("FX_R30_STATUS symbol={0} open={1} minutesLeft={2:F1} quoteReady={3} ticks={4} m5={5} m15={6} signals={7} fills={8} spreadBps={9:F2}",
                     c.S.Name,open,left,Ready(c,_lastReport),c.Ticks,c.M5.Count,c.M15.Count,c.Signals,c.Fills,FxPortfolioPolicy.SpreadBps(c.S.Bid,c.S.Ask));
-                Print("FX_R29_DIAGNOSTIC symbol={0} quoteState={1} attempts={2} skips={3} lastDecision={4} ordersEnabled={5} dayPaused={6}",
+                Print("FX_R30_DIAGNOSTIC symbol={0} quoteState={1} attempts={2} skips={3} lastDecision={4} ordersEnabled={5} dayPaused={6}",
                     c.S.Name,FeedStatus(c,_lastReport),c.Attempts,c.Skips,c.LastDecision,EnableOrders,_paused==Server.Time.Date);
-                Print("FX_R29_FX_STATUS symbol={0} calendarGate={1} currentOperationalGate={2} spreadPips={3:F2}",c.S.Name,CalendarFor(c,Server.Time),EntryGate(c,s,false),(c.S.Ask-c.S.Bid)/c.S.PipSize);
-                Print("FX_R29_SYMBOL_GATE symbol={0} blocked={1} untilUtc={2:yyyy-MM-ddTHH:mm:ss}Z rejectsOnRecordedDay={3} lastError={4}",
+                Print("FX_R30_FX_STATUS symbol={0} calendarGate={1} currentOperationalGate={2} spreadPips={3:F2}",c.S.Name,CalendarFor(c,Server.Time),EntryGate(c,s,false),(c.S.Ask-c.S.Bid)/c.S.PipSize);
+                Print("FX_R30_SYMBOL_GATE symbol={0} blocked={1} untilUtc={2:yyyy-MM-ddTHH:mm:ss}Z rejectsOnRecordedDay={3} lastError={4}",
                     c.S.Name,c.RejectGate.Blocked(Server.Time),c.RejectGate.Until,c.RejectGate.Count,c.RejectGate.LastError);
-                Print("FX_R29_STRATEGY symbol={0} pullbackSignals={1} breakoutSignals={2} lastEntryUtc={3:yyyy-MM-ddTHH:mm:ss}Z lastCloseUtc={4:yyyy-MM-ddTHH:mm:ss}Z",
+                Print("FX_R30_STRATEGY symbol={0} pullbackSignals={1} breakoutSignals={2} lastEntryUtc={3:yyyy-MM-ddTHH:mm:ss}Z lastCloseUtc={4:yyyy-MM-ddTHH:mm:ss}Z",
                     c.S.Name,c.PullbackSignals,c.BreakoutSignals,c.LastEntryUtc,c.LastClosedUtc);
-                Print("FX_R29_SCAN_SUMMARY symbol={0} evaluated={1} lastBarUtc={2:yyyy-MM-ddTHH:mm:ss}Z reason={3} totalSignals={4}",
+                Print("FX_R30_SCAN_SUMMARY symbol={0} evaluated={1} lastBarUtc={2:yyyy-MM-ddTHH:mm:ss}Z reason={3} totalSignals={4}",
                     c.S.Name,c.Evaluated,c.Decision,c.ScanReason,c.Signals);
-                Print("FX_R29_PATTERNS symbol={0} pullbacks={1} breakouts={2} lossStreak={3} cooldownMin={4}",c.S.Name,c.PullbackSignals,c.BreakoutSignals,c.LossStreak,FxPortfolioPolicy.CooldownMinutes(c.LastNet,c.LossStreak));
+                Print("FX_R30_PATTERNS symbol={0} pullbacks={1} breakouts={2} lossStreak={3} cooldownMin={4}",c.S.Name,c.PullbackSignals,c.BreakoutSignals,c.LossStreak,FxPortfolioPolicy.CooldownMinutes(c.LastNet,c.LossStreak));
                 Preflight(c,s);
             }
             foreach(var item in _sessionStats)
-                Print("FX_R29_SESSION_ARM key={0} closed={1} wins={2} losses={3} netUSD={4:F4} commissionUSD={5:F4}",item.Key,item.Value[0],item.Value[1],item.Value[2],item.Value[3],item.Value[4]);
-            Print("FX_R29_GLOBAL_GATE dayPaused={0} reason={1} hard={2} hardReason={3} priorReviewRequired={4} equityEmergency={5}",_paused==Server.Time.Date,_paused==Server.Time.Date?_pauseReason:"NONE",_hard,_hardReason,_reviewRequired,_accountEmergency);
+                Print("FX_R30_SESSION_ARM key={0} closed={1} wins={2} losses={3} netUSD={4:F4} commissionUSD={5:F4}",item.Key,item.Value[0],item.Value[1],item.Value[2],item.Value[3],item.Value[4]);
+            Print("FX_R30_GLOBAL_GATE dayPaused={0} reason={1} hard={2} hardReason={3} priorReviewRequired={4} equityEmergency={5}",_paused==Server.Time.Date,_paused==Server.Time.Date?_pauseReason:"NONE",_hard,_hardReason,_reviewRequired,_accountEmergency);
             foreach(var pos in Own())
-                Print("FX_R29_POSITION_POLICY id={0} symbol={1} sl={2} tp={3} netUSD={4:F4} closeRequested={5} requestReason={6}",pos.Id,pos.SymbolName,pos.StopLoss,pos.TakeProfit,pos.NetProfit,_exit.Contains(pos.Id),_exitReason.TryGetValue(pos.Id,out var why)?why:"BROKER_SL_TP_HOLD");
+                Print("FX_R30_POSITION_POLICY id={0} symbol={1} sl={2} tp={3} netUSD={4:F4} closeRequested={5} requestReason={6}",pos.Id,pos.SymbolName,pos.StopLoss,pos.TakeProfit,pos.NetProfit,_exit.Contains(pos.Id),_exitReason.TryGetValue(pos.Id,out var why)?why:"BROKER_SL_TP_HOLD");
             // Replayed closed trades counted by entry date, plus any currently open own trade.
             // Daily and weekly counts include open trades, not just history.
             var reportUtc=Server.Time;var own=Own();
             int dayUsed=s.Today+own.Count(x=>x.EntryTime.Date==reportUtc.Date);
             int weekUsed=s.Week+own.Count(x=>FxPortfolioPolicy.Monday(x.EntryTime)==FxPortfolioPolicy.Monday(reportUtc));
             int fxUsed=s.FxWeek+own.Count(x=>FxPortfolioPolicy.IsFx(x.SymbolName)&&FxPortfolioPolicy.Monday(x.EntryTime)==FxPortfolioPolicy.Monday(reportUtc));
-            Print("FX_R29_FX_LIMITS weekUsed={0} weekMax={1}",fxUsed,FxPortfolioPolicy.MaxFxWeekly);
+            Print("FX_R30_FX_LIMITS weekUsed={0} weekMax={1}",fxUsed,FxPortfolioPolicy.MaxFxWeekly);
             foreach(var pair in FxPortfolioPolicy.Pairs)
             {
                 var rows=History.Where(h=>h.Label==Label&&h.SymbolName==pair&&FxPortfolioPolicy.Monday(h.ClosingTime)==FxPortfolioPolicy.Monday(reportUtc)).ToArray();
-                Print("FX_R29_PAIR_WEEK symbol={0} closed={1} wins={2} losses={3} netUSD={4:F4} grossUSD={5:F4} commissionUSD={6:F4} swapUSD={7:F4}",
+                Print("FX_R30_PAIR_WEEK symbol={0} closed={1} wins={2} losses={3} netUSD={4:F4} grossUSD={5:F4} commissionUSD={6:F4} swapUSD={7:F4}",
                     pair,rows.Length,rows.Count(x=>x.NetProfit>0),rows.Count(x=>x.NetProfit<0),rows.Sum(x=>x.NetProfit),rows.Sum(x=>x.GrossProfit),rows.Sum(x=>x.Commissions),rows.Sum(x=>x.Swap));
             }
-            Print("FX_R29_TRADE_LIMITS utc={0:yyyy-MM-ddTHH:mm:ss}Z ledgerValid={1} dayUsed={2} dayMax={3} weekUsed={4} weekMax={5} | ceilings, not quotas",
+            Print("FX_R30_TRADE_LIMITS utc={0:yyyy-MM-ddTHH:mm:ss}Z ledgerValid={1} dayUsed={2} dayMax={3} weekUsed={4} weekMax={5} | ceilings, not quotas",
                 reportUtc,s.Valid,dayUsed,FxPortfolioPolicy.MaxDaily,weekUsed,FxPortfolioPolicy.MaxWeekly);
-            Print("FX_R29_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z valid={1} hard={2} balanceUSD={3:F4} equityUSD={4:F4} weekNet={5:F4} dayNet={6:F4} total={7} open={8} maintenance={9}",
+            Print("FX_R30_REPORT utc={0:yyyy-MM-ddTHH:mm:ss}Z valid={1} hard={2} balanceUSD={3:F4} equityUSD={4:F4} weekNet={5:F4} dayNet={6:F4} total={7} open={8} maintenance={9}",
                 Server.Time,s.Valid,_hard,s.Balance,Equity,s.WeekNet,s.DayNet,s.Total,Positions.Count,Maintenance);
             bool exposureValid=Available(s,out var budget,out var room,out var usedRisk,out var usedMargin);
-            Print("FX_R29_CAPITAL balanceUSD={0:F2} equityUSD={1:F2} freeMarginUSD={2:F2} riskBudgetUSD={3:F3} marginRoomUSD={4:F3}",Account.Balance,Account.Equity,Account.FreeMargin,budget,room);
-            Print("FX_R29_PORTFOLIO open={0} maxOpen={1} exposureValid={2} reservedRiskUSD={3:F3} remainingRiskUSD={4:F3} usedMarginUSD={5:F3} remainingMarginUSD={6:F3}",
+            Print("FX_R30_CAPITAL balanceUSD={0:F2} equityUSD={1:F2} freeMarginUSD={2:F2} riskBudgetUSD={3:F3} marginRoomUSD={4:F3}",Account.Balance,Account.Equity,Account.FreeMargin,budget,room);
+            Print("FX_R30_PORTFOLIO open={0} maxOpen={1} exposureValid={2} reservedRiskUSD={3:F3} remainingRiskUSD={4:F3} usedMarginUSD={5:F3} remainingMarginUSD={6:F3}",
                 own.Length,FxPortfolioPolicy.MaxOpen,exposureValid,usedRisk,budget,usedMargin,room);
         }
         private void PauseDay(string reason)
@@ -378,7 +378,7 @@ namespace cAlgo.Robots
             if(_paused!=Server.Time.Date)
             {
                 _paused=Server.Time.Date;_pauseReason=reason;
-                Print("FX_R29_DAY_PAUSE utc={0:yyyy-MM-ddTHH:mm:ss}Z reason={1}",Server.Time,reason);
+                Print("FX_R30_DAY_PAUSE utc={0:yyyy-MM-ddTHH:mm:ss}Z reason={1}",Server.Time,reason);
             }
         }
         private void ReconcileStartup(FxLedger s,Position[] own)
@@ -387,18 +387,18 @@ namespace cAlgo.Robots
             string reason=FxPortfolioPolicy.DemoRestartGate(Account.IsLive,ExecutionTest,s,Isolated(own),own.Length,PendingOrders.Count,Equity);
             if(reason!=_startupReason)
             {
-                Print("FX_R29_RESTART_CHECK reason={0} history={1} open={2} pending={3} valid={4} balance={5:F2} equity={6:F2} peak={7:F2} dayBreach={8}",
+                Print("FX_R30_RESTART_CHECK reason={0} history={1} open={2} pending={3} valid={4} balance={5:F2} equity={6:F2} peak={7:F2} dayBreach={8}",
                     reason,s.Total,own.Length,PendingOrders.Count,s.Valid,s.Balance,Equity,s.Peak,s.DayBreach);
                 _startupReason=reason;
             }
             if(reason=="CLEAR")
             {
                 _reviewRequired=false;
-                Print("FX_R29_RESTART_AUTHORIZED history={0} originalOpening={1:F2} peak={2:F2}; no prior-journal flag required on reconciled DEMO",s.Total,s.Opening,s.Peak);
+                Print("FX_R30_RESTART_AUTHORIZED history={0} originalOpening={1:F2} peak={2:F2}; no prior-journal flag required on reconciled DEMO",s.Total,s.Opening,s.Peak);
             }
         }
-        private string CalendarFor(Ctx c,DateTime utc)=>FxPortfolioPolicy.R29CalendarGate(c.S.Name,utc,_calendar,_compiled,Account.IsLive,ExecutionTest,RequireReviewedCalendar);
-        private bool CalendarRunway(Ctx c,DateTime utc)=>FxPortfolioPolicy.R29CalendarRunway(c.S.Name,utc,_calendar,_compiled,Account.IsLive,ExecutionTest,RequireReviewedCalendar);
+        private string CalendarFor(Ctx c,DateTime utc)=>FxPortfolioPolicy.R30CalendarGate(c.S.Name,utc,_calendar,_compiled,Account.IsLive,ExecutionTest,RequireReviewedCalendar);
+        private bool CalendarRunway(Ctx c,DateTime utc)=>FxPortfolioPolicy.R30CalendarRunway(c.S.Name,utc,_calendar,_compiled,Account.IsLive,ExecutionTest,RequireReviewedCalendar);
         private void ReportCalendarMode()
         {
             string mode=_calendar==null||!_calendar.Valid?"INVALID":
@@ -406,7 +406,7 @@ namespace cAlgo.Robots
                 Server.Time.AddMinutes(5)>=_calendar.ValidUntil?"EXPIRED_STRICT_BLOCK":"REVIEWED_SELECTED_WINDOWS";
             if(mode==_lastCalendarMode)return;
             _lastCalendarMode=mode;
-            Print("FX_R29_CALENDAR_MODE mode={0}; known events retained; stale mode is not a live news feed",mode);
+            Print("FX_R30_CALENDAR_MODE mode={0}; known events retained; stale mode is not a live news feed",mode);
         }
         private void Manage(FxLedger s)
         {
@@ -417,7 +417,7 @@ namespace cAlgo.Robots
             if(FxPortfolioPolicy.AccountEmergency(s,eq)&&!_accountEmergency)
             {
                 _accountEmergency=true;LatchHard("ACCOUNT_EQUITY_EMERGENCY");
-                Print("FX_R29_EQUITY_EMERGENCY equity={0:F4} peak={1:F4} floor={2:F4}; emergency close requested",eq,s.Peak,FxPortfolioPolicy.Floor(s.Peak));
+                Print("FX_R30_EQUITY_EMERGENCY equity={0:F4} peak={1:F4} floor={2:F4}; emergency close requested",eq,s.Peak,FxPortfolioPolicy.Floor(s.Peak));
             }
             // The daily loss limit suspends further entries, not normal protected positions.
             if(s.Valid&&FxPortfolioPolicy.DailyLossBreach(s,RiskEquity(own),ExecutionTest))PauseDay("DAILY_LOSS_OR_EQUITY");
@@ -437,11 +437,11 @@ namespace cAlgo.Robots
                 if(!_exit.Contains(p.Id)||!open||!Fresh(c,now)||now-c.LastClose<10||Account.IsLive)continue;
                 c.LastClose=now;
                 string requested=_exitReason.TryGetValue(p.Id,out var why)?why:"UNEXPECTED_REQUEST";
-                try{var result=ClosePosition(p);Print("FX_R29_EXIT id={0} reason={1} success={2} error={3}",p.Id,requested,result.IsSuccessful,result.Error);}
-                catch(Exception ex){LatchHard("EXIT_EXCEPTION");Print("FX_R29_EXIT_EXCEPTION id={0} type={1}",p.Id,ex.GetType().Name);}
+                try{var result=ClosePosition(p);Print("FX_R30_EXIT id={0} reason={1} success={2} error={3}",p.Id,requested,result.IsSuccessful,result.Error);}
+                catch(Exception ex){LatchHard("EXIT_EXCEPTION");Print("FX_R30_EXIT_EXCEPTION id={0} type={1}",p.Id,ex.GetType().Name);}
             }
             if(_hard&&Own().Length==0&&!_hardReported)
-            {_hardReported=true;Print("FX R29 HARD LATCH: no more orders; live signal analysis stays active. Cause={0}. Review before restart.",_hardReason);}
+            {_hardReported=true;Print("FX R30 HARD LATCH: no more orders; live signal analysis stays active. Cause={0}. Review before restart.",_hardReason);}
         }
         private int ScanWait(Ctx c,DateTime now,string reason)
         {
@@ -450,7 +450,7 @@ namespace cAlgo.Robots
             if(c.LastScanLog!=slot)
             {
                 c.LastScanLog=slot;Count(_scanReasons,reason);
-                Print("FX_R29_SCAN_WAIT symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z reason={2}",c.S.Name,now,reason);
+                Print("FX_R30_SCAN_WAIT symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z reason={2}",c.S.Name,now,reason);
             }
             return 0;
         }
@@ -484,10 +484,10 @@ namespace cAlgo.Robots
             double exit=stop?px:p.TP;
             double net=(p.Direction*(exit-p.Entry)-.85*pip-carry)/(p.Stop+.85*pip);
             _paper.Remove(c.S.Name);c.PaperClosedUtc=Server.Time;_paperClosed++;if(net>0)_paperWins++;_paperNetR+=net;
-            Print("FX_R29_PAPER_CLOSE symbol={0} result={1} netR={2:F3} arm={3}; hypothetical only",c.S.Name,stop?"STOP":"TARGET",net,p.Arm);
+            Print("FX_R30_PAPER_CLOSE symbol={0} result={1} netR={2:F3} arm={3}; hypothetical only",c.S.Name,stop?"STOP":"TARGET",net,p.Arm);
         }
         private void PaperSkip(Ctx c,string why)
-        {Count(_paperReasons,why);Print("FX_R29_PAPER_SKIP symbol={0} reason={1}",c.S.Name,why);}
+        {Count(_paperReasons,why);Print("FX_R30_PAPER_SKIP symbol={0} reason={1}",c.S.Name,why);}
         private void StartPaper(Ctx c,int d,double atr)
         {
             if(!PaperTest)return;
@@ -497,16 +497,16 @@ namespace cAlgo.Robots
             string gate=CalendarFor(c,Server.Time);
             if(gate!="CLEAR"){PaperSkip(c,gate);return;}
             if(!CalendarRunway(c,Server.Time)){PaperSkip(c,"PAPER_NEWS_RUNWAY");return;}
-            if(!RecoverySignal.Session(Server.Time)){PaperSkip(c,"SETUP_WINDOW_CLOSED");return;}
+            if(!RecoverySignal.Session(Server.Time)||!Open(c,out var marketLeft)||!FxPortfolioPolicy.R30MarketAllows(true,marketLeft)){PaperSkip(c,"MARKET_CLOSED_OR_NEAR_CLOSE");return;}
             double stop=StopFor(c,atr),bid=c.S.Bid,ask=c.S.Ask,pip=c.S.PipSize;
             gate=PriceGate(c,bid,ask,stop,RangeFor(c));
             if(gate!="CLEAR"){PaperSkip(c,gate);return;}
             if(!FxPortfolioPolicy.PriceStillNear((bid+ask)/2,c.SignalClose,stop,pip)){PaperSkip(c,"SIGNAL_PRICE_MOVED");return;}
             double riskPips=stop+2*(ask-bid)/pip+2+.60,netPips=c.Plan.RR*stop-(riskPips-stop);
-            if(!FxSetupSignal.PaperCostAllows(netPips,riskPips)){PaperSkip(c,"NET_REWARD_RISK_BELOW_HALF");return;}
+            if(!FxSetupSignal.PaperCostAllows(netPips,riskPips)){PaperSkip(c,"PAPER_BASE_TARGET_BELOW_HALF");return;}
             double entry=(d>0?ask:bid)+d*.25*pip,dist=stop*pip;
             _paper[c.S.Name]=new Paper{Direction=d,Entry=entry,SL=entry-d*dist,TP=entry+d*c.Plan.RR*dist,Stop=dist,Time=Server.Time,Arm=c.Plan.Arm};
-            Print("FX_R29_PAPER_OPEN symbol={0} direction={1} arm={2} targetR={3} sl={4} tp={5}; hypothetical only, no broker order",c.S.Name,d,c.Plan.Arm,c.Plan.RR,entry-d*dist,entry+d*c.Plan.RR*dist);
+            Print("FX_R30_PAPER_OPEN symbol={0} direction={1} arm={2} targetR={3} sl={4} tp={5}; hypothetical only, no broker order",c.S.Name,d,c.Plan.Arm,c.Plan.RR,entry-d*dist,entry+d*c.Plan.RR*dist);
         }
         // Read-only scan of recent completed bars at startup; never sends an order or simulates P&L.
         private void AuditRecent(Ctx c,DateTime now)
@@ -523,17 +523,17 @@ namespace cAlgo.Robots
                     candidates++;
                     if(CalendarFor(c,t)=="CLEAR")calendarClear++;
                 }
-                Print("FX_R29_STARTUP_BAR_AUDIT symbol={0} evaluated={1} candidates={2} calendarClear={3} historical analysis only",c.S.Name,evaluated,candidates,calendarClear);
+                Print("FX_R30_STARTUP_BAR_AUDIT symbol={0} evaluated={1} candidates={2} calendarClear={3} historical analysis only",c.S.Name,evaluated,candidates,calendarClear);
             }
-            catch(Exception ex){Print("FX_R29_STARTUP_BAR_AUDIT_FAILED symbol={0} error={1}",c.S.Name,ex.GetType().Name);}
+            catch(Exception ex){Print("FX_R30_STARTUP_BAR_AUDIT_FAILED symbol={0} error={1}",c.S.Name,ex.GetType().Name);}
         }
         private void Compact(FxLedger ledger)
         {
             _lastCompact=_clock.Elapsed.TotalSeconds;
             var gates=_ctx.Values.Select(c=>EntryGate(c,ledger,false)).GroupBy(x=>x).Select(g=>g.Key+":"+g.Count());
-            Print("FX_R29_PAPER_SUMMARY open={0} closed={1} wins={2} netR={3:F3} | hypothetical only, resets on restart",_paper.Count,_paperClosed,_paperWins,_paperNetR);
-            Print("FX_R29_REASON_COUNTS scan={0} brokerEntry={1} paperEntry={2}",ReasonSummary(_scanReasons),ReasonSummary(_skipReasons),ReasonSummary(_paperReasons));
-            Print("FX_R29_TEST_SUMMARY bars={0} candidates={1} blockedCandidates={2} attempts={3} fills={4} closedAllVersions={5} reviewRequired={6} hardReason={7} dayPaused={8} gates={9}",
+            Print("FX_R30_PAPER_SUMMARY open={0} closed={1} wins={2} netR={3:F3} | hypothetical only, resets on restart",_paper.Count,_paperClosed,_paperWins,_paperNetR);
+            Print("FX_R30_REASON_COUNTS scan={0} brokerEntry={1} paperEntry={2}",ReasonSummary(_scanReasons),ReasonSummary(_skipReasons),ReasonSummary(_paperReasons));
+            Print("FX_R30_TEST_SUMMARY bars={0} candidates={1} blockedCandidates={2} attempts={3} fills={4} closedAllVersions={5} reviewRequired={6} hardReason={7} dayPaused={8} gates={9}",
                 _ctx.Values.Sum(c=>c.Evaluated),_ctx.Values.Sum(c=>c.Signals),_blockedSignals,_ctx.Values.Sum(c=>c.Attempts),_ctx.Values.Sum(c=>c.Fills),ledger.Total,_reviewRequired,_hardReason,_paused==Server.Time.Date,string.Join(",",gates));
         }
         private int Scan(Ctx c,out double atr)
@@ -552,7 +552,7 @@ namespace cAlgo.Robots
             if(c.Evaluated<long.MaxValue)c.Evaluated++;
             int d=EvaluateBar(c,j,out atr,out var pattern,out c.ScanReason);
             Count(_scanReasons,c.ScanReason);
-            Print("FX_R29_SCAN symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z direction={2} pattern={3} result={4} calendar={5}",c.S.Name,decision,d,pattern,c.ScanReason,CalendarFor(c,decision));
+            Print("FX_R30_SCAN symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z direction={2} pattern={3} result={4} calendar={5}",c.S.Name,decision,d,pattern,c.ScanReason,CalendarFor(c,decision));
             if(d!=0)
             {
                 if(c.Signals<long.MaxValue)c.Signals++;
@@ -570,34 +570,35 @@ namespace cAlgo.Robots
         {
             try
             {
-                if(c.M15.Count<101){Print("FX_R29_PREFLIGHT symbol={0} reason=HISTORY_NOT_READY",c.S.Name);return;}
+                if(c.M15.Count<101){Print("FX_R30_PREFLIGHT symbol={0} reason=HISTORY_NOT_READY",c.S.Name);return;}
                 var sym=c.S;double atr=c.Atr.Result[c.M15.Count-2],bid=sym.Bid,ask=sym.Ask;
                 double stop=StopFor(c,atr);
                 double range=RangeFor(c);
                 string gate=PriceGate(c,bid,ask,stop,range);
-                if(!Available(l,out var budget,out var room,out _,out _)){Print("FX_R29_PREFLIGHT symbol={0} reason=PORTFOLIO_EXPOSURE_UNAVAILABLE",sym.Name);return;}
-                if(gate!="CLEAR"){Print("FX_R29_PREFLIGHT symbol={0} priceGate={1} spreadBps={2:F2} budgetUSD={3:F3} roomUSD={4:F3}",sym.Name,gate,FxPortfolioPolicy.SpreadBps(bid,ask),budget,room);return;}
+                if(!Available(l,out var budget,out var room,out _,out _)){Print("FX_R30_PREFLIGHT symbol={0} reason=PORTFOLIO_EXPOSURE_UNAVAILABLE",sym.Name);return;}
+                if(gate!="CLEAR"){Print("FX_R30_PREFLIGHT symbol={0} priceGate={1} spreadBps={2:F2} budgetUSD={3:F3} roomUSD={4:F3}",sym.Name,gate,FxPortfolioPolicy.SpreadBps(bid,ask),budget,room);return;}
                 double spread=(ask-bid)/sym.PipSize,min=sym.VolumeInUnitsMin,minRisk=Risk(c,min,stop,spread,range);
                 double buyMargin=sym.GetEstimatedMargin(TradeType.Buy,min),sellMargin=sym.GetEstimatedMargin(TradeType.Sell,min);
-                Print("FX_R29_PREFLIGHT symbol={0} hypotheticalOnly=True minUnits={1} minRiskUSD={2:F4} minBuyMarginUSD={3:F4} minSellMarginUSD={4:F4} budgetUSD={5:F3} roomUSD={6:F3} buyFits={7} sellFits={8}",
+                Print("FX_R30_PREFLIGHT symbol={0} hypotheticalOnly=True minUnits={1} minRiskUSD={2:F4} minBuyMarginUSD={3:F4} minSellMarginUSD={4:F4} budgetUSD={5:F3} roomUSD={6:F3} buyFits={7} sellFits={8}",
                     sym.Name,min,minRisk,buyMargin,sellMargin,budget,room,
                     FxPortfolioPolicy.Fits(min,min,MaxVolume(c),minRisk,buyMargin,budget,room),
                     FxPortfolioPolicy.Fits(min,min,MaxVolume(c),minRisk,sellMargin,budget,room));
             }
-            catch(Exception ex){Print("FX_R29_PREFLIGHT symbol={0} estimateUnavailable={1}",c.S.Name,ex.GetType().Name);}
+            catch(Exception ex){Print("FX_R30_PREFLIGHT symbol={0} estimateUnavailable={1}",c.S.Name,ex.GetType().Name);}
         }
         private void Skip(Ctx c,string reason)
         {
             if(c.Skips<long.MaxValue)c.Skips++;
+            if(_blockedSignals<long.MaxValue)_blockedSignals++;
             c.LastDecision=reason;Count(_skipReasons,reason);
-            Print("FX_R29_SKIP symbol={0} signalUtc={1:yyyy-MM-ddTHH:mm:ss}Z reason={2}",c.S.Name,c.Decision,reason);
+            Print("FX_R30_SKIP symbol={0} signalUtc={1:yyyy-MM-ddTHH:mm:ss}Z reason={2}",c.S.Name,c.Decision,reason);
         }
         private string EntryGate(Ctx c,FxLedger l,bool requireSignal=true)
         {
-            bool market=Open(c,out var left)&&FxPortfolioPolicy.SessionAllows(true,left);
+            bool market=Open(c,out var left)&&FxPortfolioPolicy.R30MarketAllows(true,left);
             var own=Own();
             string gate=FxPortfolioPolicy.EntryBlock(Account.IsLive,EnableOrders,Maintenance,l.Valid,_hard||l.Hard,_paused==Server.Time.Date||l.DayBreach,
-                market&&Isolated(own)&&Ready(c,_clock.Elapsed.TotalSeconds)&&!(Server.Time.Hour==23&&Server.Time.Minute>=50),
+                market&&Isolated(own)&&Ready(c,_clock.Elapsed.TotalSeconds),
                 Positions.Count,PendingOrders.Count,l.Today+own.Count(x=>x.EntryTime.Date==Server.Time.Date),
                 l.Week+own.Count(x=>FxPortfolioPolicy.Monday(x.EntryTime)==FxPortfolioPolicy.Monday(Server.Time)),own.Any(x=>x.SymbolName==c.S.Name));
             if(gate=="MARKET_OR_FEED_GATE")
@@ -605,23 +606,23 @@ namespace cAlgo.Robots
                 if(!market)return "MARKET_CLOSED_OR_NEAR_CLOSE";
                 if(!Isolated(own))return "ACCOUNT_NOT_ISOLATED";
                 if(!Ready(c,_clock.Elapsed.TotalSeconds))return FeedStatus(c,_clock.Elapsed.TotalSeconds);
-                return "UTC_ROLLOVER";
+                return "MARKET_OR_FEED_GATE";
             }
             if(gate=="LEDGER_INVALID")return (l.Retryable?"LEDGER_WAIT_":"LEDGER_")+l.Fault;
             if(gate=="HARD_LATCH")return FxPortfolioPolicy.DispatchGate(_reviewRequired,true,_hardReason=="NONE"?"REPLAYED_DRAWDOWN":_hardReason);
             if(gate!="CLEAR")return gate;
             int lossesToday=History.Count(h=>h.Label==Label&&h.ClosingTime.Date==Server.Time.Date&&h.NetProfit<0);
             int entriesToday=l.Today+own.Count(x=>x.EntryTime.Date==Server.Time.Date);
-            if(!RecoverySignal.DayAllows(entriesToday,lossesToday))return "R27_DAILY_EXPERIMENT_LIMIT";
+            if(!RecoverySignal.DayAllows(entriesToday,lossesToday))return "R30_DAILY_EXPERIMENT_LIMIT";
             if(_hard)return FxPortfolioPolicy.DispatchGate(false,true,_hardReason);
             if(_reviewRequired)return _startupReason;
             if(!ExecutionTest)return "DEMO_EXECUTION_TEST_REQUIRED";
-            if(!FxSetupSignal.OrderAuthorized(Account.IsLive,ExecutionTest,EnableOrders,ExperimentalOrders,c.Plan.Qualified))return "R27_ACTUAL_DEMO_NOT_AUTHORIZED";
-            if(!RecoverySignal.Session(Server.Time))return "SETUP_WINDOW_CLOSED";
+            if(!FxSetupSignal.OrderAuthorized(Account.IsLive,ExecutionTest,EnableOrders,ExperimentalOrders,c.Plan.Qualified))return "R30_ACTUAL_DEMO_NOT_AUTHORIZED";
+            if(!RecoverySignal.Session(Server.Time))return "INVALID_LOCAL_CLOCK";
             if(c.LastClosedUtc!=DateTime.MinValue&&Server.Time<c.LastClosedUtc.AddMinutes(30))return "PAIR_CLOSE_COOLDOWN";
             string fxGate=CalendarFor(c,Server.Time);
             if(fxGate!="CLEAR")return fxGate;
-            if(left<=FxPortfolioPolicy.MinimumRunwayMinutes+2||!CalendarRunway(c,Server.Time))return "INSUFFICIENT_SESSION_RUNWAY";
+            if(!CalendarRunway(c,Server.Time))return "INSUFFICIENT_SESSION_RUNWAY";
             if(!FxPortfolioPolicy.FxWeekAllows(l.FxWeek+own.Count(x=>FxPortfolioPolicy.IsFx(x.SymbolName)&&FxPortfolioPolicy.Monday(x.EntryTime)==FxPortfolioPolicy.Monday(Server.Time))))return "FX_WEEKLY_CAP";
             if(c.RejectGate.Blocked(Server.Time))return "SYMBOL_REJECT_COOLDOWN";
             if(_sending||_exit.Count!=0)return "ORDER_OR_EXIT_IN_PROGRESS";
@@ -649,7 +650,7 @@ namespace cAlgo.Robots
             double spread=(ask-bid)/sym.PipSize;
             if(!Available(l,out var budget,out var room,out _,out _)){Skip(c,"PORTFOLIO_EXPOSURE_UNAVAILABLE");return;}
             if(budget<=FxPortfolioPolicy.FeeReserve||room<=0)
-            {Skip(c,"INSUFFICIENT_CAPITAL_OR_MARGIN");Print("FX_R29_COST symbol={0} budgetUSD={1:F4} roomUSD={2:F4}",sym.Name,budget,room);return;}
+            {Skip(c,"INSUFFICIENT_CAPITAL_OR_MARGIN");Print("FX_R30_COST symbol={0} budgetUSD={1:F4} roomUSD={2:F4}",sym.Name,budget,room);return;}
             try
             {
                 double minEstimate=Risk(c,sym.VolumeInUnitsMin,stop,spread,range);
@@ -661,7 +662,7 @@ namespace cAlgo.Robots
                 {
                     double min=sym.VolumeInUnitsMin,minRisk=Risk(c,min,stop,spread,range),minMargin=sym.GetEstimatedMargin(side,min);
                     Skip(c,FxPortfolioPolicy.MinimumBlock(raw,min,minRisk,minMargin,budget,room));
-                    Print("FX_R29_COST symbol={0} rawUnits={1} minUnits={2} minRiskUSD={3:F4} minMarginUSD={4:F4} budgetUSD={5:F4} roomUSD={6:F4} spreadBps={7:F2}",sym.Name,raw,min,minRisk,minMargin,budget,room,FxPortfolioPolicy.SpreadBps(bid,ask));
+                    Print("FX_R30_COST symbol={0} rawUnits={1} minUnits={2} minRiskUSD={3:F4} minMarginUSD={4:F4} budgetUSD={5:F4} roomUSD={6:F4} spreadBps={7:F2}",sym.Name,raw,min,minRisk,minMargin,budget,room,FxPortfolioPolicy.SpreadBps(bid,ask));
                     return;
                 }
                 l=Ledger();gate=EntryGate(c,l);if(gate!="CLEAR"){Skip(c,"RECHECK_"+gate);return;}
@@ -676,13 +677,20 @@ namespace cAlgo.Robots
                 double risk=Risk(c,vol,stop,spread,range),margin=sym.GetEstimatedMargin(side,vol);
                 allocation=FxPortfolioPolicy.EntryAllocation(budget,Risk(c,sym.VolumeInUnitsMin,stop,spread,range),Own().Length,RiskEquity(Own()),ExecutionTest);
                 if(!FxPortfolioPolicy.Fits(vol,sym.VolumeInUnitsMin,MaxVolume(c),risk,margin,allocation,room)||Account.IsLive||!EnableOrders||Maintenance)
-                {Skip(c,"RECHECK_RISK_MARGIN_OR_MODE");Print("FX_R29_COST symbol={0} units={1} riskUSD={2:F4} marginUSD={3:F4} budgetUSD={4:F4} roomUSD={5:F4}",sym.Name,vol,risk,margin,budget,room);return;}
+                {Skip(c,"RECHECK_RISK_MARGIN_OR_MODE");Print("FX_R30_COST symbol={0} units={1} riskUSD={2:F4} marginUSD={3:F4} budgetUSD={4:F4} roomUSD={5:F4}",sym.Name,vol,risk,margin,budget,room);return;}
                 if(!RecoverySignal.DirectionRoom(FxLearnedSignal.UsdDirection(c.S.Name,d),SameDollarDirection(c.S.Name,d))){Skip(c,"RECHECK_USD_DIRECTION_CAP");return;}
-                double target=stop*c.Plan.RR;
-                double netTarget=FxPortfolioPolicy.NetTarget(Money(c,vol,target,false),risk,Money(c,vol,stop,false));
-                if(!FxSetupSignal.TargetAllows(netTarget,risk))
-                {Skip(c,"NET_TARGET_TOO_SMALL_OR_REWARD_RISK");Print("FX_R29_TARGET_SKIP symbol={0} estimatedNetUSD={1:F3} estimatedRiskUSD={2:F3}",sym.Name,netTarget,risk);return;}
-                Print("FX_R29_TARGET_PLAN symbol={0} estimatedNetUSD={1:F3} estimatedRiskUSD={2:F3} stopPips={3:F2} targetPips={4:F2}",sym.Name,netTarget,risk,stop,target);
+                double rawStopRisk=Money(c,vol,stop,false);
+                double baseTarget=stop*c.Plan.RR;
+                double baseNet=FxPortfolioPolicy.NetTarget(Money(c,vol,baseTarget,false),risk,rawStopRisk);
+                if(!FxSetupSignal.TryAdaptiveTarget(stop,sym.TickSize/sym.PipSize,c.Plan.RR,risk,rawStopRisk,
+                    pips=>Money(c,vol,pips,false),out double target,out double netTarget))
+                {
+                    Skip(c,"NET_TARGET_UNACHIEVABLE_WITHIN_2_5R");
+                    Print("FX_R30_TARGET_SKIP symbol={0} units={1} baseNetUSD={2:F3} bestNetUSD={3:F3} riskUSD={4:F3} stopPips={5:F2} spreadPips={6:F2} baseTP={7:F2} maxTP={8:F2}",
+                        sym.Name,vol,baseNet,netTarget,risk,stop,spread,baseTarget,stop*2.5);return;
+                }
+                Print("FX_R30_TARGET_PLAN symbol={0} units={1} baseNetUSD={2:F3} estimatedNetUSD={3:F3} riskUSD={4:F3} stopPips={5:F2} targetPips={6:F2} targetR={7:F3}",
+                    sym.Name,vol,baseNet,netTarget,risk,stop,target,target/stop);
                 // Snapshot account state immediately before order transmission.
                 // An unexpected account change is not a definitive local rejection.
                 int closedBefore=History.Count;
@@ -691,7 +699,7 @@ namespace cAlgo.Robots
                 _sending=true;var timer=Stopwatch.StartNew();
                 if(c.Attempts<long.MaxValue)c.Attempts++;
                 c.LastDecision="ORDER_SENT";
-                Print("FX_R29_ATTEMPT symbol={0} side={1} units={2} riskUSD={3:F4} marginUSD={4:F4} kind={5}",sym.Name,side,vol,risk,margin,c.Arm);
+                Print("FX_R30_ATTEMPT symbol={0} side={1} units={2} riskUSD={3:F4} marginUSD={4:F4} kind={5}",sym.Name,side,vol,risk,margin,c.Arm);
                 var result=ExecuteMarketRangeOrder(side,sym.Name,vol,range,requested,Label,stop,target,c.Arm);
                 if(!result.IsSuccessful||result.Position==null)
                 {
@@ -703,14 +711,14 @@ namespace cAlgo.Robots
                     c.LastDecision="BROKER_REJECT_"+scope;
                     if(scope=="SYMBOL_COOLDOWN"&&c.RejectGate.Record(Server.Time,error,noFill))
                     {
-                        Print("FX_R29_REJECT symbol={0} error={1} scope={2} confirmedNoFill={3} untilUtc={4:yyyy-MM-ddTHH:mm:ss}Z rejects={5}",
+                        Print("FX_R30_REJECT symbol={0} error={1} scope={2} confirmedNoFill={3} untilUtc={4:yyyy-MM-ddTHH:mm:ss}Z rejects={5}",
                             sym.Name,error,scope,noFill,c.RejectGate.Until,c.RejectGate.Count);
                     }
                     else
                     {
                         if(scope=="ACCOUNT_DAY")PauseDay("BROKER_"+error);
                         else{LatchHard("AMBIGUOUS_OR_SYSTEM_REJECT_"+error);PauseDay("AMBIGUOUS_OR_SYSTEM_REJECT_"+error);}
-                        Print("FX_R29_REJECT symbol={0} error={1} scope={2} confirmedNoFill={3}",sym.Name,error,_hard?"ACCOUNT_HARD":"ACCOUNT_DAY",noFill);
+                        Print("FX_R30_REJECT symbol={0} error={1} scope={2} confirmedNoFill={3}",sym.Name,error,_hard?"ACCOUNT_HARD":"ACCOUNT_DAY",noFill);
                     }
                     return;
                 }
@@ -718,9 +726,9 @@ namespace cAlgo.Robots
                 c.LastEntryUtc=p.EntryTime;
                 if(c.Fills<long.MaxValue)c.Fills++;
                 c.LastDecision="FILLED";
-                Print("FX_R29_FILL id={0} symbol={1} utc={2:yyyy-MM-ddTHH:mm:ss}Z side={3} units={4} requested={5} fill={6} stopPips={7} rangePips={8} riskUSD={9:F4} marginUSD={10:F4} spreadPips={11} elapsedMs={12:F1}",
+                Print("FX_R30_FILL id={0} symbol={1} utc={2:yyyy-MM-ddTHH:mm:ss}Z side={3} units={4} requested={5} fill={6} stopPips={7} rangePips={8} riskUSD={9:F4} marginUSD={10:F4} spreadPips={11} elapsedMs={12:F1}",
                     p.Id,p.SymbolName,p.EntryTime,p.TradeType,p.VolumeInUnits,requested,p.EntryPrice,stop,range,risk,p.Margin,spread,timer.Elapsed.TotalMilliseconds);
-                Print("FX_R29_FILL_ARM id={0} kind={1}",p.Id,c.Arm);
+                Print("FX_R30_FILL_ARM id={0} kind={1}",p.Id,c.Arm);
                 double actualStop=p.StopLoss.HasValue?Math.Abs(p.EntryPrice-p.StopLoss.Value)/sym.PipSize:0;
                 double actualRisk=FxPortfolioPolicy.Positive(actualStop)?Risk(c,p.VolumeInUnits,actualStop,spread,range):double.NaN;
                 double reserve=Math.Max(risk,actualRisk);
@@ -729,10 +737,10 @@ namespace cAlgo.Robots
                 if(!FxPortfolioPolicy.Positive(reserve)||reserve>allocation+.000001||
                     !FxPortfolioPolicy.TargetMatches(d>0,p.EntryPrice,p.TakeProfit,sym.PipSize,sym.TickSize,target)||!FxPortfolioPolicy.FillSafe(sym.Name,p.SymbolName,p.TradeType==side,p.Label==Label,d>0,requested,p.EntryPrice,p.StopLoss,p.TakeProfit,
                     sym.PipSize,sym.TickSize,stop,range,p.VolumeInUnits,vol,p.Margin,room))
-                {LatchHard("FILL_PROTECTION_MISMATCH");RequestExit(p.Id,"FILL_PROTECTION_MISMATCH");c.LastDecision="FILL_PROTECTION_MISMATCH";Print("FX R29 FILL/PROTECTION MISMATCH; inspect affected position.");}
+                {LatchHard("FILL_PROTECTION_MISMATCH");RequestExit(p.Id,"FILL_PROTECTION_MISMATCH");c.LastDecision="FILL_PROTECTION_MISMATCH";Print("FX R30 FILL/PROTECTION MISMATCH; inspect affected position.");}
                 else
                 {
-                    Print("FX_R29_RESERVE id={0} symbol={1} riskUSD={2:F4} open={3} maxOpen={4}",p.Id,p.SymbolName,reserve,Positions.Count,FxPortfolioPolicy.MaxOpen);
+                    Print("FX_R30_RESERVE id={0} symbol={1} riskUSD={2:F4} open={3} maxOpen={4}",p.Id,p.SymbolName,reserve,Positions.Count,FxPortfolioPolicy.MaxOpen);
                     // A calendar or account entry gate changing immediately after a valid fill is
                     // not a protection mismatch. Keep broker SL/TP and block new entries as appropriate.
                     ObserveLedgerFault(after,Isolated(Own()),Equity);
@@ -742,10 +750,10 @@ namespace cAlgo.Robots
                         foreach(var pos in Own())RequestExit(pos.Id,"ACCOUNT_EQUITY_EMERGENCY");
                     }
                     string afterGate=CalendarFor(c,Server.Time);
-                    if(afterGate!="CLEAR")Print("FX_R29_POST_FILL_ENTRY_GATE symbol={0} gate={1}; valid fill retained with SL/TP",c.S.Name,afterGate);
+                    if(afterGate!="CLEAR")Print("FX_R30_POST_FILL_ENTRY_GATE symbol={0} gate={1}; valid fill retained with SL/TP",c.S.Name,afterGate);
                 }
             }
-            catch(Exception ex){LatchHard("ORDER_OR_SIZE_EXCEPTION");c.LastDecision="ORDER_OR_SIZE_EXCEPTION";Print("FX R29 ORDER OR SIZE EXCEPTION {0}; inspect positions",ex.GetType().Name);}
+            catch(Exception ex){LatchHard("ORDER_OR_SIZE_EXCEPTION");c.LastDecision="ORDER_OR_SIZE_EXCEPTION";Print("FX R30 ORDER OR SIZE EXCEPTION {0}; inspect positions",ex.GetType().Name);}
             finally{_sending=false;}
         }
         protected override void OnTimer()
@@ -764,16 +772,16 @@ namespace cAlgo.Robots
             foreach(var item in candidates.OrderBy(x=>x.Context.LastEntryUtc).ThenBy(x=>x.Context.S.Name))
             {
                 var c=item.Context;int d=item.Direction;
-                Print("FX_R29_SIGNAL symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z side={2} setup={3} targetR={4} researchQualified={5}",c.S.Name,c.Decision,d>0?"BUY":"SELL",c.Plan.Arm,c.Plan.RR,c.Plan.Qualified);
+                Print("FX_R30_SIGNAL symbol={0} utc={1:yyyy-MM-ddTHH:mm:ss}Z side={2} setup={3} targetR={4} researchQualified={5}",c.S.Name,c.Decision,d>0?"BUY":"SELL",c.Plan.Arm,c.Plan.RR,c.Plan.Qualified);
                 string gate=EntryGate(c,Ledger());
-                if(gate!="CLEAR"){if(_blockedSignals<long.MaxValue)_blockedSignals++;Skip(c,gate);continue;}
+                if(gate!="CLEAR"){Skip(c,gate);continue;}
                 Enter(c,d,item.Atr);
             }
         }
         protected override void OnStop()
         {
             if(_ready){_ready=false;Timer.Stop();foreach(var c in _ctx.Values)c.S.Tick-=OnQuote;Positions.Closed-=OnClosed;Report(Ledger());}
-            Print("FX R29 STOP: verify flat account; stopping robot does not itself close positions.");
+            Print("FX R30 STOP: verify flat account; stopping robot does not itself close positions.");
         }
     }
 }
