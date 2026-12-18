@@ -1,0 +1,56 @@
+{
+  "declared_utc": "2026-12-18T05:24:09.748220+00:00",
+  "notice": "Illustrative CFD contract/cost proxies, NOT the user broker specifications. Set before examining crossasset outcomes; no minimum-size relaxation after results.",
+  "signal_minutes": 60,
+  "higher_minutes": 240,
+  "carry_reserve_days": 3,
+  "commission": "XAU,XAG,oil,index assumed spread-only; equity RTmax($0.10,$0.02/share) base and max($0.20,$0.04/share) stress; crypto RT10bps base/20bps stress",
+  "spread": "real bid/ask; stress adds2bpsnotional for noncrypto,15bps for crypto",
+  "slippage": "noncrypto max(2ticks,0.5bpsprice) base/max(2ticks,2bpsprice) stress;crypto2bps/5bps",
+  "annual_carry": "8%/12% noncrypto,5%/10%crypto",
+  "contracts": {
+    "XAUUSD": {
+      "kind": "Metal",
+      "min_step_units": 1,
+      "unit": "troy ounce",
+      "leverage": 20
+    },
+    "XAGUSD": {
+      "kind": "Metal",
+      "min_step_units": 50,
+      "unit": "troy ounce",
+      "leverage": 10
+    },
+    "LIGHTCMDUSD": {
+      "kind": "Energy",
+      "min_step_units": 10,
+      "unit": "barrel",
+      "leverage": 10
+    },
+    "USA500IDXUSD": {
+      "kind": "Index",
+      "min_step_units": 0.1,
+      "unit": "USD per index point",
+      "leverage": 20
+    },
+    "AAPLUSUSD": {
+      "kind": "Equity",
+      "min_step_units": 1,
+      "unit": "share",
+      "leverage": 5
+    },
+    "BTCUSD": {
+      "kind": "Crypto",
+      "min_step_units": 0.001,
+      "unit": "coin",
+      "leverage": 2
+    },
+    "ETHUSD": {
+      "kind": "Crypto",
+      "min_step_units": 0.01,
+      "unit": "coin",
+      "leverage": 2
+    }
+  },
+  "source_program_sha256": "45e8f962d64a7bff47bea991096eaf26fc4ce2fec08af4f0172e709c07cf8e4e"
+}

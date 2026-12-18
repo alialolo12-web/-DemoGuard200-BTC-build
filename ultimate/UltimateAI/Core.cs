@@ -152,7 +152,7 @@ namespace cAlgo.Robots.UltimateAI
             if (range > 3.5 || atr > 2.8 * slowAtr) { reason = "VOLATILITY_SHOCK"; return result; }
             bool trending = er >= .26 && Math.Abs(higherTrend) >= .12;
             bool ranging = er <= .30 && Math.Abs(higherTrend) <= .65;
-            string regime = trending ? "TREND" : ranging ? "RANGE" : "TRANSITION";
+            string regime = trending && ranging ? "MIXED" : trending ? "TREND" : ranging ? "RANGE" : "TRANSITION";
             void Add(string strategy, int d, double stop, double target, double score)
             {
                 if (!MathEx.Positive(stop) || !MathEx.Positive(target) || stop > atr * 3.5 || target < stop * .9 || target > atr * 8) return;

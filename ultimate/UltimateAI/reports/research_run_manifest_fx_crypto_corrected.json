@@ -1,0 +1,29 @@
+{
+  "declared_before_first_full_run_utc": "2026-12-18T05:15:22.863570+00:00",
+  "shared_source": true,
+  "account_equity": 200,
+  "risk_percent": 0.75,
+  "max_positions": 8,
+  "portfolio_risk_percent": 6,
+  "class_risk_percent": 4,
+  "correlated_risk_percent": 3,
+  "used_margin_percent": 40,
+  "daily_entry_cap": 300,
+  "weekly_entry_cap": 1500,
+  "daily_loss_percent": 5,
+  "peak_drawdown_entry_pause_percent": 20,
+  "min_net_target": 0.5,
+  "min_net_reward_risk": 1,
+  "strategy_search": "six fixed shared-source strategies; no threshold fitting; previous-segment training-only qualification requires30 closes,positive equity return,PF>=1.05,meanR>0,DD<=20 in both cost profiles",
+  "bootstrap": "2000 paths,seed20261218,circular blocks10 trades;closed R only",
+  "files": {
+    "Core.cs": "837689bb15543a21a120b12f43db1b6b97adef662e039631fd27ec1fdace544a",
+    "research/Program.cs": "4d270a6b479bbfd5025431fbfaa08984d446b584e244e2f1f58dbdf256bbd175",
+    "research/source_manifest.json": "c46ebf789ff17f2082572b3ddc2b3eda815060f4130bc39f89a29fffb366fbdf",
+    "research/crypto_source_manifest.json": "fe99f8456a363236bd5b9b56bfb549fe50518b57216078065e6095c06116a759"
+  },
+  "declared_before_corrected_replay_utc": "2026-12-18T05:20:29.225621+00:00",
+  "fidelity_correction": "Align adapter risk guards: higher-timeframe correlation .70; min(balance,equity) sizing; daily/peak loss headroom minus reserved open risk; current marked distance to SL with original risk retained; BID drift .25ATR; three-day carry reserve;90%free-margin reserve. No strategy thresholds/data/cost profiles/selection rules changed. Initial evidence preserved.",
+  "correlation_threshold": 0.7,
+  "carry_reserve_days": 3
+}

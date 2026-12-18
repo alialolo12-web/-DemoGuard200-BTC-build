@@ -1,0 +1,240 @@
+{
+  "provider": "Dukascopy via pinned dukascopy-node@1.52.0",
+  "workflow_run": 50231491041,
+  "dates": "2024-01-01 to2026-01-01exclusive",
+  "timeframe": "H1",
+  "data_kind": "separate realbid/ask OHLC candles",
+  "downloads": [
+    {
+      "artifact": {
+        "id": 17198520060,
+        "name": "uai-crossasset-btcusd",
+        "size_in_bytes": 561699,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198520060",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198520060/zip",
+        "expired": false,
+        "created_at": "2026-12-18T05:21:18Z",
+        "expires_at": "2027-03-18T05:20:36Z",
+        "updated_at": "2026-12-18T05:21:18Z",
+        "digest": "sha256:59cc700e6a5cbe76a2116206baefd2f0884d2516b1af7fc4a33563ee838e9915",
+        "workflow_run": {
+          "id": 50231491041,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "feat/ultimate-ai-demo-20261218",
+          "head_sha": "98d9bfbcd44e946fdaefe8e2cfe1cac9e6e41202"
+        }
+      },
+      "files": [
+        {
+          "name": "btcusd-ask.csv",
+          "sha256": "cca7992c105f091b27b17a5ca4de600324d6952521d89e5c4afd718678290470",
+          "bytes": 815523
+        },
+        {
+          "name": "btcusd-bid.csv",
+          "sha256": "55b7047089e18cf26670bc9d8a425baac7245d657ede65572f5dd56e51776d38",
+          "bytes": 815632
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 17198301085,
+        "name": "uai-crossasset-aaplususd",
+        "size_in_bytes": 207366,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198301085",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198301085/zip",
+        "expired": false,
+        "created_at": "2026-12-18T05:21:10Z",
+        "expires_at": "2027-03-18T05:20:36Z",
+        "updated_at": "2026-12-18T05:21:10Z",
+        "digest": "sha256:55f961365b45c64045d55552b6d2df0326d0a54922f5a0dd3ca380bf4d9cef84",
+        "workflow_run": {
+          "id": 50231491041,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "feat/ultimate-ai-demo-20261218",
+          "head_sha": "98d9bfbcd44e946fdaefe8e2cfe1cac9e6e41202"
+        }
+      },
+      "files": [
+        {
+          "name": "aaplususd-ask.csv",
+          "sha256": "3ffe07cd2988bed72f10cd979484cad9084dd954b133cb190ed2c585facd9102",
+          "bytes": 789482
+        },
+        {
+          "name": "aaplususd-bid.csv",
+          "sha256": "948fed722648bf513a47fdb42aeff70f0d08960f3f4fefd8bf646cc56fad7aed",
+          "bytes": 789482
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 17198287151,
+        "name": "uai-crossasset-ethusd",
+        "size_in_bytes": 457652,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198287151",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198287151/zip",
+        "expired": false,
+        "created_at": "2026-12-18T05:21:29Z",
+        "expires_at": "2027-03-18T05:20:36Z",
+        "updated_at": "2026-12-18T05:21:29Z",
+        "digest": "sha256:2dfdea6adee584710a8fd969a67f275a69bdebc6e0f553819d96433eba5e98d0",
+        "workflow_run": {
+          "id": 50231491041,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "feat/ultimate-ai-demo-20261218",
+          "head_sha": "98d9bfbcd44e946fdaefe8e2cfe1cac9e6e41202"
+        }
+      },
+      "files": [
+        {
+          "name": "ethusd-ask.csv",
+          "sha256": "3018193aa680f2114986cb08eca91e55b7710420577c7b66e6f5b9edbc81070e",
+          "bytes": 721956
+        },
+        {
+          "name": "ethusd-bid.csv",
+          "sha256": "6bf38625954f65e98adf13f5c347da12cfd7e562eae3b55ed3952167f32a9331",
+          "bytes": 722524
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 17198255963,
+        "name": "uai-crossasset-usa500idxusd",
+        "size_in_bytes": 451676,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198255963",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198255963/zip",
+        "expired": false,
+        "created_at": "2026-12-18T05:21:00Z",
+        "expires_at": "2027-03-18T05:20:36Z",
+        "updated_at": "2026-12-18T05:21:00Z",
+        "digest": "sha256:38fc59b2687aed6f008be20e231483ba60cf0e1b2f8adf5ad402b95d98842a6a",
+        "workflow_run": {
+          "id": 50231491041,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "feat/ultimate-ai-demo-20261218",
+          "head_sha": "98d9bfbcd44e946fdaefe8e2cfe1cac9e6e41202"
+        }
+      },
+      "files": [
+        {
+          "name": "usa500idxusd-ask.csv",
+          "sha256": "49e87363fe8cdbabee4739da8678eb472a17421bc08b1d8855f385c0dc34e774",
+          "bytes": 868947
+        },
+        {
+          "name": "usa500idxusd-bid.csv",
+          "sha256": "7c78b507196f7e4ebee862d32401daec3916fcb1c4401d6a1d02db6f3d77ff59",
+          "bytes": 869081
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 17198061162,
+        "name": "uai-crossasset-xauusd",
+        "size_in_bytes": 420540,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198061162",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198061162/zip",
+        "expired": false,
+        "created_at": "2026-12-18T05:20:50Z",
+        "expires_at": "2027-03-18T05:20:36Z",
+        "updated_at": "2026-12-18T05:20:50Z",
+        "digest": "sha256:e6832cd19d51ba2a27c5e7d3c7d093a775a8e44568710c333bf55f35c2cbb97c",
+        "workflow_run": {
+          "id": 50231491041,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "feat/ultimate-ai-demo-20261218",
+          "head_sha": "98d9bfbcd44e946fdaefe8e2cfe1cac9e6e41202"
+        }
+      },
+      "files": [
+        {
+          "name": "xauusd-ask.csv",
+          "sha256": "c4bc920656f8e2fe317cab7062f3359ecaa9b3ec8d10b3eb8d906e4b16d396df",
+          "bytes": 872201
+        },
+        {
+          "name": "xauusd-bid.csv",
+          "sha256": "a45f9925652e5f4533a9d7a1bb1157c8dff1f6ca5abf24b6818c83c61654eb4f",
+          "bytes": 872167
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 17197748030,
+        "name": "uai-crossasset-xagusd",
+        "size_in_bytes": 345455,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17197748030",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17197748030/zip",
+        "expired": false,
+        "created_at": "2026-12-18T05:21:07Z",
+        "expires_at": "2027-03-18T05:20:36Z",
+        "updated_at": "2026-12-18T05:21:07Z",
+        "digest": "sha256:e7c7656bebe3e3f203903284f38a0057c7e408fb991391b6f6e35d7a64000605",
+        "workflow_run": {
+          "id": 50231491041,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "feat/ultimate-ai-demo-20261218",
+          "head_sha": "98d9bfbcd44e946fdaefe8e2cfe1cac9e6e41202"
+        }
+      },
+      "files": [
+        {
+          "name": "xagusd-ask.csv",
+          "sha256": "2d23e223194e23f17102435740d909f51313c6404391172fa42cc3df2681c0ee",
+          "bytes": 725219
+        },
+        {
+          "name": "xagusd-bid.csv",
+          "sha256": "7b8558427853a2a3fdac6f689c284de94a65bc51c323920a40d1076df2abcaf6",
+          "bytes": 724756
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 17197023872,
+        "name": "uai-crossasset-lightcmdusd",
+        "size_in_bytes": 330639,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17197023872",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17197023872/zip",
+        "expired": false,
+        "created_at": "2026-12-18T05:20:48Z",
+        "expires_at": "2027-03-18T05:20:36Z",
+        "updated_at": "2026-12-18T05:20:48Z",
+        "digest": "sha256:d87cc5b31d287d09967bc5167a37b8a5d2567b02dc1ecda0111e5cda247c9fb1",
+        "workflow_run": {
+          "id": 50231491041,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "feat/ultimate-ai-demo-20261218",
+          "head_sha": "98d9bfbcd44e946fdaefe8e2cfe1cac9e6e41202"
+        }
+      },
+      "files": [
+        {
+          "name": "lightcmdusd-ask.csv",
+          "sha256": "e0da40edebb8c2e4b96cd71004cb32bd458733eeb0182d96d463d00ec944731a",
+          "bytes": 719820
+        },
+        {
+          "name": "lightcmdusd-bid.csv",
+          "sha256": "55ca700b9d068d1a6bc232cefd9f9166563948dd4d6ed368c470eb7d7003e9e2",
+          "bytes": 719168
+        }
+      ]
+    }
+  ]
+}

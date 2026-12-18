@@ -1,11 +1,11 @@
-name: Ultimate AI DEMO engineering verification
+name: Ultimate AI DEMO engineering verification and delivery
 on:
   push:
     branches: ['feat/ultimate-ai-demo-20261218']
-    paths: ['ultimate/UltimateAI/**', '.github/workflows/build-ultimate-ai-demo.yml']
+    paths: ['ultimate/UltimateAI/**', '.github/workflows/build-ultimate-ai-demo.yml', 'global.json']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   verify-build:
     runs-on: ubuntu-latest
@@ -14,28 +14,41 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '6.0.x'
-      - name: Preserve prior R17 and R30 regression results
-        run: |
-          dotnet run --project ultimate/FxR17/tests/Tests.csproj -c Release
-          dotnet run --project ultimate/FxR27/tests/Tests.csproj -c Release
-      - name: Execution and ledger checks
-        run: dotnet run --project ultimate/UltimateAI/execution-tests/Tests.csproj -c Release
-      - name: Independent model review checks
-        run: dotnet run --project ultimate/UltimateAI/review-tests/ReviewTests.csproj -c Release
-      - name: Compile official cTrader artifact
-        run: dotnet build ultimate/UltimateAI/Ultimate_AI_Trading_Robot_DEMO.csproj -c Release -p:AlgoPublish=false
-      - name: Package evidence and demo artifact
+          dotnet-version: '6.0.428'
+      - name: Software verification with separate evidence classes
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p out
-          cp ultimate/UltimateAI/bin/Release/net6.0/Ultimate_AI_Trading_Robot_DEMO.algo out/
-          cp -r ultimate/UltimateAI/reports out/
-          sha256sum out/Ultimate_AI_Trading_Robot_DEMO.algo > out/SHA256.txt
+          mkdir -p ultimate/UltimateAI/reports/build
+          dotnet run --project ultimate/FxR17/tests/Tests.csproj -c Release | tee ultimate/UltimateAI/reports/build/r17_regression.txt
+          dotnet run --project ultimate/FxR27/tests/Tests.csproj -c Release | tee ultimate/UltimateAI/reports/build/r30_regression.txt
+          dotnet run --project ultimate/UltimateAI/execution-tests/Tests.csproj -c Release | tee ultimate/UltimateAI/reports/build/execution_tests.txt
+          dotnet run --project ultimate/UltimateAI/review-tests/ReviewTests.csproj -c Release | tee ultimate/UltimateAI/reports/build/core_review_tests.txt
+          dotnet run --project ultimate/UltimateAI/runtime-sim/RuntimeSim.csproj -c Release | tee ultimate/UltimateAI/reports/build/runtime_api_simulation.txt
+          dotnet run --project ultimate/UltimateAI/research/Research.csproj -c Release -- --selftest | tee ultimate/UltimateAI/reports/build/replay_sanity.txt
+      - name: Compile with official cTrader SDK and validate parameter presets
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build ultimate/UltimateAI/Ultimate_AI_Trading_Robot_DEMO.csproj -c Release -p:AlgoPublish=false | tee ultimate/UltimateAI/reports/build/ctrader_compile.txt
+      - name: Package compiled candidate and full evidence
+        run: python3 ultimate/UltimateAI/scripts/package_release.py out
+      - name: Check release archive integrity
+        run: python3 -m zipfile --test out/Ultimate_AI_Trading_DEMO_Package.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Ultimate-AI-Trading-Robot-DEMO
           path: out/
           if-no-files-found: error
           retention-days: 90
+      - name: Publish requested DEMO research release
+        if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release UAI DEMO')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ultimate-ai-demo-20261218
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" out/* --target "$GITHUB_SHA" --prerelease --title "Ultimate AI Trading Robot DEMO — engineering research candidate" --notes-file ultimate/UltimateAI/RELEASE_NOTES.md
+          gh release download "$RELEASE_TAG" --dir release-verify --pattern Ultimate_AI_Trading_Robot_DEMO.algo --pattern Ultimate_AI_Trading_DEMO_Package.zip --pattern SHA256SUMS.txt
+          cd release-verify
+          sha256sum --ignore-missing --check SHA256SUMS.txt

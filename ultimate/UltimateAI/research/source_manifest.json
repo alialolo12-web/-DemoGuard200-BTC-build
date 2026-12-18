@@ -1,0 +1,505 @@
+{
+  "notice": "These are third-party historical quotes, not user-broker fills. All hashes checked after retrieval. Artifact ZIPs expire; source can be re-fetched using pinned dukascopy-node commands documented in README.md.",
+  "downloads": [
+    {
+      "artifact": {
+        "id": 16601940198,
+        "name": "r24-quotes-nzdusd",
+        "size_in_bytes": 1171960,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601940198",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601940198/zip",
+        "expired": false,
+        "created_at": "2026-12-12T05:55:35Z",
+        "expires_at": "2026-12-26T05:55:33Z",
+        "updated_at": "2026-12-12T05:55:35Z",
+        "digest": "sha256:3568806ad57601b75d345746f31f8e878c52142919e169e942e2a26a76818702",
+        "workflow_run": {
+          "id": 48938548782,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "c7bbec7fc685c64f0dd5fc0c70936358a769b98f"
+        }
+      },
+      "folder": "historical",
+      "files": [
+        {
+          "name": "nzdusd-ask.csv",
+          "sha256": "3f4efc98da208a5739dbf361752a7c1da374c70e3730fd9039985b7d2bd691b5",
+          "bytes": 2685761
+        },
+        {
+          "name": "nzdusd-bid.csv",
+          "sha256": "acff1c1a614416a1b90d376bd74f576c3e6d559b445763b947cc1fdeeb9e870e",
+          "bytes": 2686493
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16601731013,
+        "name": "r24-results",
+        "size_in_bytes": 8481,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601731013",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601731013/zip",
+        "expired": false,
+        "created_at": "2026-12-12T05:56:04Z",
+        "expires_at": "2027-01-11T05:56:03Z",
+        "updated_at": "2026-12-12T05:56:04Z",
+        "digest": "sha256:7aa192a7cd62d4bb3edf7519299b6daa1868899b3e8285d7399ae501e30f8672",
+        "workflow_run": {
+          "id": 48938548782,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "c7bbec7fc685c64f0dd5fc0c70936358a769b98f"
+        }
+      },
+      "folder": "prior-results",
+      "files": [
+        {
+          "name": "r24-results.json",
+          "sha256": "1e05516e27c1f98147ce91f179415f7177d9654e902ff7c395c3888fe7ed205c",
+          "bytes": 52255
+        },
+        {
+          "name": "r24-log.txt",
+          "sha256": "530a5af5ee9048e4a6f9362c9b3d9101c6ce11a0f1a5d0d9396ed12e1863d4d7",
+          "bytes": 7668
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16601541625,
+        "name": "r24-quotes-audusd",
+        "size_in_bytes": 1177227,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601541625",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601541625/zip",
+        "expired": false,
+        "created_at": "2026-12-12T05:55:28Z",
+        "expires_at": "2026-12-26T05:55:27Z",
+        "updated_at": "2026-12-12T05:55:28Z",
+        "digest": "sha256:ae2f248a047fd06769d77a6275aecc7af583313f6197007d7720e6fe2f7d93ec",
+        "workflow_run": {
+          "id": 48938548782,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "c7bbec7fc685c64f0dd5fc0c70936358a769b98f"
+        }
+      },
+      "folder": "historical",
+      "files": [
+        {
+          "name": "audusd-ask.csv",
+          "sha256": "a6d64095b0a2ceeef2988029059013e3b63a666d92314f73b524eb10756ae6d5",
+          "bytes": 2688097
+        },
+        {
+          "name": "audusd-bid.csv",
+          "sha256": "49eba144ef9cea1a79c54e26964e482ca43e69845a18f980e21d18a65fa57d82",
+          "bytes": 2689445
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16601492383,
+        "name": "r24-quotes-usdchf",
+        "size_in_bytes": 1166153,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601492383",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601492383/zip",
+        "expired": false,
+        "created_at": "2026-12-12T05:55:32Z",
+        "expires_at": "2026-12-26T05:55:31Z",
+        "updated_at": "2026-12-12T05:55:32Z",
+        "digest": "sha256:00d8f8a8ec4d7e46e7996528a61e3b548386c7af6860c715082a919ac7019f18",
+        "workflow_run": {
+          "id": 48938548782,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "c7bbec7fc685c64f0dd5fc0c70936358a769b98f"
+        }
+      },
+      "folder": "historical",
+      "files": [
+        {
+          "name": "usdchf-ask.csv",
+          "sha256": "ebbc8019c3f73fde3a7df680012585a2d337a322722fea8f856436a3713abb2d",
+          "bytes": 2688363
+        },
+        {
+          "name": "usdchf-bid.csv",
+          "sha256": "6ec2a2e582b6347a6c956d4a2daa822099e18d8cea7c59828279712a0674653b",
+          "bytes": 2689383
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16601377601,
+        "name": "r24-quotes-gbpusd",
+        "size_in_bytes": 1242468,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601377601",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601377601/zip",
+        "expired": false,
+        "created_at": "2026-12-12T05:55:27Z",
+        "expires_at": "2026-12-26T05:55:25Z",
+        "updated_at": "2026-12-12T05:55:27Z",
+        "digest": "sha256:86b8db5a06aea2729dbe4e6dff3e37750af80b571c62f0d46f0d2e4cc8486a7f",
+        "workflow_run": {
+          "id": 48938548782,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "c7bbec7fc685c64f0dd5fc0c70936358a769b98f"
+        }
+      },
+      "folder": "historical",
+      "files": [
+        {
+          "name": "gbpusd-ask.csv",
+          "sha256": "63bbeb467ac0255a4cf8cbb07f371f3abbeb6864a02fdff579856d243618c66f",
+          "bytes": 2687548
+        },
+        {
+          "name": "gbpusd-bid.csv",
+          "sha256": "6e8a15e1876aeadefa2bf4ca4353335fa685e8d6639fa1c65c6233eba89d45e6",
+          "bytes": 2687773
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16601377578,
+        "name": "r24-quotes-usdjpy",
+        "size_in_bytes": 1170686,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601377578",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601377578/zip",
+        "expired": false,
+        "created_at": "2026-12-12T05:55:18Z",
+        "expires_at": "2026-12-26T05:55:16Z",
+        "updated_at": "2026-12-12T05:55:18Z",
+        "digest": "sha256:b095856e85a4533de6679f1f593d461acfe3811557d6eb7d1a7fa09d0ee3387e",
+        "workflow_run": {
+          "id": 48938548782,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "c7bbec7fc685c64f0dd5fc0c70936358a769b98f"
+        }
+      },
+      "folder": "historical",
+      "files": [
+        {
+          "name": "usdjpy-ask.csv",
+          "sha256": "bc3db5d3cdf9650905911624947affeaf66676d5f661662b057de1b81721b6a9",
+          "bytes": 2687330
+        },
+        {
+          "name": "usdjpy-bid.csv",
+          "sha256": "cc13a43057b3b207222afeeeefdc96836265b6161e47e5d499a9b33c8f2b6323",
+          "bytes": 2687365
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16601199740,
+        "name": "r24-quotes-usdcad",
+        "size_in_bytes": 1201505,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601199740",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16601199740/zip",
+        "expired": false,
+        "created_at": "2026-12-12T05:55:39Z",
+        "expires_at": "2026-12-26T05:55:37Z",
+        "updated_at": "2026-12-12T05:55:39Z",
+        "digest": "sha256:47eea43c2e855c6c8a5c01e42abcfc4c2eee73b152901b6c9d33fa56755b12db",
+        "workflow_run": {
+          "id": 48938548782,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "c7bbec7fc685c64f0dd5fc0c70936358a769b98f"
+        }
+      },
+      "folder": "historical",
+      "files": [
+        {
+          "name": "usdcad-bid.csv",
+          "sha256": "671ea0d5e7619a24f775016344febdada49908ae2b245f278eba48d130d86269",
+          "bytes": 2689930
+        },
+        {
+          "name": "usdcad-ask.csv",
+          "sha256": "03b2cbd8d63b7003434ee8ebec7ac2cde14b3f69486b09bc90a17f7e4fc31866",
+          "bytes": 2688977
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16596991359,
+        "name": "r21-quotes-usdcad",
+        "size_in_bytes": 560568,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596991359",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596991359/zip",
+        "expired": false,
+        "created_at": "2026-12-12T04:07:17Z",
+        "expires_at": "2026-12-19T04:07:16Z",
+        "updated_at": "2026-12-12T04:07:17Z",
+        "digest": "sha256:db34c7b667d2ef647b2e18ae2933ba9c4fae2affdbac091569d6223ce170a2bd",
+        "workflow_run": {
+          "id": 48928804836,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "e23c9950578106bb3ceeba9352bd2bcff9a0bca4"
+        }
+      },
+      "folder": "recent",
+      "files": [
+        {
+          "name": "usdcad-ask.csv",
+          "sha256": "cb7726f738324caa216b50c4a8c86364e45b8da09030e953a76c6ed681813278",
+          "bytes": 1269364
+        },
+        {
+          "name": "usdcad-bid.csv",
+          "sha256": "229e0a6609a6fd82e81536ead1736e172a1aca6035c00db22ba11acac97c9ffa",
+          "bytes": 1270290
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16596708049,
+        "name": "r21-quotes-usdjpy",
+        "size_in_bytes": 576453,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596708049",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596708049/zip",
+        "expired": false,
+        "created_at": "2026-12-12T04:07:15Z",
+        "expires_at": "2026-12-19T04:07:14Z",
+        "updated_at": "2026-12-12T04:07:15Z",
+        "digest": "sha256:8049a8432160e8a203523981a87686a92e0ee9963ca88832918efb689646be6b",
+        "workflow_run": {
+          "id": 48928804836,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "e23c9950578106bb3ceeba9352bd2bcff9a0bca4"
+        }
+      },
+      "folder": "recent",
+      "files": [
+        {
+          "name": "usdjpy-ask.csv",
+          "sha256": "eb480285882b0b7bc383338808d4da7622f654f63d76e523ab1fab9181bf9965",
+          "bytes": 1268902
+        },
+        {
+          "name": "usdjpy-bid.csv",
+          "sha256": "d6ea68c482b54ce6e92ed231656094597968eae90f08ed7cafed6ed720c64e98",
+          "bytes": 1270173
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16596628176,
+        "name": "r21-quotes-gbpusd",
+        "size_in_bytes": 572681,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596628176",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596628176/zip",
+        "expired": false,
+        "created_at": "2026-12-12T04:07:15Z",
+        "expires_at": "2026-12-19T04:07:15Z",
+        "updated_at": "2026-12-12T04:07:15Z",
+        "digest": "sha256:429d5f0ef60c3f912fd133c3724e43b635ad9c97c8d151a70252a4a2943ec7ed",
+        "workflow_run": {
+          "id": 48928804836,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "e23c9950578106bb3ceeba9352bd2bcff9a0bca4"
+        }
+      },
+      "folder": "recent",
+      "files": [
+        {
+          "name": "gbpusd-ask.csv",
+          "sha256": "6aeca4f8313623fa4eee5f58358b95a7f21e54794784da2063437bedac913648",
+          "bytes": 1270629
+        },
+        {
+          "name": "gbpusd-bid.csv",
+          "sha256": "f220349315b5a55d955993eb366edf262a9fd51734a3afb2a86831e1f42aaefe",
+          "bytes": 1271321
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16596498283,
+        "name": "r21-quotes-eurusd",
+        "size_in_bytes": 559733,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596498283",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596498283/zip",
+        "expired": false,
+        "created_at": "2026-12-12T04:07:17Z",
+        "expires_at": "2026-12-19T04:07:16Z",
+        "updated_at": "2026-12-12T04:07:17Z",
+        "digest": "sha256:ac729943c2e322ba3a94a09b1cb7bc62e1ffec26039c9e89060a7f2076505c23",
+        "workflow_run": {
+          "id": 48928804836,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "e23c9950578106bb3ceeba9352bd2bcff9a0bca4"
+        }
+      },
+      "folder": "recent",
+      "files": [
+        {
+          "name": "eurusd-ask.csv",
+          "sha256": "ad8f836d6658c92602b7edcff1b144a631eacbdd7aef01222e15a4230d17b8a1",
+          "bytes": 1270254
+        },
+        {
+          "name": "eurusd-bid.csv",
+          "sha256": "04fab8f29611e15aff7ea147ea9a7cfd641432ccb24d9bc1c088b80e75f56676",
+          "bytes": 1271422
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16596369632,
+        "name": "r21-quotes-nzdusd",
+        "size_in_bytes": 547313,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596369632",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596369632/zip",
+        "expired": false,
+        "created_at": "2026-12-12T04:07:29Z",
+        "expires_at": "2026-12-19T04:07:27Z",
+        "updated_at": "2026-12-12T04:07:29Z",
+        "digest": "sha256:934cdddd43bc2e2e1b825873666c5e8303c009b37c12f4582c4584ca8c134f39",
+        "workflow_run": {
+          "id": 48928804836,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "e23c9950578106bb3ceeba9352bd2bcff9a0bca4"
+        }
+      },
+      "folder": "recent",
+      "files": [
+        {
+          "name": "nzdusd-bid.csv",
+          "sha256": "916c4fb3993cb3f0427073f8a2d882ea0652ffc212a349fd8a23752d16f0f569",
+          "bytes": 1268232
+        },
+        {
+          "name": "nzdusd-ask.csv",
+          "sha256": "19eeecaceff03504d145ef848244ab6c90b3ae2dac6ca2739b4162fef9001812",
+          "bytes": 1270101
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16596319877,
+        "name": "r21-quotes-usdchf",
+        "size_in_bytes": 553704,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596319877",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596319877/zip",
+        "expired": false,
+        "created_at": "2026-12-12T04:07:27Z",
+        "expires_at": "2026-12-19T04:07:25Z",
+        "updated_at": "2026-12-12T04:07:27Z",
+        "digest": "sha256:86a70672db49287ccfbcd67bbedff06d390b23ce010370b50f17b265375e88d1",
+        "workflow_run": {
+          "id": 48928804836,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "e23c9950578106bb3ceeba9352bd2bcff9a0bca4"
+        }
+      },
+      "folder": "recent",
+      "files": [
+        {
+          "name": "usdchf-ask.csv",
+          "sha256": "975153438e820d3c9b1c02b4624ae3dd16aec4bd57b2a58446d3fc00dfdcd30a",
+          "bytes": 1270113
+        },
+        {
+          "name": "usdchf-bid.csv",
+          "sha256": "1ac9eab69bb59a313a330fe829503b0480d67cdceca7f93f4a185265954a7dab",
+          "bytes": 1269326
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16596099975,
+        "name": "r21-quotes-audusd",
+        "size_in_bytes": 551845,
+        "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596099975",
+        "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16596099975/zip",
+        "expired": false,
+        "created_at": "2026-12-12T04:07:15Z",
+        "expires_at": "2026-12-19T04:07:14Z",
+        "updated_at": "2026-12-12T04:07:15Z",
+        "digest": "sha256:bbf4ad0e1caf7824cbdca071044ca947accc03dc3b5ca2587922c2830387878a",
+        "workflow_run": {
+          "id": 48928804836,
+          "repository_id": 1475720012,
+          "head_repository_id": 1475720012,
+          "head_branch": "research/ultimate-trading-robot",
+          "head_sha": "e23c9950578106bb3ceeba9352bd2bcff9a0bca4"
+        }
+      },
+      "folder": "recent",
+      "files": [
+        {
+          "name": "audusd-ask.csv",
+          "sha256": "ce30caf61392367b849d64e1d8e8669524c11a4316fd08f9dbb194e4afc3cbfc",
+          "bytes": 1270422
+        },
+        {
+          "name": "audusd-bid.csv",
+          "sha256": "6638f52251b8fe535d5876459ed0e613875b7e36edfdedb766c334554909b214",
+          "bytes": 1268255
+        }
+      ]
+    },
+    {
+      "artifact": {
+        "id": 16601850434,
+        "name": "r24-quotes-eurusd",
+        "digest": "sha256:05daa04eea9af4501aeed207dd777088cd9c5053a3ea1fea546e2c7c86b96c99",
+        "workflow_run": {
+          "id": 48938548782,
+          "head_sha": "c7bbec7fc685c64f0dd5fc0c70936358a769b98f"
+        }
+      },
+      "folder": "historical",
+      "files": [
+        {
+          "name": "eurusd-ask.csv",
+          "sha256": "53d2ab7703fdd622b663c71187784598120e1a0477f3b7e534f9b96b16c65a7c",
+          "bytes": 2687259
+        },
+        {
+          "name": "eurusd-bid.csv",
+          "sha256": "8bc43f9dcdf672d6887c9fe111f1f996f2a5606e0b43a8ecf710813c7f60ff98",
+          "bytes": 2687434
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "declared_before_first_full_run_utc": "2026-12-18T05:15:22.863570+00:00",
+  "shared_source": true,
+  "account_equity": 200,
+  "risk_percent": 0.75,
+  "max_positions": 8,
+  "portfolio_risk_percent": 6,
+  "class_risk_percent": 4,
+  "correlated_risk_percent": 3,
+  "used_margin_percent": 40,
+  "daily_entry_cap": 300,
+  "weekly_entry_cap": 1500,
+  "daily_loss_percent": 5,
+  "peak_drawdown_entry_pause_percent": 20,
+  "min_net_target": 0.5,
+  "min_net_reward_risk": 1,
+  "strategy_search": "six fixed shared-source strategies; no threshold fitting; previous-segment training-only qualification requires30 closes,positive equity return,PF>=1.05,meanR>0,DD<=20 in both cost profiles",
+  "bootstrap": "2000 paths,seed20261218,circular blocks10 trades;closed R only",
+  "files": {
+    "Core.cs": "de7be5768d13e1f1538c03a168cf8fdea10f0a0a166ee1d1feea9fe4957b72f3",
+    "research/Program.cs": "a59a530bc6770233b04000bf18bca543a464bf2970782b2dbadba0970ac6644a",
+    "research/source_manifest.json": "c46ebf789ff17f2082572b3ddc2b3eda815060f4130bc39f89a29fffb366fbdf",
+    "research/crypto_source_manifest.json": "fe99f8456a363236bd5b9b56bfb549fe50518b57216078065e6095c06116a759"
+  }
+}

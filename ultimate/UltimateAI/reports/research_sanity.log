@@ -1,0 +1,14 @@
+/workspace/scratch/0c1589626c00/demoguard/ultimate/UltimateAI/Core.cs(59,145): warning CS8625: Cannot convert null literal to non-nullable reference type. [/workspace/scratch/0c1589626c00/demoguard/ultimate/UltimateAI/research/Research.csproj]
+PASS qualified candidate reaches simulated fill
+PASS ambiguous OHLC uses adverse stop-first
+PASS target closes after executable spread and fees
+PASS commission and adverse exit slippage reduce target PnL
+PASS end of segment does not time-close unresolved trade
+PASS unresolved mark is separate from realized balance
+PASS gap stop loss may exceed initial risk
+PASS minimum lot never rounds risk upward
+PASS daily maximum is an upper bound
+PASS no training qualifier does not invent test orders
+PASS same-bar duplicates cannot compound future realized profits
+PASS model fills are explicitly distinct from broker orders
+{"status":"PASS","passed":12,"data":"synthetic execution sanity fixtures only","historicalPerformance":false}

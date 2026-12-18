@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net6.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs"/><Compile Include="FakeCAlgo.cs"/>
+    <Compile Include="../Runtime.cs" Link="Runtime.cs"/><Compile Include="../Core.cs" Link="Core.cs"/><Compile Include="../ExecutionState.cs" Link="ExecutionState.cs"/>
+  </ItemGroup>
+</Project>

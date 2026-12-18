@@ -1,0 +1,34 @@
+{
+  "Chart": {
+    "Symbol": "EURUSD",
+    "Period": "m15"
+  },
+  "Parameters": {
+    "EnableOrders": "True",
+    "RequestedSymbols": "",
+    "ClassOverrides": "",
+    "MaxSymbols": "96",
+    "SignalMinutes": "15",
+    "NonFxSignalMinutes": "60",
+    "EnableScalping": "False",
+    "ExcludedStrategies": "",
+    "AdaptiveRanking": "True",
+    "EntryRiskPercent": "1.5",
+    "PortfolioRiskPercent": "12",
+    "ClassRiskPercent": "8",
+    "CorrelationRiskPercent": "6",
+    "DailyLossPercent": "10",
+    "MaxDrawdownPercent": "30",
+    "MaxMarginPercent": "60",
+    "MaxPositions": "12",
+    "MaxDaily": "300",
+    "MaxWeekly": "1500",
+    "MinNetTarget": "0.50",
+    "MinNetRewardRisk": "1.0",
+    "SlippageAtrFraction": "0.025",
+    "SwapReserveDays": "3.0",
+    "ReviewedNewsJson": "",
+    "RequireFreshNews": "False",
+    "StatusSeconds": "60"
+  }
+}

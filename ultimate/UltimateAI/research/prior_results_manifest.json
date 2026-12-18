@@ -1,0 +1,62 @@
+[
+  {
+    "id": 16602714479,
+    "node_id": "MDg6QXJ0aWZhY3QxNjYwMjcxNDQ3OQ==",
+    "name": "r25-results",
+    "size_in_bytes": 4871,
+    "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16602714479",
+    "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16602714479/zip",
+    "expired": false,
+    "digest": "sha256:06a9c0d0e3bcce921da46743d5a1ed1b1095fc4243da1b8fa7e6e1952180da82",
+    "created_at": "2026-12-12T06:34:35Z",
+    "updated_at": "2026-12-12T06:34:35Z",
+    "expires_at": "2027-01-11T06:34:34Z",
+    "workflow_run": {
+      "id": 48942195519,
+      "repository_id": 1475720012,
+      "head_repository_id": 1475720012,
+      "head_branch": "research/ultimate-trading-robot",
+      "head_sha": "c35092c426f2ae4c872699456f7e8387af2cb134"
+    }
+  },
+  {
+    "id": 16604391184,
+    "node_id": "MDg6QXJ0aWZhY3QxNjYwNDM5MTE4NA==",
+    "name": "r26-summary",
+    "size_in_bytes": 1914,
+    "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16604391184",
+    "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16604391184/zip",
+    "expired": false,
+    "digest": "sha256:9ced7cb0a2d899999a49a3c89977829983eb308b7e2c6cf5c0d378a0b831fec0",
+    "created_at": "2026-12-12T06:55:33Z",
+    "updated_at": "2026-12-12T06:55:33Z",
+    "expires_at": "2027-01-11T06:55:33Z",
+    "workflow_run": {
+      "id": 48944081608,
+      "repository_id": 1475720012,
+      "head_repository_id": 1475720012,
+      "head_branch": "research/ultimate-trading-robot",
+      "head_sha": "870c64b6c41c4580d1d61acc42fa30fa88fb81e0"
+    }
+  },
+  {
+    "id": 16416596680,
+    "node_id": "MDg6QXJ0aWZhY3QxNjQxNjU5NjY4MA==",
+    "name": "r18-summary",
+    "size_in_bytes": 4170,
+    "url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16416596680",
+    "archive_download_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/16416596680/zip",
+    "expired": false,
+    "digest": "sha256:5f066c1c9a9d3b306b98f418406f781ea64cde53bc7fcf90d7c6cb230e1a0780",
+    "created_at": "2026-12-10T14:36:14Z",
+    "updated_at": "2026-12-10T14:36:14Z",
+    "expires_at": "2027-01-09T14:36:13Z",
+    "workflow_run": {
+      "id": 48569527181,
+      "repository_id": 1475720012,
+      "head_repository_id": 1475720012,
+      "head_branch": "research/ultimate-trading-robot",
+      "head_sha": "9ba8d6beff78e63dc1dd37bf27e9df0fceee6f35"
+    }
+  }
+]

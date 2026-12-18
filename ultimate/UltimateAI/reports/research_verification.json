@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "syntheticExecutionSanityChecks": 12,
+  "historicalComparisons": 210,
+  "historicalInvariantsPerComparison": 3,
+  "meaning": "software/accounting checks; not additional market trades",
+  "actualBrokerOrders": 0,
+  "priorFxCryptoComparisonsExactlyUnchanged": 154
+}

@@ -1,0 +1,1 @@
+UltimateAI execution/ledger regression: 124 checks passed. Synthetic software checks only; no broker trades executed.

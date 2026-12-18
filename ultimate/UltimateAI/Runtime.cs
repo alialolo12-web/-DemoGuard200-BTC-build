@@ -19,7 +19,8 @@ namespace cAlgo.Robots
         [Parameter("Symbols (empty = discover)", Group = "Universe", DefaultValue = "")] public string RequestedSymbols { get; set; }
         [Parameter("Class overrides (symbol=class)", Group = "Universe", DefaultValue = "")] public string ClassOverrides { get; set; }
         [Parameter("Maximum discovered symbols", Group = "Universe", DefaultValue = 96, MinValue = 1, MaxValue = 500)] public int MaxSymbols { get; set; }
-        [Parameter("Signal minutes (5 or 15)", Group = "Signals", DefaultValue = 15, MinValue = 5, MaxValue = 15)] public int SignalMinutes { get; set; }
+        [Parameter("Forex signal minutes (5 or 15)", Group = "Signals", DefaultValue = 15, MinValue = 5, MaxValue = 15)] public int SignalMinutes { get; set; }
+        [Parameter("Other assets minutes (5,15,60)", Group = "Signals", DefaultValue = 60, MinValue = 5, MaxValue = 60)] public int NonFxSignalMinutes { get; set; }
         [Parameter("Enable scalping hypothesis", Group = "Signals", DefaultValue = false)] public bool EnableScalping { get; set; }
         [Parameter("Excluded strategies (CSV)", Group = "Signals", DefaultValue = "")] public string ExcludedStrategies { get; set; }
         [Parameter("Learn from closed net results", Group = "Signals", DefaultValue = true)] public bool AdaptiveRanking { get; set; }
@@ -44,6 +45,7 @@ namespace cAlgo.Robots
         private sealed class Context
         {
             public Symbol Symbol; public AssetKind Kind; public Bars Fast, Higher;
+            public TimeSpan FastPeriod, HigherPeriod;
             public double QuoteMultiplier; public double InitialQuoteConversion;
             public DateTime LastQuote = DateTime.MinValue, LastScan = DateTime.MinValue;
             public IReadOnlyList<MarketBar> FastClosed = Array.Empty<MarketBar>(), HigherClosed = Array.Empty<MarketBar>();
@@ -105,7 +107,7 @@ namespace cAlgo.Robots
             // Immutable safety boundary: no real account path exists, even if parameters are altered.
             if (Account.IsLive) { Print("UAI LIVE_ACCOUNT_BLOCKED: this build is DEMO only."); Stop(); return; }
             _identity = Identity(); _started = Now;
-            if ((SignalMinutes != 5 && SignalMinutes != 15) || EntryRiskPercent > PortfolioRiskPercent || MaxDrawdownPercent >= 100 || DailyLossPercent >= 100)
+            if ((SignalMinutes != 5 && SignalMinutes != 15) || (NonFxSignalMinutes != 5 && NonFxSignalMinutes != 15 && NonFxSignalMinutes != 60) || EntryRiskPercent > PortfolioRiskPercent || MaxDrawdownPercent >= 100 || DailyLossPercent >= 100)
             { Print("UAI INVALID_PARAMETERS"); Stop(); return; }
             using (var sha = SHA256.Create()) _storageKey = "UAI" + Convert.ToHexString(sha.ComputeHash(Encoding.UTF8.GetBytes(_identity))).Substring(0, 40);
             try
@@ -126,8 +128,9 @@ namespace cAlgo.Robots
             var ledger = ReadLedger(); RecoverTrades(); LearnClosed(ledger); Save();
             if (Cloud) Print("UAI CLOUD: local state is memory-only; broker history/tokens reconstruct restart state. Demo cloud lifetime is subject to platform limits.");
             Timer.Start(TimeSpan.FromSeconds(2));
-            Print("UAI START version={0} demo=True accountCurrency={1} symbols={2} timeframe=M{3}/H1 entryRisk={4}% portfolioRisk={5}% maxPositions={6} caps={7}/{8} orders={9}",
+            Print("UAI START version={0} demo=True accountCurrency={1} symbols={2} forexTimeframe=M{3}/H1 entryRisk={4}% portfolioRisk={5}% maxPositions={6} caps={7}/{8} orders={9}",
                 StrategyEngine.Version, Account.Asset.Name, _contexts.Count, SignalMinutes, EntryRiskPercent, PortfolioRiskPercent, MaxPositions, MaxDaily, MaxWeekly, EnableOrders);
+            Print("UAI TIMEFRAMES Forex=M{0}/H1 Other=M{1}/{2}", SignalMinutes, NonFxSignalMinutes, NonFxSignalMinutes == 60 ? "H4" : "H1");
             Print("UAI EVIDENCE mode={0}; research candidate; no profitability certification. Desktop/CLI restart persistence; Cloud storage is memory-only and lost on stop. Single instance per account required.", Backtest ? "NATIVE_BACKTEST" : "BROKER_DEMO_RUNTIME");
             Print("UAI NEWS status={0}; optional supplied calendar, no automatic news feed; expired coverage does not stop default DEMO entries.", NewsStatus());
             Report(ledger);
@@ -174,8 +177,12 @@ namespace cAlgo.Robots
                 if (!MathEx.Positive(conversion) || !MathEx.Positive(multiplier)) throw new InvalidOperationException("Quote conversion unavailable");
                 double apiRisk = s.AmountRisked(s.VolumeInUnitsMin, 10), tickRisk = 10 * s.PipSize * multiplier * conversion * s.VolumeInUnitsMin;
                 if (!MathEx.Positive(apiRisk) || Math.Abs(apiRisk - tickRisk) > Math.Max(.02, .10 * apiRisk)) throw new InvalidOperationException("Unsupported payoff or risk metadata mismatch");
+                int minutes = kind == AssetKind.Forex ? SignalMinutes : NonFxSignalMinutes;
+                var fastFrame = minutes == 5 ? TimeFrame.Minute5 : minutes == 15 ? TimeFrame.Minute15 : TimeFrame.Hour;
+                var higherFrame = minutes == 60 ? TimeFrame.Hour4 : TimeFrame.Hour;
                 var c = new Context { Symbol = s, Kind = kind, QuoteMultiplier = multiplier, InitialQuoteConversion = conversion,
-                    Fast = MarketData.GetBars(SignalMinutes == 5 ? TimeFrame.Minute5 : TimeFrame.Minute15, s.Name), Higher = MarketData.GetBars(TimeFrame.Hour, s.Name) };
+                    FastPeriod = TimeSpan.FromMinutes(minutes), HigherPeriod = TimeSpan.FromHours(minutes == 60 ? 4 : 1),
+                    Fast = MarketData.GetBars(fastFrame, s.Name), Higher = MarketData.GetBars(higherFrame, s.Name) };
                 if (c.Fast.SymbolName != s.Name || c.Higher.SymbolName != s.Name) throw new InvalidOperationException("Bar symbol binding mismatch");
                 for (int i = 0; c.Fast.Count < 180 && i < 10; i++) if (c.Fast.LoadMoreHistory() == 0) break;
                 for (int i = 0; c.Higher.Count < 180 && i < 10; i++) if (c.Higher.LoadMoreHistory() == 0) break;
@@ -215,6 +222,15 @@ namespace cAlgo.Robots
                     .Concat(history.Where(p => p.Label == Label).Select(p => new OrderReceipt(Token(p.Comment), p.PositionId)));
                 int recovered = _execution.ReconcileReceipts(receipts, Now);
                 if (recovered > 0) { Print("UAI AMBIGUOUS_FILLED_RESOLVED count={0}", recovered); Save(); }
+                // A synchronous fill receipt can precede collection visibility. Preserve the confirmed
+                // reservation until either the open position or ALL closing units are observable.
+                foreach (var record in _state.Trades)
+                {
+                    if (open.Any(p => p.Id == record.PositionId)) continue;
+                    double closedUnits = history.Where(h => h.PositionId == record.PositionId).Sum(h => h.VolumeInUnits);
+                    if (MathEx.Positive(record.InitialUnits) && closedUnits + 1e-8 < record.InitialUnits)
+                        return LedgerSnapshot.Wait("FILLED_POSITION_RECONCILIATION_WAIT");
+                }
                 double? origin = null;
                 // Preserve original deposited cash when the broker exposes an unambiguous initial deposit.
                 var tx = Transactions.ToArray();
@@ -322,7 +338,22 @@ namespace cAlgo.Robots
                 default: return double.NaN;
             }
             // No max holding period: this is a planning reserve, not a cap on eventual carry.
-            return SwapReserveDays * day;
+            // The cBot API does not expose account swap-free status. Reserve the greater of
+            // standard swap debit and published USD/lot administration charge, without grace credit.
+            double admin = s.AdministrativeCharge;
+            if (!MathEx.Finite(admin) || admin < 0) return double.NaN;
+            double adminPerUnit = admin == 0 ? 0 : AssetConverter.Convert(admin / s.LotSize, "USD", Account.Asset);
+            if (!MathEx.Finite(adminPerUnit) || adminPerUnit < 0) return double.NaN;
+            return SwapReserveDays * Math.Max(day, adminPerUnit);
+        }
+        private double PnlConversionReserve(Context c, double units, double distance)
+        {
+            if (c.Symbol.QuoteAsset.Name == Account.Asset.Name) return 0;
+            double rate = c.Symbol.PnLConversionFeeRate;
+            // Treat the Automate double as a rate (official example 0.0005). This is conservative
+            // if a broker supplies percentage notation; implausible >=1 values require metadata review.
+            if (!MathEx.Finite(rate) || rate < 0 || rate >= 1) return double.NaN;
+            return units * distance * PriceValue(c) * rate;
         }
         private double MinDistance(Symbol s, double value, double price)
             => s.MinDistanceType == SymbolMinDistanceType.Pips ? value * s.PipSize : s.MinDistanceType == SymbolMinDistanceType.Percentage ? value / 100 * price : double.NaN;
@@ -385,14 +416,14 @@ namespace cAlgo.Robots
                 {
                     c.Fast.LoadMoreHistory(); c.Higher.LoadMoreHistory(); c.RetryDataAfter = Now.AddSeconds(30);
                 }
-                var fast = Closed(c.Fast, Now, TimeSpan.FromMinutes(SignalMinutes), 200);
+                var fast = Closed(c.Fast, Now, c.FastPeriod, 200);
                 if (fast.Count == 0) { c.ScanReason = "NO_CLOSED_BARS"; return; }
                 var stamp = fast[fast.Count - 1].Time;
                 bool retryEvaluation = c.Candidates.Count == 0 && (c.ScanReason == "HISTORY_WARMUP_OR_INVALID" || c.ScanReason == "SPREAD_TO_VOLATILITY" || c.ScanReason == "STALE_BAR");
-                if (stamp == c.LastScan && (!retryEvaluation || Now - stamp.AddMinutes(SignalMinutes) > TimeSpan.FromSeconds(120))) return;
-                c.FastClosed = fast; c.HigherClosed = Closed(c.Higher, Now, TimeSpan.FromHours(1), 200);
+                if (stamp == c.LastScan && (!retryEvaluation || Now - (stamp + c.FastPeriod) > TimeSpan.FromSeconds(120))) return;
+                c.FastClosed = fast; c.HigherClosed = Closed(c.Higher, Now, c.HigherPeriod, 200);
                 c.LastScan = stamp; c.Scans++;
-                c.Candidates = StrategyEngine.Evaluate(c.FastClosed, c.HigherClosed, c.Kind, Now, TimeSpan.FromMinutes(SignalMinutes), TimeSpan.FromHours(1),
+                c.Candidates = StrategyEngine.Evaluate(c.FastClosed, c.HigherClosed, c.Kind, Now, c.FastPeriod, c.HigherPeriod,
                     Math.Max(0, c.Symbol.Ask - c.Symbol.Bid), out var reason);
                 c.ScanReason = reason;
                 c.Signals += c.Candidates.Count; _signals += c.Candidates.Count;
@@ -480,7 +511,7 @@ namespace cAlgo.Robots
             string key = c.LastScan.Ticks + "|" + reason;
             if (c.LastLoggedGate != key) { c.Blocks++; _blocks.TryGetValue(reason, out var count); _blocks[reason] = count + 1; }
             if (c.LastLoggedGate != key || Now - c.LastGateLog >= TimeSpan.FromMinutes(1))
-            { Print("UAI BLOCK symbol={0} signalUtc={1:O} reason={2}", c.Symbol.Name, c.LastScan.AddMinutes(SignalMinutes), reason); c.LastLoggedGate = key; c.LastGateLog = Now; }
+            { Print("UAI BLOCK symbol={0} signalUtc={1:O} reason={2}", c.Symbol.Name, (c.LastScan + c.FastPeriod), reason); c.LastLoggedGate = key; c.LastGateLog = Now; }
         }
         private double Rank(Context c, Candidate x)
         {
@@ -504,7 +535,7 @@ namespace cAlgo.Robots
                 double range = MathEx.Up(Math.Max(s.TickSize * 2, signal.Atr * SlippageAtrFraction), s.TickSize);
                 double carry = CarryPerUnit(c, signal.Direction, price), worstFeePrice = price + Math.Max(signal.StopDistance, signal.TargetDistance);
                 var plan = OrderPlanner.Plan(Spec(c, price), signal, bid, ask, budget, room, MinNetTarget, MinNetRewardRisk, range, carry,
-                    u => CommissionOneSide(c, u, price) + CommissionOneSide(c, u, worstFeePrice), u => s.GetEstimatedMargin(side, u));
+                    u => CommissionOneSide(c, u, price) + CommissionOneSide(c, u, worstFeePrice) + PnlConversionReserve(c, u, Math.Max(signal.StopDistance, signal.TargetDistance)), u => s.GetEstimatedMargin(side, u));
                 if (!plan.Accepted)
                 {
                     Block(c, plan.Reason);
@@ -542,7 +573,7 @@ namespace cAlgo.Robots
                 c.Fills++; _fills++;
                 _state.Trades.Add(new TradeRecord { PositionId = p.Id, Token = intent.Token, Symbol = p.SymbolName, Strategy = signal.Strategy, Kind = c.Kind.ToString(),
                     InitialRisk = plan.Risk, InitialUnits = plan.Units, StopLoss = p.StopLoss ?? 0, TakeProfit = p.TakeProfit ?? 0, EntryUtc = MathEx.Utc(p.EntryTime) });
-                bool matches = p.Label == Label && p.SymbolName == s.Name && p.TradeType == side && Math.Abs(p.VolumeInUnits - plan.Units) <= s.VolumeInUnitsStep * 1e-6 &&
+                bool matches = MathEx.Finite(p.Margin) && p.Margin >= 0 && p.Margin <= finalRoom + .01 && p.Label == Label && p.SymbolName == s.Name && p.TradeType == side && Math.Abs(p.VolumeInUnits - plan.Units) <= s.VolumeInUnitsStep * 1e-6 &&
                     ProtectionValid(p) && (p.TradeType == TradeType.Buy ? p.EntryPrice - price : price - p.EntryPrice) <= range + s.TickSize * 2 &&
                     Math.Abs(Math.Abs(p.EntryPrice - p.StopLoss.Value) - plan.StopDistance) <= s.TickSize * 2 &&
                     Math.Abs(Math.Abs(p.TakeProfit.Value - p.EntryPrice) - plan.TargetDistance) <= s.TickSize * 2;
@@ -575,8 +606,9 @@ namespace cAlgo.Robots
         {
             // Normal exits belong exclusively to broker SL/TP. A closed session, news event,
             // elapsed holding time, daily pause, drawdown entry pause or feed outage never closes positions.
-            bool marginEmergency = Account.Margin > 0 && Account.MarginLevel.HasValue && Account.MarginLevel.Value < 125;
-            if (marginEmergency) _state.EmergencyReason = "MARGIN_LEVEL_BELOW_125_PERCENT";
+            double emergencyLevel = Math.Max(125, Account.StopOutLevel + 25);
+            bool marginEmergency = Account.Margin > 0 && Account.MarginLevel.HasValue && MathEx.Finite(emergencyLevel) && Account.MarginLevel.Value < emergencyLevel;
+            if (marginEmergency) _state.EmergencyReason = "MARGIN_LEVEL_NEAR_BROKER_STOPOUT";
             foreach (var p in Positions.Where(x => x.Label == Label).ToArray())
             {
                 if (!ProtectionValid(p)) { _state.EmergencyReason = "MISSING_OR_INVALID_BROKER_PROTECTION"; EmergencyClose(p, _state.EmergencyReason); }
@@ -593,9 +625,12 @@ namespace cAlgo.Robots
                 if (Now - _lastDiscovery >= TimeSpan.FromMinutes(5)) BuildUniverse();
                 foreach (var c in _contexts.Values) Scan(c);
                 var queue = new List<(Context Context, Candidate Signal)>();
+                string global = GlobalGate(ledger);
                 foreach (var c in _contexts.Values)
                 {
-                    var eligible = c.Candidates.Where(x => !_excluded.Contains(x.Strategy) && (x.Strategy != "SCALP" || EnableScalping));
+                    if (global != "CLEAR") { if (c.Candidates.Count > 0) Block(c, global); continue; }
+                    var eligible = c.Candidates.Where(x => Now >= x.SignalTime && Now - x.SignalTime <= TimeSpan.FromSeconds(120) &&
+                        !_excluded.Contains(x.Strategy) && (x.Strategy != "SCALP" || EnableScalping));
                     foreach (var signal in eligible.OrderByDescending(x => Rank(c, x)).ThenBy(x => x.Strategy, StringComparer.Ordinal))
                     {
                         var arm = _state.Arms.FirstOrDefault(a => a.Key == c.Kind + "|" + signal.Strategy);
