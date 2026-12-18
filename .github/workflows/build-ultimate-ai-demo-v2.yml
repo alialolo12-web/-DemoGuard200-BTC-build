@@ -1,0 +1,59 @@
+name: Ultimate AI V2 verification research and delivery
+on:
+  push:
+    branches: ['feat/ultimate-ai-demo-v2-20261218']
+    paths: ['ultimate/UltimateAI/**', '.github/workflows/build-ultimate-ai-demo-v2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_USE_MSBUILD_SERVER: '0'
+  DOTNET_GCHeapHardLimit: '0x100000000'
+jobs:
+  verify-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.428'
+      - name: Verify production execution strategies and evidence separation
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ultimate/UltimateAI/reports/build-v2
+          uai_check() {
+            uai_project="$1"
+            uai_name="$2"
+            shift 2
+            dotnet build "$uai_project" -c Release -m:1 -p:UseSharedCompilation=false
+            dotnet run --project "$uai_project" -c Release --no-build -- "$@" | tee "ultimate/UltimateAI/reports/build-v2/$uai_name.txt"
+          }
+          uai_check ultimate/FxR17/tests/Tests.csproj r17_regression
+          uai_check ultimate/FxR27/tests/Tests.csproj r30_regression
+          uai_check ultimate/UltimateAI/execution-tests/Tests.csproj execution
+          uai_check ultimate/UltimateAI/review-tests/ReviewTests.csproj core_review
+          uai_check ultimate/UltimateAI/strategy-tests/StrategyTests.csproj strategies_v2
+          uai_check ultimate/UltimateAI/runtime-sim/RuntimeSim.csproj runtime_v2
+          uai_check ultimate/UltimateAI/research-v2/ResearchV2.csproj research_v2 --selftest
+          python3 ultimate/UltimateAI/scripts/test_analyze_evidence.py 2>&1 | tee ultimate/UltimateAI/reports/build-v2/evidence_analyzer.txt
+      - name: Build official cTrader artifact and validate presets
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build ultimate/UltimateAI/Ultimate_AI_Trading_Robot_DEMO.csproj -c Release -m:1 -p:UseSharedCompilation=false -p:AlgoPublish=false | tee ultimate/UltimateAI/reports/build-v2/ctrader_compile.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ultimate-AI-V2-Verification
+          path: |
+            ultimate/UltimateAI/reports/build-v2/
+            ultimate/UltimateAI/bin/Release/net6.0/Ultimate_AI_Trading_Robot_DEMO.algo
+            ultimate/UltimateAI/bin/Release/net6.0/ultimate.algo.metadata
+          if-no-files-found: error
+          retention-days: 90

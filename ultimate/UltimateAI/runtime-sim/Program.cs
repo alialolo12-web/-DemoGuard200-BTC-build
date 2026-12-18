@@ -5,6 +5,7 @@ using System.Reflection;
 using cAlgo.API;
 using cAlgo.API.Internals;
 using cAlgo.Robots;
+using cAlgo.Robots.UltimateAI;
 
 internal sealed class Harness : Ultimate_AI_Trading_Robot_DEMO
 {
@@ -16,7 +17,7 @@ internal sealed class Harness : Ultimate_AI_Trading_Robot_DEMO
         if (!Stopped) base.OnTimer();
     }
 }
-internal static class Program
+internal static partial class Program
 {
     private static int _checks;
     private static readonly DateTime Begin = new DateTime(2026, 12, 18, 12, 0, 0, DateTimeKind.Utc);
@@ -37,6 +38,7 @@ internal static class Program
         }
         // Preserve earlier M15/H1 regression fixtures explicitly. null exercises
         // the actual production default for non-FX assets (currently H1/H4).
+        h.UseLegacyStrategies = true; // Explicit V1 regression baseline, not V2 strategy evidence.
         if (nonFxMinutes.HasValue) h.NonFxSignalMinutes = nonFxMinutes.Value;
         h.Server.Time = Begin;
         double start = 50000, step = 10, tick = .1, pip = 1, min = .001, max = 10, unitStep = .001, margin = 1000, lot = 1;
@@ -56,7 +58,7 @@ internal static class Program
         h.Symbols.Values.Add(name, symbol);
         var fast = new Bars { SymbolName = name }; var higher = new Bars { SymbolName = name };
         int signalMinutes = name == "EURUSD" ? h.SignalMinutes : h.NonFxSignalMinutes;
-        int higherHours = signalMinutes == 60 ? 4 : 1;
+        int higherHours = SignalTimeframes.HigherMinutes(signalMinutes) / 60;
         for (int i = 0; i < 200; i++)
         {
             double close = start + step * i;
@@ -66,8 +68,8 @@ internal static class Program
         }
         fast.Add(Begin, symbol.Bid, symbol.Ask, symbol.Bid, symbol.Bid, 1);
         higher.Add(Begin, higher.ClosePrices.Last(), higher.ClosePrices.Last(), higher.ClosePrices.Last(), higher.ClosePrices.Last(), 1);
-        h.MarketData.Values[name + "|" + (signalMinutes == 60 ? "H1" : signalMinutes == 5 ? "M5" : "M15")] = fast;
-        h.MarketData.Values[name + "|" + (higherHours == 4 ? "H4" : "H1")] = higher;
+        h.MarketData.Values[name + "|" + SignalTimeframes.Label(signalMinutes)] = fast;
+        h.MarketData.Values[name + "|" + SignalTimeframes.Label(higherHours * 60)] = higher;
         h.Transactions.Add(new AccountTransaction { Type = TransactionType.Deposit, Amount = 200, Balance = 200, Time = Begin.AddYears(-1) });
         if (aggressive) h.EntryRiskPercent = 3;
         return h;
@@ -178,7 +180,7 @@ internal static class Program
         Check(defaultCrypto.NonFxSignalMinutes == 60, "default crypto signal timeframe remains H1");
         defaultCrypto.StartRuntime(); defaultCrypto.Pulse(Begin.AddSeconds(16));
         CheckSent(defaultCrypto, "default crypto H1/H4");
-        Check(defaultCrypto.Logs.Any(x => x.Contains("TIMEFRAMES Forex=M15/H1 Other=M60/H4")), "actual default H1/H4 binding reported", defaultCrypto);
+        Check(defaultCrypto.Logs.Any(x => x.Contains("TIMEFRAMES Forex=M15/H1 Other=H1/H4")), "actual default H1/H4 binding reported", defaultCrypto);
         var futurePoisoned = Make("BTCUSD", false, null);
         foreach (string key in new[] { "BTCUSD|H1", "BTCUSD|H4" })
         {
@@ -192,6 +194,7 @@ internal static class Program
             cleanOrder.TargetPips == poisonOrder.TargetPips && cleanOrder.Comment == poisonOrder.Comment,
             "unclosed H1/H4 data cannot change actual runtime direction, sizing, protection or signal identity");
 
-        Console.WriteLine("Actual Runtime.cs API simulation: " + _checks + " checks passed; production runtime compile-linked, synthetic API and account only, ZERO actual broker trades.");
+        ExecutionV2Checks();
+        Console.WriteLine("Actual Runtime.cs API simulation: " + _checks + " checks passed; production runtime compile-linked, synthetic API and account only, ZERO actual broker trades. V1 baseline fixtures explicitly select legacy strategy.");
     }
 }

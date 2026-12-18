@@ -124,5 +124,6 @@
     ".github/workflows/research-v10.yml",
     ".github/workflows/research-v11.yml"
   ],
-  "costAttribution": "Exact model net=executable gross-fees-carry; gross before modeled slippage=executable gross+known entry/exit slippage effect. Observed entry half-spread and gap exit half-spread are recorded; intrabar exit half-spread is unobservable from candle extrema and remains null, not fabricated."
+  "costAttribution": "Exact model net=executable gross-fees-carry; gross before modeled slippage=executable gross+known entry/exit slippage effect. Observed entry half-spread and gap exit half-spread are recorded; intrabar exit half-spread is unobservable from candle extrema and remains null, not fabricated.",
+  "preOutcomeCorrectnessCorrection": "Before any fresh outcome, independent code review fixed an inherited stale-mark bug: use the known previous close for symbols absent from the current frame and charge calendar carry at the current valuation clock. The same corrected marking/risk/margin is used for both V1 and V2. Completed fit/selection/holdout artifacts cannot be silently overwritten. No formula, cost rate, contract grid or selection threshold changed."
 }

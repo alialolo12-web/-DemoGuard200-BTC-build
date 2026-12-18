@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net6.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net6.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>$(DefineConstants);UAI_RUNTIME_SIM</DefineConstants></PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs"/><Compile Include="FakeCAlgo.cs"/>
+    <Compile Include="Program.cs"/><Compile Include="FakeCAlgo.cs"/><Compile Include="ExecutionV2Checks.cs"/>
     <Compile Include="../Runtime.cs" Link="Runtime.cs"/><Compile Include="../Core.cs" Link="Core.cs"/><Compile Include="../ExecutionState.cs" Link="ExecutionState.cs"/>
+    <Compile Include="../ExecutionPlanning.cs" Link="ExecutionPlanning.cs"/><Compile Include="../EvidenceExport.cs" Link="EvidenceExport.cs"/><Compile Include="../StrategiesV2.cs" Link="StrategiesV2.cs"/>
+    <Compile Include="../strategy-tests/FixtureFactory.cs" Link="StrategyFixtureFactory.cs"/>
   </ItemGroup>
 </Project>

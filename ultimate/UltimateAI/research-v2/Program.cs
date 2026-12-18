@@ -27,6 +27,9 @@ if(mode=="--freeze")
     Console.WriteLine("FROZEN "+lockPath);return;
 }
 if(mode!="--fit" && mode!="--holdout")throw new ArgumentException("Unknown mode");
+string guardedOutput=Path.Combine(reports,mode=="--fit"?"v2_fit_results.json":"v2_holdout_results.json");
+if(File.Exists(guardedOutput) || (mode=="--fit" && File.Exists(selectionPath)))
+    throw new InvalidOperationException("This frozen stage already has results/selection. Refusing to overwrite or re-open outcomes; preserve evidence and declare a new experiment.");
 using(var locked=JsonDocument.Parse(File.ReadAllText(lockPath)))
 {
     foreach(var (key,value)in codeHashes)if(locked.RootElement.GetProperty("codeHashes").GetProperty(key).GetString()!=value)throw new InvalidDataException("Source changed after freeze: "+key);

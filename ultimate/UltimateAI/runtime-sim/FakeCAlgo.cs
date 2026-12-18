@@ -47,10 +47,11 @@ namespace cAlgo.API
         public Dictionary<string, string> Values { get; } = new Dictionary<string, string>();
         public int Writes { get; private set; } public int FailOnWriteNumber { get; set; } = -1;
         public bool MissingThrows { get; set; }
+        public Action AfterNextWrite { get; set; }
         public string GetString(string key, LocalStorageScope scope)
         { if (Values.TryGetValue(key, out var s)) return s; if (MissingThrows) throw new LocalStorageException("Key not found"); return null; }
         public void SetString(string key, string value, LocalStorageScope scope)
-        { Writes++; if (Writes == FailOnWriteNumber) throw new LocalStorageException("Simulated disk write unavailable"); Values[key] = value; }
+        { Writes++; if (Writes == FailOnWriteNumber) throw new LocalStorageException("Simulated disk write unavailable"); Values[key] = value; var callback = AfterNextWrite; AfterNextWrite = null; callback?.Invoke(); }
         public void Flush(LocalStorageScope scope) { }
     }
     public sealed class FakeAssetConverter
@@ -65,7 +66,8 @@ namespace cAlgo.API
     public sealed class TimeFrame
     {
         public string Name { get; } private TimeFrame(string n) { Name = n; }
-        public static readonly TimeFrame Minute5 = new TimeFrame("M5"), Minute15 = new TimeFrame("M15"), Hour = new TimeFrame("H1"), Hour4 = new TimeFrame("H4");
+        public static readonly TimeFrame Minute = new TimeFrame("M1"), Minute5 = new TimeFrame("M5"), Minute15 = new TimeFrame("M15"),
+            Minute30 = new TimeFrame("M30"), Hour = new TimeFrame("H1"), Hour4 = new TimeFrame("H4"), Daily = new TimeFrame("D1");
     }
     public sealed class Bars
     {
@@ -101,6 +103,7 @@ namespace cAlgo.API
     {
         public int ClosingDealId { get; set; } public int PositionId { get; set; } public string SymbolName { get; set; } public string Label { get; set; } public string Comment { get; set; }
         public DateTime EntryTime { get; set; } public DateTime ClosingTime { get; set; }
+        public double EntryPrice { get; set; } public double ClosingPrice { get; set; } public TradeType TradeType { get; set; }
         public double NetProfit { get; set; } public double GrossProfit { get; set; } public double Commissions { get; set; } public double Swap { get; set; } public double VolumeInUnits { get; set; }
     }
     public sealed class FakeHistory : List<HistoricalTrade> { public HistoricalTrade[] FindByPositionId(int id) => this.Where(x => x.PositionId == id).ToArray(); }
@@ -146,7 +149,8 @@ namespace cAlgo.API
         public void CloseAsBroker(Position p, PositionCloseReason reason, double net)
         {
             History.Add(new HistoricalTrade { ClosingDealId = p.Id + 10000, PositionId = p.Id, SymbolName = p.SymbolName, Label = p.Label,
-                Comment = p.Comment, EntryTime = p.EntryTime, ClosingTime = Server.Time, NetProfit = net, GrossProfit = net, VolumeInUnits = p.VolumeInUnits });
+                Comment = p.Comment, EntryTime = p.EntryTime, ClosingTime = Server.Time, NetProfit = net, GrossProfit = net, VolumeInUnits = p.VolumeInUnits,
+                EntryPrice = p.EntryPrice, ClosingPrice = p.EntryPrice + net / p.VolumeInUnits, TradeType = p.TradeType });
             Positions.Remove(p); Account.Margin -= p.Margin; Account.Balance += net; Account.Equity += net; Positions.RaiseClosed(p, reason);
         }
     }

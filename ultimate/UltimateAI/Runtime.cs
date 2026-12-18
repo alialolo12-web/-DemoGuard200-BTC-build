@@ -19,8 +19,9 @@ namespace cAlgo.Robots
         [Parameter("Symbols (empty = discover)", Group = "Universe", DefaultValue = "")] public string RequestedSymbols { get; set; }
         [Parameter("Class overrides (symbol=class)", Group = "Universe", DefaultValue = "")] public string ClassOverrides { get; set; }
         [Parameter("Maximum discovered symbols", Group = "Universe", DefaultValue = 96, MinValue = 1, MaxValue = 500)] public int MaxSymbols { get; set; }
-        [Parameter("Forex signal minutes (5 or 15)", Group = "Signals", DefaultValue = 15, MinValue = 5, MaxValue = 15)] public int SignalMinutes { get; set; }
-        [Parameter("Other assets minutes (5,15,60)", Group = "Signals", DefaultValue = 60, MinValue = 5, MaxValue = 60)] public int NonFxSignalMinutes { get; set; }
+        [Parameter("Forex minutes (1,5,15,30,60,240)", Group = "Signals", DefaultValue = 15, MinValue = 1, MaxValue = 240)] public int SignalMinutes { get; set; }
+        [Parameter("Other minutes (1,5,15,30,60,240)", Group = "Signals", DefaultValue = 60, MinValue = 1, MaxValue = 240)] public int NonFxSignalMinutes { get; set; }
+        [Parameter("Legacy V1 baseline (research only)", Group = "Signals", DefaultValue = false)] public bool UseLegacyStrategies { get; set; }
         [Parameter("Enable scalping hypothesis", Group = "Signals", DefaultValue = false)] public bool EnableScalping { get; set; }
         [Parameter("Excluded strategies (CSV)", Group = "Signals", DefaultValue = "")] public string ExcludedStrategies { get; set; }
         [Parameter("Learn from closed net results", Group = "Signals", DefaultValue = true)] public bool AdaptiveRanking { get; set; }
@@ -41,6 +42,7 @@ namespace cAlgo.Robots
         [Parameter("Reviewed news JSON (optional)", Group = "News", DefaultValue = "")] public string ReviewedNewsJson { get; set; }
         [Parameter("Require fresh news coverage", Group = "News", DefaultValue = false)] public bool RequireFreshNews { get; set; }
         [Parameter("Status interval seconds", Group = "Diagnostics", DefaultValue = 60, MinValue = 15, MaxValue = 600)] public int StatusSeconds { get; set; }
+        [Parameter("Write local evidence JSONL", Group = "Diagnostics", DefaultValue = true)] public bool ExportEvidenceFiles { get; set; }
 
         private sealed class Context
         {
@@ -52,7 +54,13 @@ namespace cAlgo.Robots
             public IReadOnlyList<Candidate> Candidates = Array.Empty<Candidate>();
             public string ScanReason = "WARMUP", LastGate = "STARTING", LastLoggedGate = "";
             public DateTime LastGateLog = DateTime.MinValue, RetryDataAfter = DateTime.MinValue;
+            public readonly HashSet<string> EvidenceBlocks = new HashSet<string>();
             public long Scans, Signals, Attempts, Fills, Rejects, Blocks;
+        }
+        private sealed class Preflight
+        {
+            public OrderPlan Plan;
+            public double Bid, Ask, Price, Budget, MarginRoom, Range, CarryPerUnit, Priority, MoneyPerPriceUnit;
         }
         public sealed class TradeRecord
         {
@@ -84,10 +92,12 @@ namespace cAlgo.Robots
         private readonly Dictionary<string, Context> _contexts = new Dictionary<string, Context>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, long> _blocks = new Dictionary<string, long>();
         private readonly Dictionary<long, DateTime> _closeRetry = new Dictionary<long, DateTime>();
+        private readonly Dictionary<long, string> _exportedDeals = new Dictionary<long, string>();
         private Dictionary<string, AssetKind> _overrides;
         private HashSet<string> _excluded;
         private PersistentState _state;
         private ExecutionCoordinator _execution;
+        private EvidenceExport _evidence;
         private NewsDocument _news;
         private string _newsError = "", _identity, _storageKey, _lastGlobal = "";
         private DateTime _lastDiscovery = DateTime.MinValue;
@@ -99,6 +109,19 @@ namespace cAlgo.Robots
         private string Identity() => Account.BrokerName + "|" + Account.Number.ToString(CultureInfo.InvariantCulture) + "|" + Account.Asset.Name + "|" + Account.IsLive;
         private bool Backtest => RunningMode != RunningMode.RealTime;
         private bool Cloud => Application.EnvironmentType == EnvironmentType.Cloud;
+        private string StrategyVersion => UseLegacyStrategies ? StrategyEngine.Version : StrategiesV2.Version;
+        private string[] EnabledStrategies => UseLegacyStrategies ? StrategyEngine.Strategies : StrategiesV2.Strategies;
+        private string EvidenceSource
+        {
+            get
+            {
+#if UAI_RUNTIME_SIM
+                return "SYNTHETIC_RUNTIME_TEST";
+#else
+                return Backtest ? "NATIVE_BACKTEST" : "BROKER_DEMO_RUNTIME";
+#endif
+            }
+        }
         private string _learningSignature = "";
         private string _startupHistorySignature = "";
         private DateTime _startupHistoryStableSince = DateTime.MinValue;
@@ -107,18 +130,27 @@ namespace cAlgo.Robots
             // Immutable safety boundary: no real account path exists, even if parameters are altered.
             if (Account.IsLive) { Print("UAI LIVE_ACCOUNT_BLOCKED: this build is DEMO only."); Stop(); return; }
             _identity = Identity(); _started = Now;
-            if ((SignalMinutes != 5 && SignalMinutes != 15) || (NonFxSignalMinutes != 5 && NonFxSignalMinutes != 15 && NonFxSignalMinutes != 60) || EntryRiskPercent > PortfolioRiskPercent || MaxDrawdownPercent >= 100 || DailyLossPercent >= 100)
+            if (!SignalTimeframes.Supported(SignalMinutes) || !SignalTimeframes.Supported(NonFxSignalMinutes) || EntryRiskPercent > PortfolioRiskPercent || MaxDrawdownPercent >= 100 || DailyLossPercent >= 100)
             { Print("UAI INVALID_PARAMETERS"); Stop(); return; }
             using (var sha = SHA256.Create()) _storageKey = "UAI" + Convert.ToHexString(sha.ComputeHash(Encoding.UTF8.GetBytes(_identity))).Substring(0, 40);
             try
             {
                 _overrides = AssetClassifier.ParseOverrides(ClassOverrides);
                 _excluded = new HashSet<string>((ExcludedStrategies ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim().ToUpperInvariant()));
-                if (_excluded.Any(x => !StrategyEngine.Strategies.Contains(x))) throw new ArgumentException("Unknown excluded strategy");
+                if (_excluded.Any(x => !EnabledStrategies.Contains(x))) throw new ArgumentException("Unknown excluded strategy for selected strategy set");
                 string saved = Backtest ? "" : LocalStorage.GetString(_storageKey, LocalStorageScope.Type);
                 _state = string.IsNullOrWhiteSpace(saved) ? new PersistentState() : JsonSerializer.Deserialize<PersistentState>(saved, _json);
                 if (_state == null || _state.Execution == null || _state.Trades == null || _state.Arms == null) throw new InvalidOperationException("Invalid persistent state");
                 _execution = new ExecutionCoordinator(_state.Execution);
+                _evidence = new EvidenceExport(EvidenceSource, RunningMode.ToString(), Application.EnvironmentType.ToString(), StrategyVersion,
+                    Now, ExportEvidenceFiles && !Cloud && EvidenceSource != "SYNTHETIC_RUNTIME_TEST", line => Print(line), accountKey: _storageKey);
+                _evidence.Write("session_start", Now, new { broker = Account.BrokerName, currency = Account.Asset.Name,
+                    isDemo = !Account.IsLive, ordersEnabled = EnableOrders, legacyBaseline = UseLegacyStrategies,
+                    forexMinutes = SignalMinutes, forexHigherMinutes = SignalTimeframes.HigherMinutes(SignalMinutes),
+                    otherMinutes = NonFxSignalMinutes, otherHigherMinutes = SignalTimeframes.HigherMinutes(NonFxSignalMinutes),
+                    entryRiskPercent = EntryRiskPercent, maxMarginPercent = MaxMarginPercent, minNetTarget = MinNetTarget,
+                    minNetRewardRisk = MinNetRewardRisk, filePath = _evidence.RelativePath,
+                    evidenceScope = "Observed broker contract and receipts; plans are estimates; no profitability certification" });
                 ParseNews(); BuildUniverse();
             }
             catch (Exception ex) { Print("UAI STARTUP_ERROR type={0} detail={1}", ex.GetType().Name, ex.Message); Stop(); return; }
@@ -129,9 +161,10 @@ namespace cAlgo.Robots
             if (Cloud) Print("UAI CLOUD: local state is memory-only; broker history/tokens reconstruct restart state. Demo cloud lifetime is subject to platform limits.");
             Timer.Start(TimeSpan.FromSeconds(2));
             Print("UAI START version={0} demo=True accountCurrency={1} symbols={2} forexTimeframe=M{3}/H1 entryRisk={4}% portfolioRisk={5}% maxPositions={6} caps={7}/{8} orders={9}",
-                StrategyEngine.Version, Account.Asset.Name, _contexts.Count, SignalMinutes, EntryRiskPercent, PortfolioRiskPercent, MaxPositions, MaxDaily, MaxWeekly, EnableOrders);
-            Print("UAI TIMEFRAMES Forex=M{0}/H1 Other=M{1}/{2}", SignalMinutes, NonFxSignalMinutes, NonFxSignalMinutes == 60 ? "H4" : "H1");
-            Print("UAI EVIDENCE mode={0}; research candidate; no profitability certification. Desktop/CLI restart persistence; Cloud storage is memory-only and lost on stop. Single instance per account required.", Backtest ? "NATIVE_BACKTEST" : "BROKER_DEMO_RUNTIME");
+                StrategyVersion, Account.Asset.Name, _contexts.Count, SignalMinutes, EntryRiskPercent, PortfolioRiskPercent, MaxPositions, MaxDaily, MaxWeekly, EnableOrders);
+            Print("UAI TIMEFRAMES Forex={0}/{1} Other={2}/{3}", SignalTimeframes.Label(SignalMinutes), SignalTimeframes.Label(SignalTimeframes.HigherMinutes(SignalMinutes)),
+                SignalTimeframes.Label(NonFxSignalMinutes), SignalTimeframes.Label(SignalTimeframes.HigherMinutes(NonFxSignalMinutes)));
+            Print("UAI EVIDENCE mode={0} destination={1}; research candidate; no profitability certification. Cloud exports use logs only. Single instance per account required.", EvidenceSource, _evidence.FileEnabled ? "algo-directory/" + _evidence.RelativePath : "structured-logs");
             Print("UAI NEWS status={0}; optional supplied calendar, no automatic news feed; expired coverage does not stop default DEMO entries.", NewsStatus());
             Report(ledger);
         }
@@ -178,10 +211,10 @@ namespace cAlgo.Robots
                 double apiRisk = s.AmountRisked(s.VolumeInUnitsMin, 10), tickRisk = 10 * s.PipSize * multiplier * conversion * s.VolumeInUnitsMin;
                 if (!MathEx.Positive(apiRisk) || Math.Abs(apiRisk - tickRisk) > Math.Max(.02, .10 * apiRisk)) throw new InvalidOperationException("Unsupported payoff or risk metadata mismatch");
                 int minutes = kind == AssetKind.Forex ? SignalMinutes : NonFxSignalMinutes;
-                var fastFrame = minutes == 5 ? TimeFrame.Minute5 : minutes == 15 ? TimeFrame.Minute15 : TimeFrame.Hour;
-                var higherFrame = minutes == 60 ? TimeFrame.Hour4 : TimeFrame.Hour;
+                int higherMinutes = SignalTimeframes.HigherMinutes(minutes);
+                var fastFrame = Frame(minutes); var higherFrame = Frame(higherMinutes);
                 var c = new Context { Symbol = s, Kind = kind, QuoteMultiplier = multiplier, InitialQuoteConversion = conversion,
-                    FastPeriod = TimeSpan.FromMinutes(minutes), HigherPeriod = TimeSpan.FromHours(minutes == 60 ? 4 : 1),
+                    FastPeriod = TimeSpan.FromMinutes(minutes), HigherPeriod = TimeSpan.FromMinutes(higherMinutes),
                     Fast = MarketData.GetBars(fastFrame, s.Name), Higher = MarketData.GetBars(higherFrame, s.Name) };
                 if (c.Fast.SymbolName != s.Name || c.Higher.SymbolName != s.Name) throw new InvalidOperationException("Bar symbol binding mismatch");
                 for (int i = 0; c.Fast.Count < 180 && i < 10; i++) if (c.Fast.LoadMoreHistory() == 0) break;
@@ -190,9 +223,22 @@ namespace cAlgo.Robots
                 Print("UAI CONTRACT symbol={0} class={1} base={2} quote={3} lot={4} min={5} step={6} tick={7} pip={8} commission={9}/{10} minFee={11}/{12} swap={13}/{14}/{15}",
                     s.Name, kind, s.BaseAsset.Name, s.QuoteAsset.Name, s.LotSize, s.VolumeInUnitsMin, s.VolumeInUnitsStep, s.TickSize, s.PipSize,
                     s.Commission, s.CommissionType, s.MinCommission, s.MinCommissionType, s.SwapLong, s.SwapShort, s.SwapCalculationType);
+                _evidence?.Write("contract", Now, new { symbol = s.Name, assetClass = kind.ToString(), broker = Account.BrokerName,
+                    accountCurrency = Account.Asset.Name, baseAsset = s.BaseAsset.Name, quoteAsset = s.QuoteAsset.Name,
+                    lotSize = s.LotSize, minUnits = s.VolumeInUnitsMin, maxUnits = s.VolumeInUnitsMax, stepUnits = s.VolumeInUnitsStep,
+                    tickSize = s.TickSize, pipSize = s.PipSize, tickValueAtStart = s.TickValue, quoteConversion = conversion,
+                    moneyPerPriceUnit = multiplier * conversion, commission = s.Commission, commissionType = s.CommissionType.ToString(),
+                    minCommission = s.MinCommission, minCommissionType = s.MinCommissionType.ToString(), minCommissionAsset = s.MinCommissionAsset?.Name,
+                    swapLong = s.SwapLong, swapShort = s.SwapShort, swapCalculationType = s.SwapCalculationType.ToString(),
+                    administrativeCharge = s.AdministrativeCharge, pnlConversionFeeRate = s.PnLConversionFeeRate,
+                    minStopDistance = s.MinStopLossDistance, minTargetDistance = s.MinTakeProfitDistance, minDistanceType = s.MinDistanceType.ToString(),
+                    signalMinutes = minutes, higherMinutes, bid = s.Bid, ask = s.Ask, tradingMode = s.TradingMode.ToString() });
             }
-            catch (Exception ex) { Print("UAI CONTRACT_UNAVAILABLE symbol={0} reason={1}", s.Name, ex.Message); }
+            catch (Exception ex) { Print("UAI CONTRACT_UNAVAILABLE symbol={0} reason={1}", s.Name, ex.Message); _evidence?.Write("contract_rejected", Now, new { symbol = s.Name, reason = ex.Message }); }
         }
+        private static TimeFrame Frame(int minutes) => minutes switch
+        { 1 => TimeFrame.Minute, 5 => TimeFrame.Minute5, 15 => TimeFrame.Minute15, 30 => TimeFrame.Minute30,
+            60 => TimeFrame.Hour, 240 => TimeFrame.Hour4, 1440 => TimeFrame.Daily, _ => throw new ArgumentOutOfRangeException(nameof(minutes)) };
         private void OnQuote(SymbolTickEventArgs e)
         {
             if (!_contexts.TryGetValue(e.SymbolName, out var c)) return;
@@ -265,6 +311,10 @@ namespace cAlgo.Robots
                 Math.Abs((Server.Time - last.ClosingTime).TotalSeconds) < 2 ? last.ClosingDealId : 0;
             ExecutionLedger.ExpectClose(_state.Execution, e.Position.Id, id); Save();
             Print("UAI CLOSE_EVENT position={0} symbol={1} brokerReason={2} pendingHistory=True", e.Position.Id, e.Position.SymbolName, e.Reason);
+            if (e.Position.Label == Label) _evidence?.Write("close_event", Now, new { positionId = e.Position.Id,
+                symbol = e.Position.SymbolName, token = Token(e.Position.Comment), brokerReason = e.Reason.ToString(),
+                units = e.Position.VolumeInUnits, stopLoss = e.Position.StopLoss, takeProfit = e.Position.TakeProfit,
+                brokerHistoryPending = true, expectedClosingDealId = id });
         }
         private void RecoverTrades()
         {
@@ -277,11 +327,16 @@ namespace cAlgo.Robots
                     Strategy = (p.Comment ?? "").Split('|').Skip(1).FirstOrDefault() ?? "RECOVERED", InitialRisk = distance * p.VolumeInUnits * value,
                     InitialUnits = p.VolumeInUnits, EntryUtc = MathEx.Utc(p.EntryTime), StopLoss = p.StopLoss.Value, TakeProfit = p.TakeProfit.Value, ApproximateRisk = true });
                 Print("UAI RECOVER_PROTECTED position={0} symbol={1}; broker SL/TP retained", p.Id, p.SymbolName);
+                _evidence?.Write("recovered_position", Now, new { positionId = p.Id, token = Token(p.Comment), symbol = p.SymbolName,
+                    side = p.TradeType.ToString(), units = p.VolumeInUnits, entryUtc = MathEx.Utc(p.EntryTime), entryPrice = p.EntryPrice,
+                    stopLoss = p.StopLoss, takeProfit = p.TakeProfit, margin = p.Margin, approximateRecoveredRisk = true,
+                    observedVia = "broker_positions_collection" });
             }
         }
         private void LearnClosed(LedgerSnapshot ledger)
         {
             if (!ledger.Valid) return;
+            ExportClosedDeals();
             var grouped = History.Where(h => h.Label == Label).GroupBy(h => h.PositionId).ToDictionary(g => g.Key, g => g.ToArray());
             var completed = _state.Trades.Where(t => !t.ApproximateRisk && MathEx.Positive(t.InitialRisk) && !Positions.Any(p => p.Id == t.PositionId) && grouped.ContainsKey((int)t.PositionId))
                 .Select(t => new { Record = t, Rows = grouped[(int)t.PositionId] }).OrderBy(x => x.Rows.Max(h => h.ClosingTime)).ThenBy(x => x.Record.PositionId).ToArray();
@@ -302,6 +357,28 @@ namespace cAlgo.Robots
                 record.Learned = true;
             }
             _learningSignature = signature;
+        }
+        private void ExportClosedDeals()
+        {
+            // Deal IDs, rather than position IDs, preserve partial closes and
+            // fee corrections. Replay is session-scoped and explicitly labelled.
+            foreach (var h in History.Where(x => x.Label == Label).OrderBy(x => x.ClosingTime).ThenBy(x => x.ClosingDealId))
+            {
+                string fingerprint = string.Join("|", new[] { h.NetProfit, h.GrossProfit, h.Commissions, h.Swap, h.VolumeInUnits, h.ClosingPrice }
+                    .Select(x => x.ToString("R", CultureInfo.InvariantCulture)));
+                bool seen = _exportedDeals.TryGetValue(h.ClosingDealId, out var prior);
+                if (seen && prior == fingerprint) continue;
+                var record = _state.Trades.FirstOrDefault(x => x.PositionId == h.PositionId);
+                _evidence?.Write(seen ? "closed_deal_revision" : "closed_deal", Now, new { positionId = h.PositionId, dealId = h.ClosingDealId,
+                    token = Token(h.Comment), symbol = h.SymbolName, side = h.TradeType.ToString(), units = h.VolumeInUnits,
+                    strategy = record?.Strategy ?? (h.Comment ?? "").Split('|').Skip(1).FirstOrDefault(),
+                    entryUtc = MathEx.Utc(h.EntryTime), closeUtc = MathEx.Utc(h.ClosingTime), entryPrice = h.EntryPrice, closePrice = h.ClosingPrice,
+                    gross = h.GrossProfit, commission = h.Commissions, swap = h.Swap, net = h.NetProfit, currency = Account.Asset.Name,
+                    initialRisk = record?.InitialRisk, approximateInitialRisk = record == null || record.ApproximateRisk,
+                    positionStillOpen = Positions.Any(x => x.Id == h.PositionId), historicalAtSessionStart = h.ClosingTime < _started,
+                    observedVia = "broker_history" });
+                _exportedDeals[h.ClosingDealId] = fingerprint;
+            }
         }
         private double PriceValue(Context c)
         { double rate = AssetConverter.Convert(1, c.Symbol.QuoteAsset, Account.Asset); return MathEx.Positive(rate) ? c.QuoteMultiplier * rate : double.NaN; }
@@ -412,7 +489,8 @@ namespace cAlgo.Robots
             if (Now < c.RetryDataAfter) return;
             try
             {
-                if ((c.Fast.Count < StrategyEngine.FastWarmup + 1 || c.Higher.Count < StrategyEngine.HigherWarmup + 1))
+                if ((c.Fast.Count < (UseLegacyStrategies ? StrategyEngine.FastWarmup : StrategiesV2.FastWarmup) + 1 ||
+                    c.Higher.Count < (UseLegacyStrategies ? StrategyEngine.HigherWarmup : StrategiesV2.HigherWarmup) + 1))
                 {
                     c.Fast.LoadMoreHistory(); c.Higher.LoadMoreHistory(); c.RetryDataAfter = Now.AddSeconds(30);
                 }
@@ -422,9 +500,14 @@ namespace cAlgo.Robots
                 bool retryEvaluation = c.Candidates.Count == 0 && (c.ScanReason == "HISTORY_WARMUP_OR_INVALID" || c.ScanReason == "SPREAD_TO_VOLATILITY" || c.ScanReason == "STALE_BAR");
                 if (stamp == c.LastScan && (!retryEvaluation || Now - (stamp + c.FastPeriod) > TimeSpan.FromSeconds(120))) return;
                 c.FastClosed = fast; c.HigherClosed = Closed(c.Higher, Now, c.HigherPeriod, 200);
+                if (stamp != c.LastScan) c.EvidenceBlocks.Clear();
                 c.LastScan = stamp; c.Scans++;
-                c.Candidates = StrategyEngine.Evaluate(c.FastClosed, c.HigherClosed, c.Kind, Now, c.FastPeriod, c.HigherPeriod,
-                    Math.Max(0, c.Symbol.Ask - c.Symbol.Bid), out var reason);
+                string reason;
+                c.Candidates = UseLegacyStrategies ?
+                    StrategyEngine.Evaluate(c.FastClosed, c.HigherClosed, c.Kind, Now, c.FastPeriod, c.HigherPeriod,
+                        Math.Max(0, c.Symbol.Ask - c.Symbol.Bid), out reason) :
+                    StrategiesV2.Evaluate(c.FastClosed, c.HigherClosed, c.Kind, Now, c.FastPeriod, c.HigherPeriod,
+                        Math.Max(0, c.Symbol.Ask - c.Symbol.Bid), out reason);
                 c.ScanReason = reason;
                 c.Signals += c.Candidates.Count; _signals += c.Candidates.Count;
                 foreach (var candidate in c.Candidates)
@@ -450,7 +533,7 @@ namespace cAlgo.Robots
             if (risk == "DAILY_LOSS") { _state.DayPausedUtc = Now.Date; Save(); }
             return risk;
         }
-        private string EntryGate(Context c, Candidate signal, LedgerSnapshot ledger)
+        private string EntryGate(Context c, Candidate signal, LedgerSnapshot ledger, OrderIntent prepared = null)
         {
             string global = GlobalGate(ledger); if (global != "CLEAR") return global;
             if (_sending) return "SEND_IN_PROGRESS";
@@ -469,6 +552,13 @@ namespace cAlgo.Robots
             if (Positions.Any(p => p.Label == Label && p.SymbolName == c.Symbol.Name && (p.Comment ?? "").EndsWith("|" + signal.SignalTime.Ticks, StringComparison.Ordinal)) ||
                 History.Any(p => p.Label == Label && p.SymbolName == c.Symbol.Name && (p.Comment ?? "").EndsWith("|" + signal.SignalTime.Ticks, StringComparison.Ordinal))) return "SYMBOL_BAR_ALREADY_FILLED";
             string news = NewsGate(c); if (news != "CLEAR") return news;
+            if (prepared != null)
+            {
+                if (prepared.Status != IntentStatus.Prepared || _execution.UnresolvedCount != 1) return "PREPARED_INTENT_STATE_CHANGED";
+                if (ledger.DayEntries >= MaxDaily) return "DAILY_ENTRY_CAP";
+                if (ledger.WeekEntries >= MaxWeekly) return "WEEKLY_ENTRY_CAP";
+                return "CLEAR";
+            }
             return _execution.Gate(Account.IsLive, Now, c.Symbol.Name, signal.Key(c.Symbol.Name), ledger.DayEntries, ledger.WeekEntries, MaxDaily, MaxWeekly);
         }
         private bool Exposure(Context candidate, Candidate signal, out double budget, out double marginRoom, out string reason)
@@ -501,10 +591,11 @@ namespace cAlgo.Robots
             budget = Math.Min(allocation, Math.Min(eq * PortfolioRiskPercent / 100 - total,
                 Math.Min(eq * ClassRiskPercent / 100 - sameClass, eq * CorrelationRiskPercent / 100 - correlated)));
             marginRoom = Math.Min(Account.FreeMargin * .90, eq * MaxMarginPercent / 100 - Account.Margin);
-            reason = budget <= 0 ? "PORTFOLIO_OR_CORRELATION_RISK_CAP" : marginRoom <= 0 ? "MARGIN_RESERVE" : "CLEAR";
+            reason = !MathEx.Finite(budget) || !MathEx.Finite(marginRoom) ? "NONFINITE_RISK_OR_MARGIN_BUDGET" :
+                budget <= 0 ? "PORTFOLIO_OR_CORRELATION_RISK_CAP" : marginRoom <= 0 ? "MARGIN_RESERVE" : "CLEAR";
             return MathEx.Positive(budget) && MathEx.Positive(marginRoom);
         }
-        private void Block(Context c, string reason)
+        private void Block(Context c, string reason, Candidate signal = null, Preflight check = null)
         {
             c.LastGate = reason;
             // Count a reason once per signal/bar transition, not once every timer tick.
@@ -512,61 +603,104 @@ namespace cAlgo.Robots
             if (c.LastLoggedGate != key) { c.Blocks++; _blocks.TryGetValue(reason, out var count); _blocks[reason] = count + 1; }
             if (c.LastLoggedGate != key || Now - c.LastGateLog >= TimeSpan.FromMinutes(1))
             { Print("UAI BLOCK symbol={0} signalUtc={1:O} reason={2}", c.Symbol.Name, (c.LastScan + c.FastPeriod), reason); c.LastLoggedGate = key; c.LastGateLog = Now; }
+            string evidenceKey = (signal?.Key(c.Symbol.Name) ?? c.LastScan.Ticks.ToString(CultureInfo.InvariantCulture)) + "|" + reason;
+            if (c.EvidenceBlocks.Add(evidenceKey)) _evidence?.Write(signal == null ? "entry_blocked" : "preflight_rejected", Now,
+                PlanEvidence(c, signal, check, reason));
         }
         private double Rank(Context c, Candidate x)
         {
             var arm = _state.Arms.FirstOrDefault(a => a.Key == c.Kind + "|" + x.Strategy);
             return x.Score * (AdaptiveRanking && arm != null ? arm.Weight : 1);
         }
-        private void Enter(Context c, Candidate signal)
+        private object PlanEvidence(Context c, Candidate signal, Preflight check, string reason, string token = "")
+            => new { symbol = c.Symbol.Name, assetClass = c.Kind.ToString(), currency = Account.Asset.Name, reason, token,
+                strategy = signal?.Strategy, signalKey = signal?.Key(c.Symbol.Name), signalUtc = signal?.SignalTime,
+                direction = signal?.Direction, quality = signal?.Score, atr = signal?.Atr,
+                signalStopDistance = signal?.StopDistance, signalTargetDistance = signal?.TargetDistance,
+                signalMinutes = c.FastPeriod.TotalMinutes, higherMinutes = c.HigherPeriod.TotalMinutes,
+                bid = check?.Bid, ask = check?.Ask, orderReferencePrice = check?.Price, marketRange = check?.Range,
+                riskBudget = check?.Budget, marginRoom = check?.MarginRoom, carryReservePerUnit = check?.CarryPerUnit,
+                moneyPerPriceUnit = check?.MoneyPerPriceUnit, priority = check?.Priority,
+                minimumUnits = c.Symbol.VolumeInUnitsMin, maximumUnits = c.Symbol.VolumeInUnitsMax, stepUnits = c.Symbol.VolumeInUnitsStep,
+                plan = check?.Plan, costBasis = "Current broker contract/conversion; commission, slippage and carry planning reserves; final costs observed at close" };
+        private bool TryPlan(Context c, Candidate signal, out Preflight check, out string reason)
         {
-            OrderIntent intent = null; bool submitted = false;
+            var s = c.Symbol; var side = signal.Direction > 0 ? TradeType.Buy : TradeType.Sell;
+            check = new Preflight { Bid = s.Bid, Ask = s.Ask, Priority = double.NegativeInfinity };
+            check.Price = signal.Direction > 0 ? check.Ask : check.Bid;
+            reason = "INVALID_QUOTE_OR_SIGNAL";
+            if (!MathEx.Positive(check.Bid) || !MathEx.Positive(check.Ask) || check.Ask < check.Bid ||
+                !MathEx.Positive(signal.Atr) || !MathEx.Positive(signal.ReferencePrice)) return false;
+            if (check.Ask - check.Bid > AssetProfile.For(c.Kind).MaxSpreadAtr * signal.Atr) { reason = "SPREAD_TO_VOLATILITY"; return false; }
+            // Signal OHLC is bid based. Ask is used only for executable buy cost.
+            if (Math.Abs(check.Bid - signal.ReferencePrice) > .25 * signal.Atr) { reason = "SIGNAL_PRICE_DRIFT"; return false; }
+            if (!Exposure(c, signal, out check.Budget, out check.MarginRoom, out reason)) return false;
+            check.Range = MathEx.Up(Math.Max(s.TickSize * 2, signal.Atr * SlippageAtrFraction), s.TickSize);
+            check.CarryPerUnit = CarryPerUnit(c, signal.Direction, check.Price);
+            var spec = Spec(c, check.Price); check.MoneyPerPriceUnit = spec.MoneyPerPriceUnit;
+            double price = check.Price, worstFeePrice = price + Math.Max(signal.StopDistance, signal.TargetDistance);
+            check.Plan = OrderPlanner.Plan(spec, signal, check.Bid, check.Ask, check.Budget, check.MarginRoom, MinNetTarget, MinNetRewardRisk,
+                check.Range, check.CarryPerUnit,
+                u => CommissionOneSide(c, u, price) + CommissionOneSide(c, u, worstFeePrice) + PnlConversionReserve(c, u, Math.Max(signal.StopDistance, signal.TargetDistance)),
+                u => s.GetEstimatedMargin(side, u));
+            reason = check.Plan.Reason;
+            if (!check.Plan.Accepted) return false;
+            double normalized = s.NormalizeVolumeInUnits(check.Plan.Units, RoundingMode.Down);
+            if (!MathEx.Positive(normalized) || Math.Abs(normalized - check.Plan.Units) > Math.Max(1e-8, s.VolumeInUnitsStep * 1e-6))
+            { reason = "BROKER_VOLUME_GRID_MISMATCH"; return false; }
+            check.Priority = OpportunityRanking.Priority(check.Plan, Rank(c, signal), check.Budget, check.MarginRoom);
+            if (!MathEx.Positive(check.Priority)) { reason = "NONFINITE_PLAN_PRIORITY"; return false; }
+            reason = "READY"; return true;
+        }
+        private void Enter(Context c, Candidate signal, Preflight ranked)
+        {
+            OrderIntent intent = null; bool submitted = false; Preflight check = ranked;
             try
             {
                 var ledger = ReadLedger(); string gate = EntryGate(c, signal, ledger);
-                if (gate != "CLEAR") { Block(c, gate); return; }
+                if (gate != "CLEAR") { Block(c, gate, signal, check); return; }
                 var s = c.Symbol; var side = signal.Direction > 0 ? TradeType.Buy : TradeType.Sell;
-                double bid = s.Bid, ask = s.Ask, price = signal.Direction > 0 ? ask : bid;
-                if (!MathEx.Positive(bid) || !MathEx.Positive(ask) || ask < bid) { Block(c, "INVALID_QUOTE"); return; }
-                if (ask - bid > AssetProfile.For(c.Kind).MaxSpreadAtr * signal.Atr) { Block(c, "SPREAD_TO_VOLATILITY"); return; }
-                // Reference is bid OHLC. Compare live BID, not mid, so spread is not confused with signal drift.
-                if (Math.Abs(bid - signal.ReferencePrice) > .25 * signal.Atr) { Block(c, "SIGNAL_PRICE_DRIFT"); return; }
-                if (!Exposure(c, signal, out var budget, out var room, out var exposureReason)) { Block(c, exposureReason); return; }
-                double range = MathEx.Up(Math.Max(s.TickSize * 2, signal.Atr * SlippageAtrFraction), s.TickSize);
-                double carry = CarryPerUnit(c, signal.Direction, price), worstFeePrice = price + Math.Max(signal.StopDistance, signal.TargetDistance);
-                var plan = OrderPlanner.Plan(Spec(c, price), signal, bid, ask, budget, room, MinNetTarget, MinNetRewardRisk, range, carry,
-                    u => CommissionOneSide(c, u, price) + CommissionOneSide(c, u, worstFeePrice) + PnlConversionReserve(c, u, Math.Max(signal.StopDistance, signal.TargetDistance)), u => s.GetEstimatedMargin(side, u));
-                if (!plan.Accepted)
-                {
-                    Block(c, plan.Reason);
-                    if (Now - c.LastGateLog < TimeSpan.FromSeconds(3)) Print("UAI PLAN_REJECT symbol={0} reason={1} budget={2:F4} minRisk={3:F4} marginRoom={4:F4} minMargin={5:F4} estimatedNet={6:F4}",
-                        s.Name, plan.Reason, budget, plan.MinimumVolumeRisk, room, plan.MinimumVolumeMargin, plan.ExpectedNetTarget);
-                    return;
-                }
-                if (Math.Abs(s.NormalizeVolumeInUnits(plan.Units, RoundingMode.Down) - plan.Units) > Math.Max(1e-8, s.VolumeInUnitsStep * 1e-6))
-                { Block(c, "BROKER_VOLUME_GRID_MISMATCH"); return; }
+                // Ranking is advisory. Rebuild every monetary plan after earlier
+                // entries may have consumed budget or changed FX/cost metadata.
+                if (!TryPlan(c, signal, out check, out gate)) { Block(c, gate, signal, check); return; }
                 ledger = ReadLedger(); gate = EntryGate(c, signal, ledger);
-                if (gate != "CLEAR") { Block(c, "FINAL_" + gate); return; }
-                if (!Exposure(c, signal, out var finalBudget, out var finalRoom, out _) || plan.Risk > finalBudget + 1e-8 ||
-                    s.GetEstimatedMargin(side, plan.Units) > finalRoom + 1e-8 || Math.Abs(s.Bid - bid) > range || Math.Abs(s.Ask - ask) > range)
-                { Block(c, "FINAL_QUOTE_RISK_OR_MARGIN_CHANGED"); return; }
+                if (gate != "CLEAR") { Block(c, "FINAL_" + gate, signal, check); return; }
                 if (!_execution.TryBegin(Account.IsLive, Now, s.Name, signal.Key(s.Name), ledger.DayEntries, ledger.WeekEntries, MaxDaily, MaxWeekly, out intent, out gate))
-                { Block(c, gate); return; }
-                if (!Save()) { _execution.AbortBeforeSend(intent.Token, Now); Block(c, "PRE_SEND_PERSISTENCE_WAIT"); return; }
+                { Block(c, gate, signal, check); return; }
+                if (!Save()) { _execution.AbortBeforeSend(intent.Token, Now); Block(c, "PRE_SEND_PERSISTENCE_WAIT", signal, check); return; }
+                // The durable journal write can take time. Re-evaluate quote,
+                // fees, conversion, minimum units and margin after that write.
+                gate = EntryGate(c, signal, ReadLedger(), intent);
+                if (gate != "CLEAR" || !TryPlan(c, signal, out check, out gate))
+                { _execution.AbortBeforeSend(intent.Token, Now); Save(); Block(c, "FINAL_" + gate, signal, check); return; }
+                var plan = check.Plan; double price = check.Price, range = check.Range, finalRoom = check.MarginRoom;
+                double lastBid = s.Bid, lastAsk = s.Ask, lastMargin = s.GetEstimatedMargin(side, plan.Units);
+                if (!MathEx.Positive(lastBid) || !MathEx.Positive(lastAsk) || lastAsk < lastBid || !MathEx.Finite(lastMargin) || lastMargin < 0 ||
+                    lastMargin > finalRoom + 1e-8 || Math.Abs(lastBid - check.Bid) > range || Math.Abs(lastAsk - check.Ask) > range ||
+                    lastAsk - lastBid > AssetProfile.For(c.Kind).MaxSpreadAtr * signal.Atr || Math.Abs(lastBid - signal.ReferencePrice) > .25 * signal.Atr)
+                { _execution.AbortBeforeSend(intent.Token, Now); Save(); Block(c, "FINAL_QUOTE_RISK_OR_MARGIN_CHANGED", signal, check); return; }
+                plan.Margin = lastMargin;
                 // Every path reaches this immutable demo/identity boundary immediately before the ONLY order call.
-                if (Account.IsLive || Identity() != _identity || !EnableOrders) { _execution.AbortBeforeSend(intent.Token, Now); Save(); Block(c, "FINAL_DEMO_IDENTITY_BLOCK"); return; }
+                if (Account.IsLive || Identity() != _identity || !EnableOrders) { _execution.AbortBeforeSend(intent.Token, Now); Save(); Block(c, "FINAL_DEMO_IDENTITY_BLOCK", signal, check); return; }
                 _sending = true; c.Attempts++; _attempts++;
                 Print("UAI ORDER_ATTEMPT token={0} symbol={1} strategy={2} side={3} units={4:R} stopPips={5:R} targetPips={6:R} estimatedRisk={7:F4} estimatedNetTarget={8:F4} margin={9:F4}",
                     intent.Token, s.Name, signal.Strategy, side, plan.Units, plan.StopDistance / s.PipSize, plan.TargetDistance / s.PipSize, plan.Risk, plan.ExpectedNetTarget, plan.Margin);
-                submitted = true;
-                var result = ExecuteMarketRangeOrder(side, s.Name, plan.Units, range / s.PipSize, price, Label,
-                    plan.StopDistance / s.PipSize, plan.TargetDistance / s.PipSize, intent.Token + "|" + signal.Strategy + "|" + signal.SignalTime.Ticks);
+                DateTime attemptUtc = Now; submitted = true;
+                TradeResult result;
+                // Do not put file I/O between the final market validation and
+                // the broker call. Even an exception receives an attempt row.
+                try { result = ExecuteMarketRangeOrder(side, s.Name, plan.Units, range / s.PipSize, price, Label,
+                    plan.StopDistance / s.PipSize, plan.TargetDistance / s.PipSize, intent.Token + "|" + signal.Strategy + "|" + signal.SignalTime.Ticks); }
+                finally { _evidence?.Write("order_attempt", attemptUtc, PlanEvidence(c, signal, check, "BROKER_API_INVOKED", intent.Token)); }
                 if (result == null || !result.IsSuccessful || result.Position == null)
                 {
                     string error = result?.Error?.ToString() ?? "MISSING_ACKNOWLEDGEMENT";
                     bool definitive = result != null && !result.IsSuccessful && result.Position == null && result.PendingOrder == null && ExecutionCoordinator.KnownNoFillError(error);
                     _execution.MarkRejected(intent.Token, error, definitive, Now); c.Rejects++; Save();
                     Print("UAI ORDER_REJECT token={0} symbol={1} error={2} definitiveNoFill={3} action={4}", intent.Token, s.Name, error, definitive, definitive ? "SYMBOL_BACKOFF" : "RECONCILE_RECEIPT_NO_DUPLICATE_RETRY");
+                    _evidence?.Write("order_rejected", Now, new { token = intent.Token, symbol = s.Name, error,
+                        definitiveNoFill = definitive, executionStatus = intent.Status.ToString(),
+                        context = PlanEvidence(c, signal, check, error, intent.Token) });
                     return;
                 }
                 var p = result.Position; _execution.MarkFilled(intent.Token, p.Id, Now);
@@ -579,6 +713,11 @@ namespace cAlgo.Robots
                     Math.Abs(Math.Abs(p.TakeProfit.Value - p.EntryPrice) - plan.TargetDistance) <= s.TickSize * 2;
                 Print("UAI FILLED position={0} token={1} symbol={2} units={3:R} entry={4:R} sl={5} tp={6} brokerMargin={7:F4} protectionVerified={8}",
                     p.Id, intent.Token, p.SymbolName, p.VolumeInUnits, p.EntryPrice, p.StopLoss, p.TakeProfit, p.Margin, matches);
+                _evidence?.Write("order_filled", Now, new { positionId = p.Id, token = intent.Token, symbol = p.SymbolName,
+                    strategy = signal.Strategy, side = p.TradeType.ToString(), units = p.VolumeInUnits, entryUtc = MathEx.Utc(p.EntryTime),
+                    entryPrice = p.EntryPrice, stopLoss = p.StopLoss, takeProfit = p.TakeProfit, brokerMargin = p.Margin,
+                    adverseSlippagePrice = signal.Direction * (p.EntryPrice - price), protectionVerified = matches,
+                    context = PlanEvidence(c, signal, check, "BROKER_ACKNOWLEDGED", intent.Token) });
                 if (!matches) { _state.EmergencyReason = "BROKER_FILL_PROTECTION_MISMATCH"; EmergencyClose(p, _state.EmergencyReason); }
                 Save();
             }
@@ -586,7 +725,10 @@ namespace cAlgo.Robots
             {
                 if (intent != null)
                 { if (submitted) _execution.MarkRejected(intent.Token, "EXCEPTION_" + ex.GetType().Name, false, Now); else _execution.AbortBeforeSend(intent.Token, Now); Save(); }
-                Block(c, (intent != null ? "ORDER_ACKNOWLEDGEMENT_UNKNOWN_" : "TRANSIENT_PREFLIGHT_") + ex.GetType().Name);
+                string reason = (submitted ? "ORDER_ACKNOWLEDGEMENT_UNKNOWN_" : "TRANSIENT_PREFLIGHT_") + ex.GetType().Name;
+                Block(c, reason, signal, check);
+                _evidence?.Write(submitted ? "order_acknowledgement_unknown" : "preflight_exception", Now,
+                    PlanEvidence(c, signal, check, reason, intent?.Token ?? ""));
             }
             finally { _sending = false; }
         }
@@ -599,7 +741,12 @@ namespace cAlgo.Robots
             if (Account.IsLive || Identity() != _identity || p.Label != Label) return;
             if (_closeRetry.TryGetValue(p.Id, out var until) && Now < until) return;
             _closeRetry[p.Id] = Now.AddSeconds(10);
-            try { var result = ClosePosition(p); Print("UAI EMERGENCY_CLOSE position={0} reason={1} successful={2} error={3}", p.Id, reason, result.IsSuccessful, result.Error); }
+            try
+            {
+                var result = ClosePosition(p); Print("UAI EMERGENCY_CLOSE position={0} reason={1} successful={2} error={3}", p.Id, reason, result.IsSuccessful, result.Error);
+                _evidence?.Write("emergency_close_attempt", Now, new { positionId = p.Id, symbol = p.SymbolName, token = Token(p.Comment),
+                    reason, successful = result.IsSuccessful, error = result.Error?.ToString() });
+            }
             catch (Exception ex) { Print("UAI EMERGENCY_CLOSE_WAIT position={0} reason={1} error={2}", p.Id, reason, ex.GetType().Name); }
         }
         private void ManageProtection()
@@ -624,7 +771,7 @@ namespace cAlgo.Robots
                 ManageProtection(); var ledger = ReadLedger(); RecoverTrades(); LearnClosed(ledger);
                 if (Now - _lastDiscovery >= TimeSpan.FromMinutes(5)) BuildUniverse();
                 foreach (var c in _contexts.Values) Scan(c);
-                var queue = new List<(Context Context, Candidate Signal)>();
+                var queue = new List<(Context Context, Candidate Signal, Preflight Check)>();
                 string global = GlobalGate(ledger);
                 foreach (var c in _contexts.Values)
                 {
@@ -634,11 +781,22 @@ namespace cAlgo.Robots
                     foreach (var signal in eligible.OrderByDescending(x => Rank(c, x)).ThenBy(x => x.Strategy, StringComparer.Ordinal))
                     {
                         var arm = _state.Arms.FirstOrDefault(a => a.Key == c.Kind + "|" + signal.Strategy);
-                        if (AdaptiveRanking && arm != null && arm.Weak) { Block(c, "NEGATIVE_ARM_EVIDENCE"); continue; }
-                        queue.Add((c, signal));
+                        if (AdaptiveRanking && arm != null && arm.Weak) { Block(c, "NEGATIVE_ARM_EVIDENCE", signal); continue; }
+                        string gate = EntryGate(c, signal, ledger);
+                        if (gate != "CLEAR") { Block(c, gate, signal); continue; }
+                        try
+                        {
+                            if (!TryPlan(c, signal, out var check, out gate)) { Block(c, gate, signal, check); continue; }
+                            queue.Add((c, signal, check));
+                        }
+                        catch (Exception ex) { Block(c, "TRANSIENT_PREFLIGHT_" + ex.GetType().Name, signal); }
                     }
                 }
-                foreach (var entry in queue.OrderByDescending(x => Rank(x.Context, x.Signal)).ThenBy(x => x.Context.Symbol.Name, StringComparer.Ordinal)) Enter(entry.Context, entry.Signal);
+                // Unaffordable high scores never enter the order queue. All
+                // candidates are costed after their volatility-based thesis.
+                foreach (var entry in queue.OrderByDescending(x => x.Check.Priority).ThenBy(x => x.Check.Plan.Margin)
+                    .ThenBy(x => x.Context.Symbol.Name, StringComparer.Ordinal).ThenBy(x => x.Signal.Strategy, StringComparer.Ordinal))
+                    Enter(entry.Context, entry.Signal, entry.Check);
                 if (Now - _lastSaved >= TimeSpan.FromSeconds(30)) Save();
                 if (Now - _lastReport >= TimeSpan.FromSeconds(StatusSeconds)) Report(ReadLedger());
             }
@@ -661,6 +819,8 @@ namespace cAlgo.Robots
             if (!_running) return; _running = false; Timer.Stop();
             foreach (var c in _contexts.Values) c.Symbol.Tick -= OnQuote;
             Positions.Closed -= OnPositionClosed; Save();
+            _evidence?.Write("session_stop", Now, new { attempts = _attempts, fills = _fills,
+                openBotPositions = Positions.Count(x => x.Label == Label), normalExitPolicy = "Broker SL/TP; no timed liquidation" });
             Print("UAI STOP: existing broker SL/TP remain. No time-based liquidation performed. attempts={0} fills={1}", _attempts, _fills);
         }
     }

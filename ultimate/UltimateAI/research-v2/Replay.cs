@@ -297,6 +297,7 @@ static class Replay
         var dayCounts = new Dictionary<DateTime, int>(); var weekCounts = new Dictionary<DateTime, int>();
         double balance = cfg.InitialEquity, peak = cfg.InitialEquity, dayStart = cfg.InitialEquity, lastEquity = cfg.InitialEquity;
         DateTime day = DateTime.MinValue; bool dailyPaused = false, ddPaused = false;
+        Frame? currentFrame = null; DateTime valuationTime = phase.Start;
         var frames = data.Frames.Where(f => f.Time >= phase.Start && f.Time < phase.End).ToArray();
         string PerformanceKey(Series s, Candidate c) => s.Kind + "|" + c.Strategy;
         ArmPerformance Performance(Series s, Candidate c)
@@ -306,15 +307,26 @@ static class Replay
             int days = Math.Max(0, (at.Date - p.EntryTime.Date).Days);
             return p.Plan.Units * p.Signal.Direction * (exit - p.Entry) * p.Series.Conversion(exit) - p.Fees - p.Series.Carry(p.Plan.Units, exit, profile, days);
         }
+        double SideMark(Position p, bool close)
+        {
+            var q=last[p.Series.Symbol];
+            // When this instrument is absent from the current synchronized frame,
+            // its preceding candle has already closed. Reusing its old open would
+            // discard known information and misstate equity, risk and margin.
+            bool useClose=close || currentFrame==null || !currentFrame.Quotes.ContainsKey(p.Series.Symbol);
+            return p.Signal.Direction>0 ? (useClose?q.Bid.Close:q.Bid.Open) : (useClose?q.Ask.Close:q.Ask.Open);
+        }
+        double MidMark(Series s)
+        {
+            var q=last[s.Symbol];
+            bool current=currentFrame!=null && currentFrame.Quotes.ContainsKey(s.Symbol);
+            return current?(q.Bid.Open+q.Ask.Open)/2:(q.Bid.Close+q.Ask.Close)/2;
+        }
         double Equity(bool close)
         {
             double e = balance;
             foreach (var p in positions)
-            {
-                var q = last[p.Series.Symbol];
-                double px = p.Signal.Direction > 0 ? (close ? q.Bid.Close : q.Bid.Open) : (close ? q.Ask.Close : q.Ask.Open);
-                e += Pnl(p, px, close ? q.Time + data.Fast : q.Time);
-            }
+                e += Pnl(p, SideMark(p,close), close?valuationTime+data.Fast:valuationTime);
             return e;
         }
         void ObserveEquity(double e)
@@ -347,6 +359,7 @@ static class Replay
         }
         foreach (var frame in frames)
         {
+            currentFrame=frame;valuationTime=frame.Time;
             foreach (var (symbol, q) in frame.Quotes)
             { var raw = q.Series.Quotes[q.Index]; last[symbol] = raw.Widen(q.Series.SpreadMarkup(raw, profile)); }
             // Previous positions encountering a gap exit before this bar's entries.
@@ -394,8 +407,7 @@ static class Replay
                 // distance back to stop, using current conversion and one exit fee.
                 double ReservedRisk(Position p)
                 {
-                    var mark = last[p.Series.Symbol];
-                    double price = p.Signal.Direction > 0 ? mark.Bid.Open : mark.Ask.Open;
+                    double price = SideMark(p,false);
                     double distance = p.Signal.Direction * (price - p.Stop);
                     return Math.Max(p.Plan.Risk, p.Plan.Units * Math.Max(0, distance) * p.Series.Conversion(price) + p.Series.Fee(p.Plan.Units, price, profile) / 2);
                 }
@@ -412,7 +424,7 @@ static class Replay
                 double budget = Math.Min(allocation,
                     Math.Min(riskEquity * cfg.PortfolioRiskPercent / 100 - totalRisk,
                     Math.Min(riskEquity * cfg.ClassRiskPercent / 100 - classRisk, riskEquity * cfg.CorrelatedRiskPercent / 100 - correlatedRisk)));
-                double usedMargin = positions.Sum(p => p.Series.Margin(p.Plan.Units, (last[p.Series.Symbol].Bid.Open + last[p.Series.Symbol].Ask.Open) / 2, cfg));
+                double usedMargin = positions.Sum(p => p.Series.Margin(p.Plan.Units, MidMark(p.Series), cfg));
                 double marginRoom = Math.Min((equity - usedMargin) * .9, riskEquity * cfg.UsedMarginPercent / 100 - usedMargin);
                 if (budget <= 0) { Count(r.Funnel, stage+"PORTFOLIO_CLASS_OR_CORRELATION_BUDGET"); SymbolCount(s, stage+"PORTFOLIO_CLASS_OR_CORRELATION_BUDGET"); return null; }
                 if (marginRoom <= 0) { Count(r.Funnel, stage+"MARGIN_BUDGET"); SymbolCount(s, stage+"MARGIN_BUDGET"); return null; }
@@ -570,6 +582,13 @@ static class SelfTests
         Check(target.Trades[0].Units>=1000 && target.Trades[0].Units%1000==0, "readiness priority preserves unchanged minimum contract grid");
         Check(target.Trades[0].GrossBeforeModeledSlippage>target.Trades[0].ExecutableGross && target.Trades[0].Commission>0,
             "new cost attribution does not relabel net as gross");
+        var stale=Scenario((1.1,1.1005,1.0999,1.1002));
+        var inactiveFrame=new Frame{Time=t.AddDays(1)};
+        inactiveFrame.Evaluations.Add("base",new List<Evaluation>());
+        stale.Frames.Add(inactiveFrame);
+        var staleResult=Replay.Run(stale,phase,"base","TREND",cfg);
+        Check(staleResult.OpenAtEnd==1 && Math.Abs(staleResult.EndEquity-(unresolved.EndEquity-.10))<1e-8,
+            "absent-symbol mark retains known close and accrues current-calendar carry");
         Console.WriteLine(JsonSerializer.Serialize(new { status = "PASS", passed, data = "synthetic execution sanity fixtures only", historicalPerformance = false }));
     }
 }
