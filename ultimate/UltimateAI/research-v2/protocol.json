@@ -1,0 +1,128 @@
+{
+  "schema": 2,
+  "frozenUtc": "2026-12-18 05:56:09 UTC",
+  "state": "PREDECLARED_BEFORE_FRESH_OUTCOMES",
+  "reconstructionNote": "Reconstructed from exact tool-input history after local executor went offline; code formulas/selection/cost settings unchanged, no fresh data outcomes have run. Original dynamic protocol timestamp could not be recovered; this is the new pre-evaluation checkpoint.",
+  "actualBrokerOrders": 0,
+  "nativeBacktests": 0,
+  "sourceWindows": {
+    "fromInclusive": "2021-01-01",
+    "toExclusive": "2024-01-01",
+    "screenYear": 2021,
+    "confirmationYear": 2022,
+    "sealedHoldoutYear": 2023
+  },
+  "universe": {
+    "m1": [
+      "USDJPY"
+    ],
+    "h1": [
+      "XAUUSD",
+      "XAGUSD",
+      "LIGHTCMDUSD",
+      "USA500IDXUSD",
+      "AAPLUSUSD",
+      "BTCUSD",
+      "ETHUSD"
+    ]
+  },
+  "timeframesMinutes": [
+    1,
+    5,
+    15,
+    30,
+    60,
+    240
+  ],
+  "higherMinutes": {
+    "1": 60,
+    "5": 60,
+    "15": 60,
+    "30": 240,
+    "60": 240,
+    "240": 1440
+  },
+  "symbolsPerTimeframe": "M1/M5/M15/M30: USDJPY only. H1/H4: fixed eight-symbol universe. No per-symbol selection.",
+  "candidateFamilies": [
+    "V2_CHANNEL_TREND",
+    "V2_FX_RANGE_FAILURE",
+    "V2_COMPRESSION_RELEASE",
+    "V2_TREND_PULLBACK"
+  ],
+  "candidateCells": 24,
+  "costComparisonsPerYear": 48,
+  "noParameterGrid": true,
+  "riskProfiles": {
+    "default": {
+      "riskPercent": 0.75,
+      "portfolioRiskPercent": 6,
+      "classRiskPercent": 4,
+      "correlatedRiskPercent": 3,
+      "maximumPositions": 8,
+      "dailyLossPercent": 5,
+      "maximumDrawdownPercent": 20,
+      "usedMarginPercent": 40
+    },
+    "aggressive": {
+      "riskPercent": 1.5,
+      "portfolioRiskPercent": 12,
+      "classRiskPercent": 8,
+      "correlatedRiskPercent": 6,
+      "maximumPositions": 12,
+      "dailyLossPercent": 10,
+      "maximumDrawdownPercent": 30,
+      "usedMarginPercent": 60
+    }
+  },
+  "riskProfileSelection": "default only; aggressive is sensitivity, never a fitted multiplier",
+  "costProfiles": [
+    "base",
+    "stress"
+  ],
+  "carryReserveDays": 3,
+  "minimumNetTargetUSD": 0.5,
+  "minimumNetRewardRisk": 1,
+  "initialEquityUSD": 200,
+  "contractPolicy": "Same declared minimum/step/leverage/cost formulas as previous research/Program.cs; no relaxation after outcomes. See linked Series implementation.",
+  "selection": {
+    "minimumClosedTradesPerYearAndCost": 100,
+    "minimumProfitFactor": {
+      "base": 1.2,
+      "stress": 1.05
+    },
+    "positiveEquityPnl": true,
+    "positiveMeanR": true,
+    "maximumDrawdownPercent": 20,
+    "blockSizeTrades": 10,
+    "minimumCompleteBlocks": 10,
+    "familywiseLowerBound": "MeanR - 3.30 * standard error of nonoverlapping 10-trade block means > 0 in each year and cost. Conservative Gaussian approximation for 48 predeclared cells; dependence/tails may invalidate calibration, so not statistical proof.",
+    "screen": "2021 passes alone before 2022 diagnostic walk-forward; final same cell must pass separately in 2021 AND 2022 before 2023 unseal.",
+    "rank": "highest minimum stress MeanR across both years, then arm ordinal, then timeframe ascending",
+    "noQualifier": "No selected strategy and no selected-policy orders. Never choose a holdout fallback."
+  },
+  "benchmarks": [
+    "V1_ADAPTIVE_ORIGINAL_PRIORITY",
+    "V1_ADAPTIVE_READY_PRIORITY",
+    "V2_ADAPTIVE_READY_PRIORITY"
+  ],
+  "holdoutRule": "Evaluate fixed diagnostic cells once after fit lock. Test outcomes cannot change formulas, thresholds, universe, costs, presets or selected cell. All failed cells retained.",
+  "monteCarlo": {
+    "paths": 2000,
+    "seed": 20261218,
+    "blockTrades": 10,
+    "minimumClosedTrades": 100,
+    "scope": "Adaptive diagnostics and the frozen selected candidate, not a forecast."
+  },
+  "execution": "Closed-bar signals, next available contiguous quote open; actual separate executable quote sides, spread widening in stress, adverse slippage, SL first if both touched, worse-open gap stop and capped target; no ordinary timed or segment-end exit; open positions marked separately. Fresh $200 comparison account each year/cell, never an account reset instruction.",
+  "freshness": "USDJPY chosen before outputs because repository EURUSD 2021-25 five-year and longer-horizon audits made EURUSD reused. No documented prior access to the selected 2021-23 symbol/period cells found in repository; not a certified untouched sample relative to all market knowledge.",
+  "priorOverlapEvidence": [
+    ".github/workflows/audit-ultimate-five-year.yml",
+    "ultimate/five-year/audit.py",
+    "ultimate/longer-horizon/README.md",
+    ".github/workflows/ultimate-longer-horizon.yml",
+    "ultimate/readiness/evidence.json",
+    ".github/workflows/research-v10.yml",
+    ".github/workflows/research-v11.yml"
+  ],
+  "costAttribution": "Exact model net=executable gross-fees-carry; gross before modeled slippage=executable gross+known entry/exit slippage effect. Observed entry half-spread and gap exit half-spread are recorded; intrabar exit half-spread is unobservable from candle extrema and remains null, not fabricated."
+}

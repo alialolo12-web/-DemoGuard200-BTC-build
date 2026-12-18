@@ -6,7 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="cTrader.Automate" Version="1.0.21" />
-    <Compile Include="Core.cs" /><Compile Include="ExecutionState.cs" /><Compile Include="Runtime.cs" />
+    <Compile Include="Core.cs" /><Compile Include="ExecutionState.cs" /><Compile Include="StrategiesV2.cs" />
+    <Compile Include="ExecutionPlanning.cs" /><Compile Include="EvidenceExport.cs" /><Compile Include="Runtime.cs" />
   </ItemGroup>
   <Target Name="NameDeliveryArtifact" AfterTargets="_AlgoBuildAfterBuild" Condition="Exists('$(_AlgoFilePath)')">
     <Copy SourceFiles="$(_AlgoFilePath)" DestinationFiles="$(TargetDir)Ultimate_AI_Trading_Robot_DEMO.algo" />

@@ -29,6 +29,8 @@
     "SwapReserveDays": "3.0",
     "ReviewedNewsJson": "",
     "RequireFreshNews": "False",
-    "StatusSeconds": "60"
+    "StatusSeconds": "60",
+    "UseLegacyStrategies": "False",
+    "ExportEvidenceFiles": "True"
   }
 }
