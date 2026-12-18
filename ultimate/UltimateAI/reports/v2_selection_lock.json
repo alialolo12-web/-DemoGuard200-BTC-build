@@ -1,0 +1,2054 @@
+{
+  "frozenUtc": "2026-12-18T06:05:26.5477726Z",
+  "initialLockSha256": "cc33949ffc08d56068a30dd7794100516533404e27299eabd1ebb47ef251d8a1",
+  "fitResultsSha256": "f2d0529eb4c5a6e465798abf3e9cb1b29c3c1ab6b021ee3fc423a3cb748f71d7",
+  "selectedArm": null,
+  "selectedMinutes": null,
+  "qualifiedCells": 0,
+  "status": "FIXED_DEFAULT_PRESET_SELECTION_BEFORE_2023_HOLDOUT",
+  "screens": [
+    {
+      "arm": "V2_CHANNEL_TREND",
+      "timeframeMinutes": 1,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_CHANNEL_TREND",
+      "timeframeMinutes": 5,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_CHANNEL_TREND",
+      "timeframeMinutes": 15,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_CHANNEL_TREND",
+      "timeframeMinutes": 30,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_CHANNEL_TREND",
+      "timeframeMinutes": 60,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 6,
+          "equityPnl": 4.635607926855556,
+          "profitFactor": 2.5918173564382836,
+          "meanR": 0.7644489163733129,
+          "maximumDrawdownPercent": 1.7429174320219445,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 2,
+          "equityPnl": 0.8665412458653918,
+          "profitFactor": 2.123555426080361,
+          "meanR": 0.4334414994772992,
+          "maximumDrawdownPercent": 0.60550718528647,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_CHANNEL_TREND",
+      "timeframeMinutes": 240,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 1,
+          "equityPnl": -0.9243977220392594,
+          "profitFactor": 0,
+          "meanR": -0.7528633869172087,
+          "maximumDrawdownPercent": 0.4621988610196297,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_FX_RANGE_FAILURE",
+      "timeframeMinutes": 1,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 3,
+          "equityPnl": -2.378615061614255,
+          "profitFactor": 0,
+          "meanR": -0.633261283606911,
+          "maximumDrawdownPercent": 1.3642783663903404,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 15,
+          "equityPnl": 3.1765182966430245,
+          "profitFactor": 1.533333900107972,
+          "meanR": 0.1647396641506906,
+          "maximumDrawdownPercent": 1.358680880309275,
+          "completeBlocks": 1,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_FX_RANGE_FAILURE",
+      "timeframeMinutes": 5,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 8,
+          "equityPnl": 1.9938848922858767,
+          "profitFactor": 1.5609476944664433,
+          "meanR": 0.10298378291435997,
+          "maximumDrawdownPercent": 1.144918858764624,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 28,
+          "equityPnl": 8.41483370898652,
+          "profitFactor": 1.6403268819890076,
+          "meanR": 0.2657299014859107,
+          "maximumDrawdownPercent": 2.479399117222414,
+          "completeBlocks": 2,
+          "familywiseLowerMeanR": -0.29586383585598564,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_FX_RANGE_FAILURE",
+      "timeframeMinutes": 15,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 6,
+          "equityPnl": -2.7200013463784387,
+          "profitFactor": 0.3758531248642585,
+          "meanR": -0.4165272500743486,
+          "maximumDrawdownPercent": 2.0509974837196956,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 10,
+          "equityPnl": -2.17760119523291,
+          "profitFactor": 0.7214304553007718,
+          "meanR": -0.11959276893499009,
+          "maximumDrawdownPercent": 3.7461349511274658,
+          "completeBlocks": 1,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_FX_RANGE_FAILURE",
+      "timeframeMinutes": 30,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 5,
+          "equityPnl": 0.48671451717407876,
+          "profitFactor": 1.204824941280889,
+          "meanR": 0.08175833101854366,
+          "maximumDrawdownPercent": 0.8591224261245082,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 4,
+          "equityPnl": 1.8355297425190713,
+          "profitFactor": 1.918728545483323,
+          "meanR": 0.3480979711566787,
+          "maximumDrawdownPercent": 0.9603215606979854,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_FX_RANGE_FAILURE",
+      "timeframeMinutes": 60,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 2,
+          "equityPnl": -2.159553532266841,
+          "profitFactor": 0,
+          "meanR": -0.7918358949175517,
+          "maximumDrawdownPercent": 1.1163951825495653,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_FX_RANGE_FAILURE",
+      "timeframeMinutes": 240,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_COMPRESSION_RELEASE",
+      "timeframeMinutes": 1,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_COMPRESSION_RELEASE",
+      "timeframeMinutes": 5,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_COMPRESSION_RELEASE",
+      "timeframeMinutes": 15,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_COMPRESSION_RELEASE",
+      "timeframeMinutes": 30,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_COMPRESSION_RELEASE",
+      "timeframeMinutes": 60,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 2,
+          "equityPnl": -1.9883943187010686,
+          "profitFactor": 0,
+          "meanR": -0.9859532472388413,
+          "maximumDrawdownPercent": 1.3035145955463374,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_COMPRESSION_RELEASE",
+      "timeframeMinutes": 240,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_TREND_PULLBACK",
+      "timeframeMinutes": 1,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_TREND_PULLBACK",
+      "timeframeMinutes": 5,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_TREND_PULLBACK",
+      "timeframeMinutes": 15,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 9,
+          "equityPnl": 6.376993800833986,
+          "profitFactor": 2.964886137100447,
+          "meanR": 0.5475521900974072,
+          "maximumDrawdownPercent": 1.1015191192316702,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 6,
+          "equityPnl": 3.9029353904961113,
+          "profitFactor": 2.1789386574031373,
+          "meanR": 0.4875346725413052,
+          "maximumDrawdownPercent": 1.3110437840119606,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_TREND_PULLBACK",
+      "timeframeMinutes": 30,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 2,
+          "equityPnl": -1.6051696585317075,
+          "profitFactor": 0,
+          "meanR": -0.7346903497451369,
+          "maximumDrawdownPercent": 0.8129941717394457,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 1,
+          "equityPnl": -1.0243155512536646,
+          "profitFactor": 0,
+          "meanR": -0.82970318005802,
+          "maximumDrawdownPercent": 0.6532285814089869,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_TREND_PULLBACK",
+      "timeframeMinutes": 60,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 2,
+          "equityPnl": -2.215925859088827,
+          "profitFactor": 0,
+          "meanR": -0.9212253890038581,
+          "maximumDrawdownPercent": 1.36445626455175,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 1,
+          "equityPnl": -0.8254134572800069,
+          "profitFactor": 0,
+          "meanR": -0.9418860781433628,
+          "maximumDrawdownPercent": 0.4394719665089565,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "V2_TREND_PULLBACK",
+      "timeframeMinutes": 240,
+      "screen2021": false,
+      "confirmation2022": false,
+      "qualified": false,
+      "worstStressMeanR": -999,
+      "cells": [
+        {
+          "year": "2021",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2021",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "base",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        },
+        {
+          "year": "2022",
+          "cost": "stress",
+          "closed": 0,
+          "equityPnl": 0,
+          "profitFactor": null,
+          "meanR": null,
+          "maximumDrawdownPercent": 0,
+          "completeBlocks": 0,
+          "familywiseLowerMeanR": null,
+          "reasons": [
+            "FEWER_THAN_100_CLOSED_TRADES",
+            "NONPOSITIVE_MARKED_EQUITY_PNL",
+            "PROFIT_FACTOR_BELOW_FIXED_THRESHOLD",
+            "NONPOSITIVE_MEAN_R",
+            "FEWER_THAN_10_COMPLETE_DEPENDENCE_BLOCKS",
+            "MULTITRIAL_BLOCK_LOWER_BOUND_NOT_POSITIVE"
+          ]
+        }
+      ]
+    }
+  ],
+  "walkForward2021To2022": {
+    "selectedArm": null,
+    "selectedMinutes": null,
+    "testResults": [],
+    "status": "NO_TRAINING_QUALIFIER_NO_SELECTED_POLICY_ORDERS"
+  }
+}

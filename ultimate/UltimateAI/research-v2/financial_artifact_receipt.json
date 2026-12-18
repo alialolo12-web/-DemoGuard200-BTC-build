@@ -1,0 +1,68 @@
+{
+  "run_id": 50236941461,
+  "commit": "6c10e39c16c57e7ee8df6ca5a90da573eee32558",
+  "artifact_id": 17199498819,
+  "archive_sha256": "fa7b2ce981ac29d0fd00dc7dce19475d1185532ad05bdb1a72fc334e4d077c13",
+  "files": [
+    {
+      "name": "v2_data_audit.json",
+      "bytes": 27170
+    },
+    {
+      "name": "v2_acquisition_receipts.json",
+      "bytes": 2635
+    },
+    {
+      "name": "v2_fit.log",
+      "bytes": 52247
+    },
+    {
+      "name": "v2_fit_results.json",
+      "bytes": 17132780
+    },
+    {
+      "name": "v2_fit_results.json.gz",
+      "bytes": 2096493
+    },
+    {
+      "name": "v2_holdout.log",
+      "bytes": 26420
+    },
+    {
+      "name": "v2_holdout_results.json",
+      "bytes": 6829865
+    },
+    {
+      "name": "v2_holdout_results.json.gz",
+      "bytes": 823403
+    },
+    {
+      "name": "v2_initial_lock.json",
+      "bytes": 4399
+    },
+    {
+      "name": "v2_metrics.csv",
+      "bytes": 135125
+    },
+    {
+      "name": "v2_research_report.md",
+      "bytes": 17620
+    },
+    {
+      "name": "v2_research_sanity.log",
+      "bytes": 1116
+    },
+    {
+      "name": "v2_run_manifest.json",
+      "bytes": 3848
+    },
+    {
+      "name": "v2_selection_lock.json",
+      "bytes": 64399
+    },
+    {
+      "name": "v2_summary.json",
+      "bytes": 360854
+    }
+  ]
+}

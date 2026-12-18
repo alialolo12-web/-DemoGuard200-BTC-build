@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "status": "VERIFIED_FROZEN_MODEL_OUTPUTS",
+  "generatedUtc": "2026-12-18T06:08:28.044895+00:00",
+  "sourceHashes": {
+    "Program.cs": "ab9266bfe8372cac2ad289f5b9617f392bf4448ca8c5cf00d73f0de5ec154e69",
+    "Replay.cs": "659e552d0a852c4eb81a9cf2476132a7a0e75800350ab7dc53ae0740bd225d59",
+    "ResearchV2.csproj": "45a827f40d62bd5d4dbdaf74faff454fe2e2134fae44fecd28f5cb26c2737c19",
+    "protocol.json": "816da94007e4e0fb111b62c798d0107fdda231c4e46464024256cdef9651de32",
+    "../Core.cs": "837689bb15543a21a120b12f43db1b6b97adef662e039631fd27ec1fdace544a",
+    "../StrategiesV2.cs": "ec8eccea29b244c2e086f5a473bbb7662c741c8cff3be4b8688490892e52ada8",
+    "../ExecutionPlanning.cs": "88c2b8f73adf4b3b6d7b5373501fc994a206b4b2a19b6343c615366f882a6ddd"
+  },
+  "dataHashes": {
+    "data/h1/aaplususd-ask.csv": "2c935e7a79682169cc87a4e92cbe4e709061683783cb856a32ae250ede2999ec",
+    "data/h1/aaplususd-bid.csv": "5f00f48d6ab74d2c05f5e6176462eb0bfc0f5d418f094b7cf5f4667a71d20c60",
+    "data/h1/btcusd-ask.csv": "8ebf19932a4439b44d14a2ba0f9c6184c60517410cbab7311af34e55833d14c0",
+    "data/h1/btcusd-bid.csv": "bfc28cd5853433a2365fb1a8d7f7146f993126b8d3136ed134baef6d0a65c775",
+    "data/h1/ethusd-ask.csv": "45fc26b913e57adfdcbebbc87461a87dcc66bb079026a9ad96dcfc4ad3e01e41",
+    "data/h1/ethusd-bid.csv": "a785bc85a25f6120769dda99ff678bb851ad5c38e71226a0df8932e5fc22ef58",
+    "data/h1/lightcmdusd-ask.csv": "f999968ca9a498778a432395ac4cf2b7dc2f2e779361629ae403b133762847e4",
+    "data/h1/lightcmdusd-bid.csv": "bac8966e7f1d463af0b09d6fe14b84f0c13ebdce3369870a5010d551bd4db2a3",
+    "data/h1/usa500idxusd-ask.csv": "5d280470d68f7af8a0d6748f96b951dae8af80e72ddb1cbe5b99caba5a10f803",
+    "data/h1/usa500idxusd-bid.csv": "cf8556dcf75ac57f1de88a5f86c2da22e8725a275fb93636bd4acca071be8a21",
+    "data/h1/xagusd-ask.csv": "9a1283c45eeceaa2339a6a24af4a73e61152e26247b67952e16efb3dfabb30e3",
+    "data/h1/xagusd-bid.csv": "6ee6c23d885a22fa007d0e8e27f8e407651a17d9866604f500bf2281868c87d9",
+    "data/h1/xauusd-ask.csv": "a7deeda53b7b6bf0d994c100012cb6a9955e8422c843bb33d287e36ca0d5dc7d",
+    "data/h1/xauusd-bid.csv": "2b33811a9cc1ca3954448c29376c29375dc711cd514c87bd375db328bd7d5110",
+    "data/m1/usdjpy-ask.csv": "3c55ac2febe006b6662d3c088fab914c82f4e072eb008143a112a4611ecde647",
+    "data/m1/usdjpy-bid.csv": "8b0b53a415f00b96da4393c2dc5e742373aac97e90ba883464e45e9fa063c523"
+  },
+  "compressedResults": [
+    {
+      "path": "v2_fit_results.json.gz",
+      "sha256": "5130a30ac0bcd764d5251d9f68cbe0972309dfc2830878f8d52698df30ef4c55",
+      "uncompressedSha256": "f2d0529eb4c5a6e465798abf3e9cb1b29c3c1ab6b021ee3fc423a3cb748f71d7",
+      "bytes": 2096493
+    },
+    {
+      "path": "v2_holdout_results.json.gz",
+      "sha256": "caaacc56062b90518815bb802adf7094166f22a216ae9bc1f050c89ec901c8b3",
+      "uncompressedSha256": "9999a8a0cd9d46a1570b318b6392032681ad02514cb7ada61ac0a05b63be7fcf",
+      "bytes": 823403
+    }
+  ],
+  "reports": {
+    "v2_initial_lock.json": "cc33949ffc08d56068a30dd7794100516533404e27299eabd1ebb47ef251d8a1",
+    "v2_selection_lock.json": "f96ec7b0d11bde973fda46b796bb345ff5d5c2dd19533518697654207b7354f2",
+    "v2_metrics.csv": "ecd56284b63ea629ae4ea89526a437de83797dd885128c8f51407411fab3a903",
+    "v2_summary.json": "00c64176786508808b77848c77d227e70c3e113855e4d52ea18c467b206a651e",
+    "v2_research_report.md": "5591f28674497096f88541c0cc5c4b34325b189a15d96c72cb84c8d6f9343974"
+  },
+  "actualBrokerOrders": 0,
+  "nativeCTraderBacktests": 0,
+  "checks": {
+    "cells": 504,
+    "uniqueCells": 504,
+    "costReconciliationMaxAbs": 3.497202527569243e-13,
+    "selectedBeforeHoldout": true,
+    "sourceUnchangedSinceFreeze": true,
+    "noTradeAfterYearBoundary": true
+  },
+  "limitations": "Model evidence only; no source/authentication guarantee beyond recorded byte hashes and public artifact provenance."
+}

@@ -12,3 +12,9 @@ research-v2/data/
 research-v2/artifacts/
 research-v2/cache/
 reports/v2_results*.json
+reports/build-v2/
+reports/v2_*results.json
+**/__pycache__/
+# Full immutable V2 result archives are permanent release assets and included in the ZIP.
+reports/v2_fit_results.json.gz
+reports/v2_holdout_results.json.gz

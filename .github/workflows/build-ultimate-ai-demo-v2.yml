@@ -57,3 +57,54 @@ jobs:
             ultimate/UltimateAI/bin/Release/net6.0/ultimate.algo.metadata
           if-no-files-found: error
           retention-days: 90
+  publish-release:
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release UAI V2')
+    needs: verify-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Write permission is confined to the job that creates the user-authorized release.
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Ultimate-AI-V2-Verification
+          path: ultimate/UltimateAI
+      - name: Recover frozen financial evidence without replay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/17199498819/zip" > "$RUNNER_TEMP/uai-v2-financial.zip"
+          python3 ultimate/UltimateAI/scripts/hydrate_v2_evidence.py "$RUNNER_TEMP/uai-v2-financial.zip"
+      - name: Validate sources presets evidence and create package
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ultimate/UltimateAI/scripts/package_release.py
+          python3 ultimate/UltimateAI/scripts/verify_release.py ultimate/UltimateAI/dist "$GITHUB_SHA"
+      - name: Publish DEMO research candidate and verify downloaded assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UAI_TAG: ultimate-ai-demo-v2-20261218
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$UAI_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite preserved delivery."
+            exit 1
+          fi
+          gh release create "$UAI_TAG" ultimate/UltimateAI/dist/* --target "$GITHUB_SHA" --prerelease --title "Ultimate AI Trading Robot DEMO V2 — research candidate" --notes-file ultimate/UltimateAI/RELEASE_NOTES.md
+          mkdir -p "$RUNNER_TEMP/uai-v2-release-verify"
+          gh release download "$UAI_TAG" --dir "$RUNNER_TEMP/uai-v2-release-verify"
+          python3 ultimate/UltimateAI/scripts/verify_release.py "$RUNNER_TEMP/uai-v2-release-verify" "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ultimate-AI-V2-Release-Package
+          path: ultimate/UltimateAI/dist/
+          if-no-files-found: error
+          retention-days: 90

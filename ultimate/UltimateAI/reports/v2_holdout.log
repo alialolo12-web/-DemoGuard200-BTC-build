@@ -1,0 +1,198 @@
+HOLDOUT_UNSEALED selected=NONE timeframe=
+SOURCE USDJPY m1 rows=1322995 crossed=0 missing=0
+SOURCE AAPLUSUSD m60 rows=25692 crossed=0 missing=0
+SOURCE BTCUSD m60 rows=26257 crossed=0 missing=0
+SOURCE ETHUSD m60 rows=26257 crossed=0 missing=0
+SOURCE LIGHTCMDUSD m60 rows=26109 crossed=0 missing=0
+SOURCE USA500IDXUSD m60 rows=26109 crossed=0 missing=0
+SOURCE XAGUSD m60 rows=26109 crossed=0 missing=0
+SOURCE XAUUSD m60 rows=26109 crossed=0 missing=0
+DATA_READY V2_2021_2023_M1 2023 USDJPY
+REPLAY V2 2023 M1 default base V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 default base V2_FX_RANGE_FAILURE fills=12 closed=12 open=0 net=-3.1091 PF=0.5472 DD=2.148 gross=-2.2691 fees=0.8400 carry=0.0000
+REPLAY V2 2023 M1 default base V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 default base V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 default base V2_ADAPTIVE_READY_PRIORITY fills=12 closed=12 open=0 net=-3.1091 PF=0.5472 DD=2.148 gross=-2.2691 fees=0.8400 carry=0.0000
+REPLAY V2 2023 M1 default base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=274 closed=274 open=0 net=-29.0846 PF=0.8124 DD=19.879 gross=-9.3985 fees=19.4600 carry=0.2262
+REPLAY V2 2023 M1 default base V1_ADAPTIVE_READY_PRIORITY fills=274 closed=274 open=0 net=-28.8157 PF=0.8145 DD=19.753 gross=-9.1295 fees=19.4600 carry=0.2262
+REPLAY V2 2023 M1 default stress V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 default stress V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 default stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 default stress V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 default stress V2_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 default stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 default stress V1_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 aggressive base V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 aggressive base V2_FX_RANGE_FAILURE fills=12 closed=12 open=0 net=-6.1002 PF=0.6489 DD=5.090 gross=-3.7902 fees=2.3100 carry=0.0000
+REPLAY V2 2023 M1 aggressive base V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 aggressive base V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 aggressive base V2_ADAPTIVE_READY_PRIORITY fills=12 closed=12 open=0 net=-6.1002 PF=0.6489 DD=5.090 gross=-3.7902 fees=2.3100 carry=0.0000
+REPLAY V2 2023 M1 aggressive base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=162 closed=162 open=0 net=-40.4167 PF=0.8048 DD=29.787 gross=-14.3574 fees=25.8300 carry=0.2293
+REPLAY V2 2023 M1 aggressive base V1_ADAPTIVE_READY_PRIORITY fills=170 closed=170 open=0 net=-40.6214 PF=0.8108 DD=29.878 gross=-13.7921 fees=26.6000 carry=0.2293
+REPLAY V2 2023 M1 aggressive stress V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 aggressive stress V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 aggressive stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 aggressive stress V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 aggressive stress V2_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M1 aggressive stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=89 closed=89 open=0 net=-5.1369 PF=0.9426 DD=11.092 gross=3.9002 fees=8.9000 carry=0.1371
+REPLAY V2 2023 M1 aggressive stress V1_ADAPTIVE_READY_PRIORITY fills=89 closed=89 open=0 net=-5.1369 PF=0.9426 DD=11.092 gross=3.9002 fees=8.9000 carry=0.1371
+DATA_READY V2_2021_2023_M5 2023 USDJPY
+REPLAY V2 2023 M5 default base V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 default base V2_FX_RANGE_FAILURE fills=18 closed=18 open=0 net=1.5379 PF=1.1564 DD=2.551 gross=2.7979 fees=1.2600 carry=0.0000
+REPLAY V2 2023 M5 default base V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 default base V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 default base V2_ADAPTIVE_READY_PRIORITY fills=18 closed=18 open=0 net=1.5379 PF=1.1564 DD=2.551 gross=2.7979 fees=1.2600 carry=0.0000
+REPLAY V2 2023 M5 default base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=277 closed=277 open=0 net=-18.5679 PF=0.8957 DD=19.889 gross=2.3293 fees=19.4600 carry=1.4371
+REPLAY V2 2023 M5 default base V1_ADAPTIVE_READY_PRIORITY fills=277 closed=277 open=0 net=-18.3923 PF=0.8967 DD=19.874 gross=2.5048 fees=19.4600 carry=1.4371
+REPLAY V2 2023 M5 default stress V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 default stress V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 default stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 default stress V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 default stress V2_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 default stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=1 closed=1 open=0 net=-0.8017 PF=0.0000 DD=0.602 gross=-0.7017 fees=0.1000 carry=0.0000
+REPLAY V2 2023 M5 default stress V1_ADAPTIVE_READY_PRIORITY fills=1 closed=1 open=0 net=-0.8017 PF=0.0000 DD=0.602 gross=-0.7017 fees=0.1000 carry=0.0000
+REPLAY V2 2023 M5 aggressive base V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 aggressive base V2_FX_RANGE_FAILURE fills=25 closed=25 open=0 net=4.4621 PF=1.1538 DD=5.945 gross=7.9621 fees=3.5000 carry=0.0000
+REPLAY V2 2023 M5 aggressive base V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 aggressive base V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 aggressive base V2_ADAPTIVE_READY_PRIORITY fills=25 closed=25 open=0 net=4.4621 PF=1.1538 DD=5.945 gross=7.9621 fees=3.5000 carry=0.0000
+REPLAY V2 2023 M5 aggressive base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=275 closed=275 open=0 net=-25.2661 PF=0.9322 DD=29.904 gross=14.5143 fees=37.7300 carry=2.0505
+REPLAY V2 2023 M5 aggressive base V1_ADAPTIVE_READY_PRIORITY fills=277 closed=277 open=0 net=-26.5659 PF=0.9301 DD=30.544 gross=13.9962 fees=38.2200 carry=2.3421
+REPLAY V2 2023 M5 aggressive stress V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 aggressive stress V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 aggressive stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 aggressive stress V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 aggressive stress V2_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M5 aggressive stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=266 closed=266 open=0 net=-4.1512 PF=0.9850 DD=19.690 gross=28.2797 fees=26.7000 carry=5.7309
+REPLAY V2 2023 M5 aggressive stress V1_ADAPTIVE_READY_PRIORITY fills=253 closed=253 open=0 net=-13.1472 PF=0.9508 DD=20.924 gross=17.9832 fees=25.4000 carry=5.7304
+DATA_READY V2_2021_2023_M15 2023 USDJPY
+REPLAY V2 2023 M15 default base V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M15 default base V2_FX_RANGE_FAILURE fills=12 closed=12 open=0 net=-6.8038 PF=0.3712 DD=3.402 gross=-5.6846 fees=0.8400 carry=0.2792
+REPLAY V2 2023 M15 default base V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M15 default base V2_TREND_PULLBACK fills=3 closed=3 open=0 net=-2.9207 PF=0.0000 DD=1.460 gross=-2.7107 fees=0.2100 carry=0.0000
+REPLAY V2 2023 M15 default base V2_ADAPTIVE_READY_PRIORITY fills=15 closed=15 open=0 net=-9.7245 PF=0.2923 DD=4.862 gross=-8.3953 fees=1.0500 carry=0.2792
+REPLAY V2 2023 M15 default base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=126 closed=126 open=0 net=-39.6357 PF=0.5547 DD=19.888 gross=-28.4373 fees=8.8200 carry=2.3783
+REPLAY V2 2023 M15 default base V1_ADAPTIVE_READY_PRIORITY fills=126 closed=126 open=0 net=-39.6357 PF=0.5547 DD=19.888 gross=-28.4373 fees=8.8200 carry=2.3783
+REPLAY V2 2023 M15 default stress V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M15 default stress V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M15 default stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M15 default stress V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M15 default stress V2_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M15 default stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=5 closed=5 open=0 net=0.8285 PF=1.2679 DD=1.517 gross=1.4623 fees=0.5000 carry=0.1338
+REPLAY V2 2023 M15 default stress V1_ADAPTIVE_READY_PRIORITY fills=5 closed=5 open=0 net=0.8285 PF=1.2679 DD=1.517 gross=1.4623 fees=0.5000 carry=0.1338
+REPLAY V2 2023 M15 aggressive base V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M15 aggressive base V2_FX_RANGE_FAILURE fills=18 closed=18 open=0 net=-12.1456 PF=0.5337 DD=6.231 gross=-9.5585 fees=1.9600 carry=0.6271
+REPLAY V2 2023 M15 aggressive base V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M15 aggressive base V2_TREND_PULLBACK fills=11 closed=11 open=0 net=-3.2183 PF=0.8035 DD=4.445 gross=-1.8163 fees=1.0500 carry=0.3521
+REPLAY V2 2023 M15 aggressive base V2_ADAPTIVE_READY_PRIORITY fills=29 closed=29 open=0 net=-12.0621 PF=0.7066 DD=8.801 gross=-8.0013 fees=3.0100 carry=1.0509
+REPLAY V2 2023 M15 aggressive base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=151 closed=151 open=0 net=-50.4142 PF=0.7383 DD=29.705 gross=-35.2729 fees=12.7400 carry=2.4013
+REPLAY V2 2023 M15 aggressive base V1_ADAPTIVE_READY_PRIORITY fills=149 closed=149 open=0 net=-50.5031 PF=0.7345 DD=29.747 gross=-35.5719 fees=12.5300 carry=2.4012
+REPLAY V2 2023 M15 aggressive stress V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M15 aggressive stress V2_FX_RANGE_FAILURE fills=3 closed=3 open=0 net=-0.5615 PF=0.8658 DD=1.482 gross=-0.2615 fees=0.3000 carry=0.0000
+REPLAY V2 2023 M15 aggressive stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M15 aggressive stress V2_TREND_PULLBACK fills=2 closed=2 open=0 net=2.6245 PF=2.5565 DD=0.825 gross=3.1282 fees=0.2000 carry=0.3037
+REPLAY V2 2023 M15 aggressive stress V2_ADAPTIVE_READY_PRIORITY fills=5 closed=5 open=0 net=2.0631 PF=1.3514 DD=1.931 gross=2.8667 fees=0.5000 carry=0.3037
+REPLAY V2 2023 M15 aggressive stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=138 closed=138 open=0 net=-54.3196 PF=0.6863 DD=29.472 gross=-37.2899 fees=13.9000 carry=3.1297
+REPLAY V2 2023 M15 aggressive stress V1_ADAPTIVE_READY_PRIORITY fills=138 closed=138 open=0 net=-54.1799 PF=0.6869 DD=29.404 gross=-37.3020 fees=13.9000 carry=2.9779
+DATA_READY V2_2021_2023_M30 2023 USDJPY
+REPLAY V2 2023 M30 default base V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 default base V2_FX_RANGE_FAILURE fills=3 closed=3 open=0 net=-0.4543 PF=0.7507 DD=0.755 gross=-0.2443 fees=0.2100 carry=0.0000
+REPLAY V2 2023 M30 default base V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 default base V2_TREND_PULLBACK fills=2 closed=2 open=0 net=0.9380 PF=1.7746 DD=1.037 gross=1.1450 fees=0.1400 carry=0.0670
+REPLAY V2 2023 M30 default base V2_ADAPTIVE_READY_PRIORITY fills=5 closed=5 open=0 net=0.4837 PF=1.1595 DD=1.575 gross=0.9007 fees=0.3500 carry=0.0670
+REPLAY V2 2023 M30 default base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=171 closed=171 open=0 net=-19.1099 PF=0.8318 DD=14.929 gross=-4.0052 fees=11.9700 carry=3.1347
+REPLAY V2 2023 M30 default base V1_ADAPTIVE_READY_PRIORITY fills=170 closed=170 open=0 net=-18.4180 PF=0.8374 DD=14.669 gross=-3.4508 fees=11.9000 carry=3.0672
+REPLAY V2 2023 M30 default stress V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 default stress V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 default stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 default stress V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 default stress V2_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 default stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 default stress V1_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 aggressive base V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 aggressive base V2_FX_RANGE_FAILURE fills=10 closed=10 open=0 net=1.9703 PF=1.1628 DD=3.508 gross=3.3021 fees=1.0500 carry=0.2818
+REPLAY V2 2023 M30 aggressive base V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 aggressive base V2_TREND_PULLBACK fills=4 closed=4 open=0 net=9.9707 PF=5.1168 DD=1.994 gross=10.5247 fees=0.4200 carry=0.1341
+REPLAY V2 2023 M30 aggressive base V2_ADAPTIVE_READY_PRIORITY fills=14 closed=14 open=0 net=13.3087 PF=1.9165 DD=3.328 gross=15.2645 fees=1.5400 carry=0.4159
+REPLAY V2 2023 M30 aggressive base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=147 closed=147 open=0 net=-57.9059 PF=0.6866 DD=29.735 gross=-43.3274 fees=11.4800 carry=3.0986
+REPLAY V2 2023 M30 aggressive base V1_ADAPTIVE_READY_PRIORITY fills=146 closed=146 open=0 net=-58.2170 PF=0.6820 DD=29.889 gross=-43.9184 fees=11.2000 carry=3.0986
+REPLAY V2 2023 M30 aggressive stress V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 aggressive stress V2_FX_RANGE_FAILURE fills=3 closed=3 open=0 net=-0.4321 PF=0.8942 DD=1.383 gross=0.0112 fees=0.3000 carry=0.1433
+REPLAY V2 2023 M30 aggressive stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M30 aggressive stress V2_TREND_PULLBACK fills=1 closed=1 open=0 net=4.2390 PF= DD=0.401 gross=4.3390 fees=0.1000 carry=0.0000
+REPLAY V2 2023 M30 aggressive stress V2_ADAPTIVE_READY_PRIORITY fills=4 closed=4 open=0 net=3.8069 PF=1.9318 DD=1.705 gross=4.3502 fees=0.4000 carry=0.1433
+REPLAY V2 2023 M30 aggressive stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=61 closed=61 open=0 net=-55.4428 PF=0.3907 DD=29.696 gross=-46.7860 fees=6.1000 carry=2.5568
+REPLAY V2 2023 M30 aggressive stress V1_ADAPTIVE_READY_PRIORITY fills=61 closed=61 open=0 net=-55.4413 PF=0.3924 DD=29.696 gross=-46.7845 fees=6.1000 carry=2.5568
+DATA_READY V2_2021_2023_M60 2023 USDJPY
+DATA_READY V2_2021_2023_M60 2023 AAPLUSUSD
+DATA_READY V2_2021_2023_M60 2023 BTCUSD
+DATA_READY V2_2021_2023_M60 2023 ETHUSD
+DATA_READY V2_2021_2023_M60 2023 LIGHTCMDUSD
+DATA_READY V2_2021_2023_M60 2023 USA500IDXUSD
+DATA_READY V2_2021_2023_M60 2023 XAGUSD
+DATA_READY V2_2021_2023_M60 2023 XAUUSD
+REPLAY V2 2023 M60 default base V2_CHANNEL_TREND fills=2 closed=2 open=0 net=0.5910 PF=1.8821 DD=0.539 gross=0.9000 fees=0.2000 carry=0.1090
+REPLAY V2 2023 M60 default base V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M60 default base V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M60 default base V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M60 default base V2_ADAPTIVE_READY_PRIORITY fills=3 closed=3 open=0 net=-0.3695 PF=0.7734 DD=1.577 gross=-0.0605 fees=0.2000 carry=0.1090
+REPLAY V2 2023 M60 default base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=183 closed=183 open=0 net=-19.9983 PF=0.8112 DD=11.805 gross=-10.0553 fees=7.5799 carry=2.3630
+REPLAY V2 2023 M60 default base V1_ADAPTIVE_READY_PRIORITY fills=183 closed=183 open=0 net=-19.9195 PF=0.8142 DD=11.767 gross=-9.8028 fees=7.7081 carry=2.4086
+REPLAY V2 2023 M60 default stress V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M60 default stress V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M60 default stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M60 default stress V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M60 default stress V2_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M60 default stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=2 closed=2 open=0 net=-1.9381 PF=0.0000 DD=0.969 gross=-1.7861 fees=0.1520 carry=0.0000
+REPLAY V2 2023 M60 default stress V1_ADAPTIVE_READY_PRIORITY fills=2 closed=2 open=0 net=-1.9381 PF=0.0000 DD=0.969 gross=-1.7861 fees=0.1520 carry=0.0000
+REPLAY V2 2023 M60 aggressive base V2_CHANNEL_TREND fills=39 closed=39 open=0 net=18.0365 PF=1.3642 DD=7.213 gross=25.8583 fees=1.4300 carry=6.3917
+REPLAY V2 2023 M60 aggressive base V2_FX_RANGE_FAILURE fills=6 closed=6 open=0 net=0.6884 PF=1.0684 DD=5.223 gross=1.5444 fees=0.4200 carry=0.4360
+REPLAY V2 2023 M60 aggressive base V2_COMPRESSION_RELEASE fills=10 closed=10 open=0 net=-5.6843 PF=0.6271 DD=5.748 gross=-4.4185 fees=0.0000 carry=1.2658
+REPLAY V2 2023 M60 aggressive base V2_TREND_PULLBACK fills=5 closed=5 open=0 net=0.6620 PF=1.1218 DD=3.024 gross=1.0087 fees=0.2100 carry=0.1367
+REPLAY V2 2023 M60 aggressive base V2_ADAPTIVE_READY_PRIORITY fills=47 closed=47 open=0 net=10.6569 PF=1.1678 DD=7.336 gross=19.2322 fees=1.8500 carry=6.7254
+REPLAY V2 2023 M60 aggressive base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=129 closed=129 open=0 net=-57.7044 PF=0.6023 DD=29.833 gross=-49.0062 fees=6.1493 carry=2.5489
+REPLAY V2 2023 M60 aggressive base V1_ADAPTIVE_READY_PRIORITY fills=127 closed=127 open=0 net=-57.6502 PF=0.6005 DD=29.806 gross=-48.9865 fees=6.0907 carry=2.5730
+REPLAY V2 2023 M60 aggressive stress V2_CHANNEL_TREND fills=3 closed=3 open=0 net=-3.4437 PF=0.4021 DD=3.043 gross=-2.1553 fees=0.4000 carry=0.8885
+REPLAY V2 2023 M60 aggressive stress V2_FX_RANGE_FAILURE fills=3 closed=3 open=0 net=-1.6449 PF=0.6621 DD=1.965 gross=-0.7737 fees=0.3000 carry=0.5712
+REPLAY V2 2023 M60 aggressive stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M60 aggressive stress V2_TREND_PULLBACK fills=3 closed=3 open=0 net=-1.6268 PF=0.6502 DD=2.733 gross=-1.0534 fees=0.3000 carry=0.2734
+REPLAY V2 2023 M60 aggressive stress V2_ADAPTIVE_READY_PRIORITY fills=7 closed=7 open=0 net=-0.9552 PF=0.8996 DD=3.515 gross=0.9154 fees=0.8000 carry=1.0706
+REPLAY V2 2023 M60 aggressive stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=92 closed=92 open=0 net=-58.2032 PF=0.4989 DD=30.837 gross=-48.2677 fees=7.7520 carry=2.1835
+REPLAY V2 2023 M60 aggressive stress V1_ADAPTIVE_READY_PRIORITY fills=92 closed=92 open=0 net=-58.2032 PF=0.4989 DD=30.837 gross=-48.2677 fees=7.7520 carry=2.1835
+DATA_READY V2_2021_2023_M240 2023 USDJPY
+DATA_READY V2_2021_2023_M240 2023 AAPLUSUSD
+DATA_READY V2_2021_2023_M240 2023 BTCUSD
+DATA_READY V2_2021_2023_M240 2023 ETHUSD
+DATA_READY V2_2021_2023_M240 2023 LIGHTCMDUSD
+DATA_READY V2_2021_2023_M240 2023 USA500IDXUSD
+DATA_READY V2_2021_2023_M240 2023 XAGUSD
+DATA_READY V2_2021_2023_M240 2023 XAUUSD
+REPLAY V2 2023 M240 default base V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 default base V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 default base V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 default base V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 default base V2_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 default base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=62 closed=61 open=1 net=-16.5703 PF=0.5552 DD=10.332 gross=-14.1441 fees=1.5939 carry=0.6834
+REPLAY V2 2023 M240 default base V1_ADAPTIVE_READY_PRIORITY fills=62 closed=61 open=1 net=-16.2848 PF=0.5629 DD=10.192 gross=-13.8460 fees=1.5939 carry=0.6960
+REPLAY V2 2023 M240 default stress V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 default stress V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 default stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 default stress V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 default stress V2_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 default stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=3 closed=3 open=0 net=-2.8192 PF=0.0000 DD=1.410 gross=-2.6966 fees=0.1089 carry=0.0136
+REPLAY V2 2023 M240 default stress V1_ADAPTIVE_READY_PRIORITY fills=3 closed=3 open=0 net=-2.8192 PF=0.0000 DD=1.410 gross=-2.6966 fees=0.1089 carry=0.0136
+REPLAY V2 2023 M240 aggressive base V2_CHANNEL_TREND fills=5 closed=5 open=0 net=-7.9182 PF=0.0000 DD=3.959 gross=-7.7489 fees=0.1287 carry=0.0406
+REPLAY V2 2023 M240 aggressive base V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 aggressive base V2_COMPRESSION_RELEASE fills=1 closed=1 open=0 net=3.4577 PF= DD=0.382 gross=3.6800 fees=0.1000 carry=0.1223
+REPLAY V2 2023 M240 aggressive base V2_TREND_PULLBACK fills=1 closed=1 open=0 net=-1.1064 PF=0.0000 DD=0.975 gross=-1.1064 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 aggressive base V2_ADAPTIVE_READY_PRIORITY fills=6 closed=6 open=0 net=-3.9065 PF=0.4695 DD=1.953 gross=-3.5149 fees=0.2287 carry=0.1630
+REPLAY V2 2023 M240 aggressive base V1_ADAPTIVE_ORIGINAL_PRIORITY fills=120 closed=119 open=1 net=-45.3170 PF=0.6651 DD=26.261 gross=-34.0374 fees=5.7131 carry=5.2686
+REPLAY V2 2023 M240 aggressive base V1_ADAPTIVE_READY_PRIORITY fills=120 closed=119 open=1 net=-45.0051 PF=0.6675 DD=26.261 gross=-33.7004 fees=5.7131 carry=5.2936
+REPLAY V2 2023 M240 aggressive stress V2_CHANNEL_TREND fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 aggressive stress V2_FX_RANGE_FAILURE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 aggressive stress V2_COMPRESSION_RELEASE fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 aggressive stress V2_TREND_PULLBACK fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 aggressive stress V2_ADAPTIVE_READY_PRIORITY fills=0 closed=0 open=0 net=0.0000 PF= DD=0.000 gross=0.0000 fees=0.0000 carry=0.0000
+REPLAY V2 2023 M240 aggressive stress V1_ADAPTIVE_ORIGINAL_PRIORITY fills=52 closed=52 open=0 net=-22.9480 PF=0.6388 DD=11.474 gross=-12.1462 fees=4.9909 carry=5.8109
+REPLAY V2 2023 M240 aggressive stress V1_ADAPTIVE_READY_PRIORITY fills=52 closed=52 open=0 net=-22.9480 PF=0.6388 DD=11.474 gross=-12.1462 fees=4.9909 carry=5.8109
+WROTE /home/runner/work/-DemoGuard200-BTC-build/-DemoGuard200-BTC-build/ultimate/UltimateAI/reports/v2_holdout_results.json cells=168

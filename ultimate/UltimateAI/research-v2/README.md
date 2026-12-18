@@ -45,7 +45,7 @@ Every year/cell starts an independent hypothetical $200 comparison account. Ther
 
 ## Selection and multiple comparisons
 
-Only four frozen strategy families × six timeframes (24 cells) can qualify. The three adaptive controls are diagnostic benchmarks. There is no fitted parameter grid, per-symbol selection or risk-profile optimization.
+Four frozen strategy families × six timeframes create 24 declared slots. Under the acquired universe only 13 are applicable: channel H1/H4; FX range M1/M5/M15/M30/H1; non-FX compression H1/H4; pullback M15/M30/H1/H4. The other 11 are unsupported combinations, not losing strategies. Keeping 24 in the multiplicity denominator is conservative. Only these fixed cells can qualify. The three adaptive controls are diagnostic benchmarks. There is no fitted parameter grid, per-symbol selection or risk-profile optimization.
 
 Only the default preset selects. Each cell must separately pass both costs in 2021 and again in 2022:
 
@@ -62,6 +62,8 @@ The block bound is a conservative Gaussian screening approximation for the 48 fa
 All predeclared 2023 diagnostic cells are retained. A post-holdout maximum is explicitly labeled descriptive and cannot replace the prelocked choice.
 
 ## Fixed risk, contracts and costs
+
+Default/aggressive here label risk settings on separate common-timeframe comparison portfolios. H1/H4 combine eight assets at the same timeframe; production default FX M15 plus other assets H1 is a different mixed-timeframe portfolio and is not directly replayed here.
 
 Default risk is 0.75% per trade, 6% total, 4% class, 3% correlated, eight positions, 5% daily-entry pause, 20% peak-drawdown-entry pause and 40% margin budget. Aggressive uses 1.5%, 12%, 8%, 6%, twelve positions, 10%, 30% and 60%. Existing asset risk scales and correlation policy remain in force. No 3% profile or upward volume relaxation is introduced.
 
@@ -87,6 +89,8 @@ Both V1 and V2 in this experiment now use the last already-known close for absen
 
 V1_ADAPTIVE_ORIGINAL_PRIORITY preserves the old quality/performance priority on the new data. V1_ADAPTIVE_READY_PRIORITY uses the same V1 signals with the new affordable-plan priority. V2_ADAPTIVE_READY_PRIORITY changes to the V2 signals with that same priority. All three share the corrected execution, costs, risk presets and data. This separates the priority effect from the signal-family effect.
 
+The decomposition below is accounting for the actual modeled trades, not a rerun of a zero-cost strategy. Costs also affect which setups become trades, their size and their execution paths.
+
 For each newly modeled trade:
 
 - Executable gross includes actual modeled executable entry/exit prices and slippage.
@@ -106,3 +110,7 @@ Monte Carlo uses 2,000 circular ten-trade-block paths and seed20261218 only with
 Third-party OHLC cannot reproduce native tick ordering, broker rejections, swaps/fees, economic news or intrabar synchronized account extremes. Stop-first and worse-open gap execution are conservative assumptions, not a guarantee. Margin stopout is not fully emulated. Risk limits pause entries and can be exceeded by gaps or existing exposure.
 
 Actual broker orders and native cTrader backtests remain zero. These results do not establish an 80% win rate, guaranteed profits or permission to deploy.
+
+## Permanent full outcome archives
+
+The two complete result gzip files are permanent assets of [V2 release](https://github.com/alialolo12-web/-DemoGuard200-BTC-build/releases/tag/ultimate-ai-demo-v2-20261218) and are included under reports/ in its ZIP. Compact metrics, summaries, locks and digests are tracked in Git; raw quote CSVs and duplicate uncompressed outcomes are excluded. The release workflow restores exactly the frozen gzip bytes from CI artifact17199498819 and checks the archive and result SHA256 before packaging; it never repeats the financial experiment. BUILD_MANIFEST.json and PACKAGE_CONTENTS_SHA256.txt record final source and package identities. Reproduction scripts target the Git repository layout; the source/ project inside the ZIP can be built independently with .NET6 and the pinned official SDK.

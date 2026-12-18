@@ -47,9 +47,29 @@ for year in ["2021","2022","2023"]:
     compare.append(dict(year=year,minutes=minutes,risk=risk,cost=cost,v1Original=compact(cells[0]),v1Ready=compact(cells[1]),v2Ready=compact(cells[2]),
                         deltaSignalEquityPnl=cells[2]["equityPnl"]-cells[1]["equityPnl"],
                         deltaPriorityEquityPnl=cells[1]["equityPnl"]-cells[0]["equityPnl"]))
+def applicability(arm,minutes,instrument):
+    # Documentation metadata mirrors the frozen public IsApplicable table.
+    # This does not generate or filter signals, trades or qualification.
+    forex=instrument["kind"]=="Forex"
+    return ((minutes>=60 if forex else minutes>=30) if arm=="V2_CHANNEL_TREND" else
+            forex and minutes<=60 if arm=="V2_FX_RANGE_FAILURE" else
+            not forex and minutes>=15 if arm=="V2_COMPRESSION_RELEASE" else
+            minutes>=15 if arm=="V2_TREND_PULLBACK" else False)
+application={}
+for dataset in hold["datasets"]:
+    minutes=int(dataset["fastMinutes"])
+    for arm in protocol["candidateFamilies"]:
+        symbols=[s["symbol"] for s in dataset["instruments"] if applicability(arm,minutes,s)]
+        application[(arm,minutes)]=dict(arm=arm,minutes=minutes,applicableSymbols=symbols,
+            status="APPLICABLE_IN_FIXED_UNIVERSE" if symbols else "NOT_APPLICABLE_TO_ACQUIRED_SYMBOL_TIMEFRAME_COVERAGE")
+assert len(application)==24 and sum(bool(a["applicableSymbols"]) for a in application.values())==13
 def trade_stats(trades):
     wins=[t["net"] for t in trades if t["net"]>0];losses=[t["net"] for t in trades if t["net"]<0];n=len(trades)
-    return dict(closed=n,net=sum(t["net"] for t in trades),gross=sum(t["executableGross"] for t in trades),
+    entries=[dt.datetime.fromisoformat(t["entry"].replace("Z","+00:00")) for t in trades]
+    durations=[(dt.datetime.fromisoformat(t["exit"].replace("Z","+00:00"))-e).total_seconds()/3600 for t,e in zip(trades,entries)]
+    return dict(closed=n,weekendEntriesAmongClosedTrades=sum(e.weekday()>=5 for e in entries),
+                meanHoldingHours=sum(durations)/n if n else None,maxHoldingHours=max(durations) if durations else None,
+                net=sum(t["net"] for t in trades),gross=sum(t["executableGross"] for t in trades),
                 grossBeforeSlippage=sum(t["grossBeforeModeledSlippage"] for t in trades),slippage=sum(t["modeledSlippageCost"] for t in trades),
                 fees=sum(t["commission"] for t in trades),carry=sum(t["carry"] for t in trades),
                 entryHalfSpreadContext=sum(t["entryHalfSpreadCost"] for t in trades),
@@ -91,6 +111,9 @@ def coverage(d):
              aggregatedRows=d["rows"],instruments=d["instruments"],aggregation=d["aggregation"])
 summary=dict(schema=2,status="FROZEN_RESEARCH_ONLY_NOT_PROFITABILITY_OR_BROKER_APPROVAL",actualBrokerOrders=0,nativeCTraderBacktests=0,
  totalCells=len(rows),fitCells=len(fit["results"]),holdoutCells=len(hold["results"]),fixedCandidateCells=24,
+ applicableCandidateCells=13,inapplicableCoverageCells=11,applicability=list(application.values()),
+ riskPresetScope="Default/aggressive are risk settings on separate common-timeframe research portfolios. The production mixed-timeframe portfolio (default FX M15 and other assets H1) is not directly replayed.",
+ costAttributionScope="Accounting decomposition of the actual modeled trades, not a separate zero-cost strategy rerun. Costs also change acceptance, size, fill paths and resulting trades.",
  qualifiedFitCells=selection["qualifiedCells"],screen2021Qualified=sum(x["screen2021"] for x in selection["screens"]),
  selectedArm=selection["selectedArm"],selectedMinutes=selection["selectedMinutes"],selectedHoldoutQualified=qualifiedholdout,
  selectedPolicyHoldoutFills=sum(r["simulatedFills"] for r in selecteddefault if r["profile"]=="base") if selecteddefault else 0,
@@ -101,7 +124,7 @@ summary=dict(schema=2,status="FROZEN_RESEARCH_ONLY_NOT_PROFITABILITY_OR_BROKER_A
  totalPairedSourceCandles=sum(s["pairedRows"] for s in hold["sourceQuality"]),sourceQuality=hold["sourceQuality"],coverage=[coverage(d) for d in hold["datasets"]],
  comparisons=compare,holdoutAssetsDefault=asset,holdoutRegimesDefault=regimes,postHoldoutBestRawDiagnostics=best,
  monteCarloCount=len(mc),monteCarlo=mc,
- costReconciliationMaxAbs=max(residuals,default=0),selectionScreens=selection["screens"],
+ costReconciliationMaxAbs=max(residuals,default=0),selectionScreens=[dict(s,applicableSymbols=application[(s["arm"],s["timeframeMinutes"])]["applicableSymbols"]) for s in selection["screens"]],
  limitations=hold["limitations"]+["No positive result here proves an 80% future win rate or profits. Multiple cells and counterfactual accounts are not additive portfolio returns.",
  "V1 and V2 same-data costs/contract grids are identical. V1 original-vs-ready isolates priority; V1 ready-vs-V2 ready changes the signal family while retaining priority.",
  "Entry half-spread is explanatory context already inside executable prices; do not subtract it again. Intrabar exit half-spread remains unknown.",
@@ -121,11 +144,12 @@ lines+=["","M1/M5/M15/M30 cover USDJPY only. H1/H4 cover USDJPY, XAUUSD, XAGUSD,
 "[Public quote acquisition run 50235066015](https://github.com/alialolo12-web/-DemoGuard200-BTC-build/actions/runs/50235066015). Exact source hashes and structural checks are in v2_initial_lock.json and v2_data_audit.json. Complete contiguous aggregation is required; missing bars are not interpolated.","",
 "Provider timestamps include inactive/weekend candles; a metadata-only check before evaluation found AAPL 2021–2022 has 17,096 H1 rows, 692 complete 24-hour daily groups and 4,272 complete H4 groups. H4 is therefore not automatically unsupported, but flat bars do not certify broker session liquidity. Incomplete groups are skipped. Summary eligibility states distinguish unavailable history or no applicable pattern from cost/risk rejection, open-only positions and actual model closes.","",
 "## Bounded selection and walk-forward","",
-"Four fixed families × six timeframes give 24 candidate cells. There is no parameter grid or per-symbol selection. Only the default risk profile can select a candidate. Each year and each cost profile separately requires 100 closes, positive marked equity and meanR, PF>=1.20 base/1.05 stress, DD<=20%, ten complete 10-trade blocks and MeanR−3.30×block standard error>0. The lower bound is a conservative Gaussian screening approximation, not calibrated proof after all prior research.","",
+"Four fixed families × six timeframes give 24 declared slots, of which 13 are applicable to the acquired universe; the other 11 are unavailable combinations, not losing strategies. All 24 remain in the conservative multiplicity denominator. There is no parameter grid or per-symbol selection. Only the default risk profile can select a candidate. Each year and each cost profile separately requires 100 closes, positive marked equity and meanR, PF>=1.20 base/1.05 stress, DD<=20%, ten complete 10-trade blocks and MeanR−3.30×block standard error>0. The lower bound is a conservative Gaussian screening approximation, not calibrated proof after all prior research.","",
 "2021-qualified cells are tested unchanged in 2022. The final cell must pass both years; it is ranked by the worst stress meanR, then strategy and timeframe. If no cell passes, no holdout strategy is selected and no fallback is created. All predeclared 2023 diagnostics are still disclosed. Independent comparison accounts must never be summed into a continuous return.","",
-"| Family | Minutes |2021 pass|2022 pass|Both pass|Worst stress meanR|","|---|---:|---|---|---|---:|"]
-for s in selection["screens"]:lines.append(f"| {s['arm']} | {s['timeframeMinutes']} | {s['screen2021']} | {s['confirmation2022']} | {s['qualified']} | {n(s['worstStressMeanR'])} |")
-lines+=["","Default: 0.75% per-trade risk, 6% aggregate, 8 positions, 5% daily-entry pause, 20% peak drawdown-entry pause, 40% margin budget. Aggressive: 1.5%, 12%, 12 positions, 10%, 30%, 60%. Asset risk scales, class/correlation budgets, minimum contracts and three-day carry reserve remain unchanged. Aggressive results are sensitivity, not selected multipliers.","",
+"| Family | Minutes | Applicable symbols |2021 pass|2022 pass|Both pass|Worst stress meanR|","|---|---:|---:|---|---|---|---:|"]
+for s in selection["screens"]:lines.append(f"| {s['arm']} | {s['timeframeMinutes']} | {len(application[(s['arm'],s['timeframeMinutes'])]['applicableSymbols'])} | {s['screen2021']} | {s['confirmation2022']} | {s['qualified']} | {n(s['worstStressMeanR'])} |")
+lines+=["","These labels refer to risk settings. H1/H4 research portfolios place the eight assets on one common signal timeframe. The production default mixes FX M15 with other assets H1, so its complete mixed-timeframe portfolio is not directly validated by these runs.","",
+"Default risk settings: 0.75% per-trade risk, 6% aggregate, 8 positions, 5% daily-entry pause, 20% peak drawdown-entry pause, 40% margin budget. Aggressive: 1.5%, 12%, 12 positions, 10%, 30%, 60%. Asset risk scales, class/correlation budgets, minimum contracts and three-day carry reserve remain unchanged. Aggressive results are sensitivity, not selected multipliers.","",
 "## Same-data 2023 comparison","",
 "V1 original→V1 ready changes only entry priority; V1 ready→V2 ready changes the signal families with the same readiness priority, execution, costs, contracts, data and risk profile. Net below is marked equity P/L from a fresh hypothetical $200 account for each cell. Closed net is in the CSV; PF excludes unresolved positions.","",
 "| Minutes | Risk | Cost | Engine/priority | Closed | Open | Net$ | PF | Win% | MaxDD% |","|---:|---|---|---|---:|---:|---:|---:|---:|---:|"]
@@ -134,7 +158,7 @@ for c in compare:
  for label,k in [("V1 original","v1Original"),("V1 ready","v1Ready"),("V2 ready","v2Ready")]:
     r=c[k];lines.append(f"| {c['minutes']} | {c['risk']} | {c['cost']} | {label} | {r['closedTrades']} | {r['openAtEnd']} | {n(r['equityPnl'])} | {n(r['profitFactor'])} | {n(r['winPercent'],1)} | {n(r['maximumDrawdownPercent'],2)} |")
 lines+=["","## Cost and asset attribution","",
-"Exact modeled closed net=executable gross−commission−carry. Gross before modeled slippage−known entry/exit slippage equals executable gross. Observed entry half-spread is explanatory context already inside executable prices. An intrabar exit spread cannot be recovered from separate OHLC extrema and is left unknown; gap-open spreads are observed. No spread is subtracted twice.","",
+"This is an accounting decomposition of actual modeled trades, not a separate zero-cost strategy rerun; costs also affect eligibility, size and the resulting price path. Exact modeled closed net=executable gross−commission−carry. Gross before modeled slippage−known entry/exit slippage equals executable gross. Observed entry half-spread is explanatory context already inside executable prices. An intrabar exit spread cannot be recovered from separate OHLC extrema and is left unknown; gap-open spreads are observed. No spread is subtracted twice.","",
 "| Minutes | Cost | Symbol | V2 closes | Closed net$ | Exec gross$ | Fees$ | Carry$ | Slip$ | Leading rejection |","|---:|---|---|---:|---:|---:|---:|---:|---:|---|"]
 for a in asset:
  if a["arm"]!="V2_ADAPTIVE_READY_PRIORITY":continue

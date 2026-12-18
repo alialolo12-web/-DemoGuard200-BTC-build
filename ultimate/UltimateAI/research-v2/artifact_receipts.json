@@ -1,0 +1,119 @@
+{
+  "source_acquisition_run": 50235066015,
+  "financial_verification_run": 50236941461,
+  "artifacts": [
+    {
+      "id": 17199740438,
+      "name": "uai-v2-h1-xagusd",
+      "size_bytes": 496797,
+      "sha256": "sha256:bdb3af6960d41a6739b6258b3eb35112c911d28b5be8b450c760dc0dd66ef19c",
+      "api_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17199740438",
+      "workflow_run": {
+        "id": 50235066015,
+        "repository_id": 1475720012,
+        "head_repository_id": 1475720012,
+        "head_branch": "feat/ultimate-ai-demo-v2-20261218",
+        "head_sha": "9af6a613b3bc302d0ed213064d0415e114efec29"
+      }
+    },
+    {
+      "id": 17199386382,
+      "name": "uai-v2-h1-btcusd",
+      "size_bytes": 798912,
+      "sha256": "sha256:2d382b62b19f781ed98e3dda0ae1b3b791d65f08d75bc7bf50784db40118cb48",
+      "api_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17199386382",
+      "workflow_run": {
+        "id": 50235066015,
+        "repository_id": 1475720012,
+        "head_repository_id": 1475720012,
+        "head_branch": "feat/ultimate-ai-demo-v2-20261218",
+        "head_sha": "9af6a613b3bc302d0ed213064d0415e114efec29"
+      }
+    },
+    {
+      "id": 17199376128,
+      "name": "uai-v2-h1-xauusd",
+      "size_bytes": 614695,
+      "sha256": "sha256:53c1c2cd49327d0e25b7a4f1ebc7d1f58c19e26fd06fce91d8e286ca8dcfa601",
+      "api_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17199376128",
+      "workflow_run": {
+        "id": 50235066015,
+        "repository_id": 1475720012,
+        "head_repository_id": 1475720012,
+        "head_branch": "feat/ultimate-ai-demo-v2-20261218",
+        "head_sha": "9af6a613b3bc302d0ed213064d0415e114efec29"
+      }
+    },
+    {
+      "id": 17199181753,
+      "name": "uai-v2-h1-lightcmdusd",
+      "size_bytes": 523572,
+      "sha256": "sha256:994b4c405471041f27695ab4c71ebb79e713a312d9afe7114fd811e2f4e429bb",
+      "api_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17199181753",
+      "workflow_run": {
+        "id": 50235066015,
+        "repository_id": 1475720012,
+        "head_repository_id": 1475720012,
+        "head_branch": "feat/ultimate-ai-demo-v2-20261218",
+        "head_sha": "9af6a613b3bc302d0ed213064d0415e114efec29"
+      }
+    },
+    {
+      "id": 17198909061,
+      "name": "uai-v2-h1-aaplususd",
+      "size_bytes": 308226,
+      "sha256": "sha256:56f9a0a1a0598fc92538356a372e6e4de20eb7291f03b1e9bc2aed237d1f73a4",
+      "api_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198909061",
+      "workflow_run": {
+        "id": 50235066015,
+        "repository_id": 1475720012,
+        "head_repository_id": 1475720012,
+        "head_branch": "feat/ultimate-ai-demo-v2-20261218",
+        "head_sha": "9af6a613b3bc302d0ed213064d0415e114efec29"
+      }
+    },
+    {
+      "id": 17198824478,
+      "name": "uai-v2-h1-usa500idxusd",
+      "size_bytes": 652619,
+      "sha256": "sha256:9f40486a4ebff7880afde3b64effaeea1400537c237b29ef8ac3a2b3b1d55448",
+      "api_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198824478",
+      "workflow_run": {
+        "id": 50235066015,
+        "repository_id": 1475720012,
+        "head_repository_id": 1475720012,
+        "head_branch": "feat/ultimate-ai-demo-v2-20261218",
+        "head_sha": "9af6a613b3bc302d0ed213064d0415e114efec29"
+      }
+    },
+    {
+      "id": 17198739998,
+      "name": "uai-v2-h1-ethusd",
+      "size_bytes": 662633,
+      "sha256": "sha256:92affeb8cc0a92229cfce9ea6d61da8b447417541c6a6988f023cb6419ed1656",
+      "api_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198739998",
+      "workflow_run": {
+        "id": 50235066015,
+        "repository_id": 1475720012,
+        "head_repository_id": 1475720012,
+        "head_branch": "feat/ultimate-ai-demo-v2-20261218",
+        "head_sha": "9af6a613b3bc302d0ed213064d0415e114efec29"
+      }
+    },
+    {
+      "id": 17198559107,
+      "name": "uai-v2-m1-usdjpy",
+      "size_bytes": 21989254,
+      "sha256": "sha256:9846493ec31d3f4fb7a863c68771e05e23f1e23a8299ec408f4b70776a10ce0a",
+      "api_url": "https://api.github.com/repos/alialolo12-web/-DemoGuard200-BTC-build/actions/artifacts/17198559107",
+      "workflow_run": {
+        "id": 50235066015,
+        "repository_id": 1475720012,
+        "head_repository_id": 1475720012,
+        "head_branch": "feat/ultimate-ai-demo-v2-20261218",
+        "head_sha": "9af6a613b3bc302d0ed213064d0415e114efec29"
+      }
+    }
+  ],
+  "csv_hashes": "../reports/v2_acquisition_receipts.json"
+}

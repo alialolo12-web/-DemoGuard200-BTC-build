@@ -1,0 +1,85 @@
+{
+  "run_id": 50235066015,
+  "files": [
+    {
+      "path": "data/h1/aaplususd-bid.csv",
+      "sha256": "5f00f48d6ab74d2c05f5e6176462eb0bfc0f5d418f094b7cf5f4667a71d20c60",
+      "bytes": 1181862
+    },
+    {
+      "path": "data/h1/aaplususd-ask.csv",
+      "sha256": "2c935e7a79682169cc87a4e92cbe4e709061683783cb856a32ae250ede2999ec",
+      "bytes": 1181861
+    },
+    {
+      "path": "data/h1/btcusd-ask.csv",
+      "sha256": "8ebf19932a4439b44d14a2ba0f9c6184c60517410cbab7311af34e55833d14c0",
+      "bytes": 1186576
+    },
+    {
+      "path": "data/h1/btcusd-bid.csv",
+      "sha256": "bfc28cd5853433a2365fb1a8d7f7146f993126b8d3136ed134baef6d0a65c775",
+      "bytes": 1186360
+    },
+    {
+      "path": "data/h1/ethusd-ask.csv",
+      "sha256": "45fc26b913e57adfdcbebbc87461a87dcc66bb079026a9ad96dcfc4ad3e01e41",
+      "bytes": 1081627
+    },
+    {
+      "path": "data/h1/ethusd-bid.csv",
+      "sha256": "a785bc85a25f6120769dda99ff678bb851ad5c38e71226a0df8932e5fc22ef58",
+      "bytes": 1081387
+    },
+    {
+      "path": "data/h1/lightcmdusd-bid.csv",
+      "sha256": "bac8966e7f1d463af0b09d6fe14b84f0c13ebdce3369870a5010d551bd4db2a3",
+      "bytes": 1105921
+    },
+    {
+      "path": "data/h1/lightcmdusd-ask.csv",
+      "sha256": "f999968ca9a498778a432395ac4cf2b7dc2f2e779361629ae403b133762847e4",
+      "bytes": 1107135
+    },
+    {
+      "path": "data/h1/usa500idxusd-ask.csv",
+      "sha256": "5d280470d68f7af8a0d6748f96b951dae8af80e72ddb1cbe5b99caba5a10f803",
+      "bytes": 1299834
+    },
+    {
+      "path": "data/h1/usa500idxusd-bid.csv",
+      "sha256": "cf8556dcf75ac57f1de88a5f86c2da22e8725a275fb93636bd4acca071be8a21",
+      "bytes": 1299767
+    },
+    {
+      "path": "data/m1/usdjpy-bid.csv",
+      "sha256": "8b0b53a415f00b96da4393c2dc5e742373aac97e90ba883464e45e9fa063c523",
+      "bytes": 60245328
+    },
+    {
+      "path": "data/m1/usdjpy-ask.csv",
+      "sha256": "3c55ac2febe006b6662d3c088fab914c82f4e072eb008143a112a4611ecde647",
+      "bytes": 60271057
+    },
+    {
+      "path": "data/h1/xagusd-ask.csv",
+      "sha256": "9a1283c45eeceaa2339a6a24af4a73e61152e26247b67952e16efb3dfabb30e3",
+      "bytes": 1085800
+    },
+    {
+      "path": "data/h1/xagusd-bid.csv",
+      "sha256": "6ee6c23d885a22fa007d0e8e27f8e407651a17d9866604f500bf2281868c87d9",
+      "bytes": 1086183
+    },
+    {
+      "path": "data/h1/xauusd-ask.csv",
+      "sha256": "a7deeda53b7b6bf0d994c100012cb6a9955e8422c843bb33d287e36ca0d5dc7d",
+      "bytes": 1304855
+    },
+    {
+      "path": "data/h1/xauusd-bid.csv",
+      "sha256": "2b33811a9cc1ca3954448c29376c29375dc711cd514c87bd375db328bd7d5110",
+      "bytes": 1304885
+    }
+  ]
+}
