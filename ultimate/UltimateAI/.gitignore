@@ -1,0 +1,7 @@
+bin/
+obj/
+**/bin/
+**/obj/
+research/data/
+research/cache/
+research/artifacts/

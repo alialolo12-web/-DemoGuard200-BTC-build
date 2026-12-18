@@ -1,0 +1,41 @@
+name: Ultimate AI DEMO engineering verification
+on:
+  push:
+    branches: ['feat/ultimate-ai-demo-20261218']
+    paths: ['ultimate/UltimateAI/**', '.github/workflows/build-ultimate-ai-demo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.x'
+      - name: Preserve prior R17 and R30 regression results
+        run: |
+          dotnet run --project ultimate/FxR17/tests/Tests.csproj -c Release
+          dotnet run --project ultimate/FxR27/tests/Tests.csproj -c Release
+      - name: Execution and ledger checks
+        run: dotnet run --project ultimate/UltimateAI/execution-tests/Tests.csproj -c Release
+      - name: Independent model review checks
+        run: dotnet run --project ultimate/UltimateAI/review-tests/ReviewTests.csproj -c Release
+      - name: Compile official cTrader artifact
+        run: dotnet build ultimate/UltimateAI/Ultimate_AI_Trading_Robot_DEMO.csproj -c Release -p:AlgoPublish=false
+      - name: Package evidence and demo artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp ultimate/UltimateAI/bin/Release/net6.0/Ultimate_AI_Trading_Robot_DEMO.algo out/
+          cp -r ultimate/UltimateAI/reports out/
+          sha256sum out/Ultimate_AI_Trading_Robot_DEMO.algo > out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-AI-Trading-Robot-DEMO
+          path: out/
+          if-no-files-found: error
+          retention-days: 90
