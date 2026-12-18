@@ -14,6 +14,7 @@ assert selection["fitResultsSha256"]==sha(out/"v2_fit_results.json")
 assert hold["initialLockSha256"]==fit["initialLockSha256"]==sha(out/"v2_initial_lock.json")
 assert selection["selectedArm"]==hold["selectedBeforeHoldout"]["selectedArm"]
 for name,digest in lock["codeHashes"].items():assert sha(root/name)==digest,("code changed",name)
+if audit is not None:assert audit["totalValidPairedSourceCandles"]==sum(s["pairedRows"] for s in hold["sourceQuality"]),"Independent paired-row count mismatch"
 rows=fit["results"]+hold["results"]
 key=lambda r:(r["phase"],r["timeframeMinutes"],r["riskProfile"],r["profile"],r["arm"])
 assert len(set(map(key,rows)))==504,"Duplicate/missing factorial cells"
@@ -61,8 +62,16 @@ for r in hold["results"]:
     for symbol,funnel in sorted(r["symbolFunnel"].items()):
         trades=[t for t in r["trades"] if t["symbol"]==symbol]
         blockers={k:v for k,v in funnel.items() if ("PLAN_" in k and not k.endswith("READY")) or "BUDGET" in k or "PAUSED" in k}
+        scans=funnel.get("SCANS",0);candidates=funnel.get("CANDIDATES_SELECTED_ARMS",0);fills=funnel.get("PLAN_READY",0)
+        history=funnel.get("SCAN_HISTORY_WARMUP_OR_INVALID",0);notapplicable=funnel.get("SCAN_ASSET_TIMEFRAME_NOT_APPLICABLE",0)
+        state=("MODEL_CLOSES_OBSERVED" if trades else "OPEN_MODEL_TRADE_NO_CLOSED_RETURN_EVIDENCE" if fills else
+               "HISTORY_NOT_EVALUABLE" if scans and history==scans else
+               "NO_APPLICABLE_PATTERN_AFTER_HISTORY_GATES" if scans and history+notapplicable==scans else
+               "NO_SELECTED_PATTERN_UNDER_FIXED_GATES" if not candidates else "COST_RISK_OR_ENTRY_POLICY_BLOCKED")
         asset.append(dict(minutes=r["timeframeMinutes"],cost=r["profile"],arm=r["arm"],symbol=symbol,**trade_stats(trades),
-                          scans=funnel.get("SCANS",0),selectedCandidates=funnel.get("CANDIDATES_SELECTED_ARMS",0),
+                          scans=scans,selectedCandidates=candidates,modelFills=fills,openAtEnd=fills-len(trades),
+                          eligibilityState=state,historyWarmupOrInvalidScans=history,
+                          scanReasons={k:v for k,v in funnel.items() if k.startswith("SCAN_")},
                           topBlocks=sorted(blockers.items(),key=lambda x:(-x[1],x[0]))[:5]))
     for regime in sorted(set(t["regime"] for t in r["trades"])):
         regimes.append(dict(minutes=r["timeframeMinutes"],cost=r["profile"],arm=r["arm"],regime=regime,
@@ -84,7 +93,8 @@ summary=dict(schema=2,status="FROZEN_RESEARCH_ONLY_NOT_PROFITABILITY_OR_BROKER_A
  totalCells=len(rows),fitCells=len(fit["results"]),holdoutCells=len(hold["results"]),fixedCandidateCells=24,
  qualifiedFitCells=selection["qualifiedCells"],screen2021Qualified=sum(x["screen2021"] for x in selection["screens"]),
  selectedArm=selection["selectedArm"],selectedMinutes=selection["selectedMinutes"],selectedHoldoutQualified=qualifiedholdout,
- selectedPolicyHoldoutFills=sum(r["simulatedFills"] for r in selecteddefault) if selecteddefault else 0,
+ selectedPolicyHoldoutFills=sum(r["simulatedFills"] for r in selecteddefault if r["profile"]=="base") if selecteddefault else 0,
+ selectedPolicyHoldoutFillsByCost={r["profile"]:r["simulatedFills"] for r in selecteddefault},
  selectedHoldout=[dict(risk=r["riskProfile"],cost=r["profile"],**compact(r)) for r in selected],
  walkForward2021To2022={"selectedArm":selection["walkForward2021To2022"]["selectedArm"],"selectedMinutes":selection["walkForward2021To2022"]["selectedMinutes"],"status":selection["walkForward2021To2022"]["status"]},
  freezeUtc=lock["frozenUtc"],selectionLockUtc=selection["frozenUtc"],fitGeneratedUtc=fit["generatedUtc"],holdoutGeneratedUtc=hold["generatedUtc"],
@@ -92,29 +102,32 @@ summary=dict(schema=2,status="FROZEN_RESEARCH_ONLY_NOT_PROFITABILITY_OR_BROKER_A
  comparisons=compare,holdoutAssetsDefault=asset,holdoutRegimesDefault=regimes,postHoldoutBestRawDiagnostics=best,
  monteCarloCount=len(mc),monteCarlo=mc,
  costReconciliationMaxAbs=max(residuals,default=0),selectionScreens=selection["screens"],
- limitations=hold["limitations"]+["No positive result here proves an80% future win rate or profits. Multiple cells and counterfactual accounts are not additive portfolio returns.",
+ limitations=hold["limitations"]+["No positive result here proves an 80% future win rate or profits. Multiple cells and counterfactual accounts are not additive portfolio returns.",
  "V1 and V2 same-data costs/contract grids are identical. V1 original-vs-ready isolates priority; V1 ready-vs-V2 ready changes the signal family while retaining priority.",
  "Entry half-spread is explanatory context already inside executable prices; do not subtract it again. Intrabar exit half-spread remains unknown.",
+ "Flat/inactive provider candles can occur outside the user broker trading session; timestamp coverage and modeled fills do not certify executable market availability.",
+ "A pre-outcome review corrected inherited stale-symbol marking: when a quote is absent use its known close and current calendar carry, consistently in equity, risk and margin; both V1 and V2 use the fix.",
  "The old V1 JSON did not preserve explicit gross/fee/carry telemetry; it cannot be reconstructed honestly. New same-data V1/V2 runs supply that comparison."])
 (out/"v2_summary.json").write_text(json.dumps(summary,indent=2)+"\n")
 def n(x,places=3):return "n/a" if x is None else f"{x:.{places}f}"
 lines=["# Ultimate AI V2 frozen research results","",f"**Qualified fit cells: {selection['qualifiedCells']}/24. Frozen selected cell: {selection['selectedArm'] or 'NONE'}. Selected-policy holdout fills: {summary['selectedPolicyHoldoutFills']}. Actual broker orders: 0; native cTrader backtests: 0.**","",
 "This is a historical model using public Dukascopy bid/ask candles and declared contract/cost proxies. Every failed cell and trade is retained. There is no ordinary timed exit; unresolved positions remain open and are marked separately. A green build is software evidence only.","",
 "## Protocol and data","",
-f"Eight fixed instruments,2021-01-01 inclusive through2024-01-01 exclusive: {summary['totalPairedSourceCandles']:,} valid paired source candles.2021 is the screen;2022 is a separate confirmation;2023 is opened only after the source/config/data hashes and deterministic selection are locked.","",
+f"Eight fixed instruments,2021-01-01 inclusive through 2024-01-01 exclusive: {summary['totalPairedSourceCandles']:,} valid paired source candles. 2021 is the screen; 2022 is a separate confirmation; 2023 is opened only after the source/config/data hashes and deterministic selection are locked.","",
 "| Signal timeframe | Higher timeframe | Instruments | Aggregated candles |","|---|---|---|---:|"]
 for c in summary["coverage"]:lines.append(f"| M{int(c['minutes'])} | M{int(c['higherMinutes'])} | {', '.join(c['symbols'])} | {c['aggregatedRows']:,} |")
-lines+=["","M1/M5/M15/M30 cover USDJPY only. H1/H4 cover USDJPY,XAUUSD,XAGUSD,LIGHTCMDUSD,USA500IDXUSD,AAPLUSUSD,BTCUSD,ETHUSD. No claims of complete class/timeframe coverage.","",
-"EURUSD was deliberately excluded from new fit data because the repository already contained2021–2025 five-year/longer-horizon audits. GBPUSD/AUDUSD2023 had also been examined. No documented prior project access was found for the selected symbol/year cells, but this cannot certify independence from all market knowledge.","",
-"[Public quote acquisition run50235066015](https://github.com/alialolo12-web/-DemoGuard200-BTC-build/actions/runs/50235066015). Exact source hashes and structural checks are in v2_initial_lock.json and v2_data_audit.json. Complete contiguous aggregation is required; missing bars are not interpolated.","",
+lines+=["","M1/M5/M15/M30 cover USDJPY only. H1/H4 cover USDJPY, XAUUSD, XAGUSD, LIGHTCMDUSD, USA500IDXUSD, AAPLUSUSD, BTCUSD, ETHUSD. No claims of complete class/timeframe coverage.","",
+"EURUSD was deliberately excluded from new fit data because the repository already contained 2021–2025 five-year/longer-horizon audits. GBPUSD/AUDUSD 2023 had also been examined. No documented prior project access was found for the selected symbol/year cells, but this cannot certify independence from all market knowledge.","",
+"[Public quote acquisition run 50235066015](https://github.com/alialolo12-web/-DemoGuard200-BTC-build/actions/runs/50235066015). Exact source hashes and structural checks are in v2_initial_lock.json and v2_data_audit.json. Complete contiguous aggregation is required; missing bars are not interpolated.","",
+"Provider timestamps include inactive/weekend candles; a metadata-only check before evaluation found AAPL 2021–2022 has 17,096 H1 rows, 692 complete 24-hour daily groups and 4,272 complete H4 groups. H4 is therefore not automatically unsupported, but flat bars do not certify broker session liquidity. Incomplete groups are skipped. Summary eligibility states distinguish unavailable history or no applicable pattern from cost/risk rejection, open-only positions and actual model closes.","",
 "## Bounded selection and walk-forward","",
-"Four fixed families × six timeframes give24 candidate cells. There is no parameter grid or per-symbol selection. Only the default risk profile can select a candidate. Each year and each cost profile separately requires100 closes, positive marked equity and meanR, PF>=1.20 base/1.05 stress, DD<=20%, ten complete10-trade blocks and MeanR−3.30×block standard error>0. The lower bound is a conservative Gaussian screening approximation, not calibrated proof after all prior research.","",
-"2021-qualified cells are tested unchanged in2022. The final cell must pass both years; it is ranked by the worst stress meanR, then strategy and timeframe. If no cell passes, no holdout strategy is selected and no fallback is created. All predeclared2023 diagnostics are still disclosed. Independent comparison accounts must never be summed into a continuous return.","",
+"Four fixed families × six timeframes give 24 candidate cells. There is no parameter grid or per-symbol selection. Only the default risk profile can select a candidate. Each year and each cost profile separately requires 100 closes, positive marked equity and meanR, PF>=1.20 base/1.05 stress, DD<=20%, ten complete 10-trade blocks and MeanR−3.30×block standard error>0. The lower bound is a conservative Gaussian screening approximation, not calibrated proof after all prior research.","",
+"2021-qualified cells are tested unchanged in 2022. The final cell must pass both years; it is ranked by the worst stress meanR, then strategy and timeframe. If no cell passes, no holdout strategy is selected and no fallback is created. All predeclared 2023 diagnostics are still disclosed. Independent comparison accounts must never be summed into a continuous return.","",
 "| Family | Minutes |2021 pass|2022 pass|Both pass|Worst stress meanR|","|---|---:|---|---|---|---:|"]
 for s in selection["screens"]:lines.append(f"| {s['arm']} | {s['timeframeMinutes']} | {s['screen2021']} | {s['confirmation2022']} | {s['qualified']} | {n(s['worstStressMeanR'])} |")
-lines+=["","Default:0.75% per-trade risk,6% aggregate,8 positions,5% daily-entry pause,20% peak drawdown-entry pause,40% margin budget. Aggressive:1.5%,12%,12 positions,10%,30%,60%. Asset risk scales, class/correlation budgets, minimum contracts and three-day carry reserve remain unchanged. Aggressive results are sensitivity, not selected multipliers.","",
-"## Same-data2023 comparison","",
-"V1 original→V1 ready changes only entry priority; V1 ready→V2 ready changes the signal families with the same readiness priority, execution, costs, contracts, data and risk profile. Net below is marked equity P/L from a fresh hypothetical$200 account for each cell. Closed net is in the CSV; PF excludes unresolved positions.","",
+lines+=["","Default: 0.75% per-trade risk, 6% aggregate, 8 positions, 5% daily-entry pause, 20% peak drawdown-entry pause, 40% margin budget. Aggressive: 1.5%, 12%, 12 positions, 10%, 30%, 60%. Asset risk scales, class/correlation budgets, minimum contracts and three-day carry reserve remain unchanged. Aggressive results are sensitivity, not selected multipliers.","",
+"## Same-data 2023 comparison","",
+"V1 original→V1 ready changes only entry priority; V1 ready→V2 ready changes the signal families with the same readiness priority, execution, costs, contracts, data and risk profile. Net below is marked equity P/L from a fresh hypothetical $200 account for each cell. Closed net is in the CSV; PF excludes unresolved positions.","",
 "| Minutes | Risk | Cost | Engine/priority | Closed | Open | Net$ | PF | Win% | MaxDD% |","|---:|---|---|---|---:|---:|---:|---:|---:|---:|"]
 for c in compare:
  if c["year"]!="2023":continue
@@ -129,15 +142,15 @@ for a in asset:
  lines.append(f"| {a['minutes']} | {a['cost']} | {a['symbol']} | {a['closed']} | {n(a['net'])} | {n(a['gross'])} | {n(a['fees'])} | {n(a['carry'])} | {n(a['slippage'])} | {block} |")
 lines+=["","Zero fills are reported as unvalidated trading performance, not zero risk or proof of profitability. Blocked contracts are not resized upward or made artificially cheaper. Asset/regime details for all three comparison engines and both costs remain in v2_summary.json.","",
 "## Monte Carlo and diagnostic maxima","",
-f"{len(mc)} eligible adaptive/selected runs have2,000 circular10-trade-block paths, seed20261218, with at least100 realized closes. These paths resample observedR and compound nominal risk; they do not reproduce signal selection, actual volume grids, margin, simultaneous positions, equity-entry pauses or unresolved positions. They are sensitivity diagnostics, not forecast probabilities.","",
-"Any highest raw2023 cells below are reported because all outcomes must remain visible. They were identified after the holdout was opened and cannot replace the prelocked selection.","",
+f"{len(mc)} eligible adaptive/selected runs have 2,000 circular 10-trade-block paths, seed 20261218, with at least 100 realized closes. These paths resample observed R and compound nominal risk; they do not reproduce signal selection, actual volume grids, margin, simultaneous positions, equity-entry pauses or unresolved positions. They are sensitivity diagnostics, not forecast probabilities.","",
+"Any highest raw 2023 cells below are reported because all outcomes must remain visible. They were identified after the holdout was opened and cannot replace the prelocked selection.","",
 "| Family | Minutes | Risk | Cost | Closed | Marked net$ | PF | MaxDD% |","|---|---:|---|---|---:|---:|---:|---:|"]
 for r in best:lines.append(f"| {r['arm']} | {r['minutes']} | {r['risk']} | {r['cost']} | {r['closedTrades']} | {n(r['equityPnl'])} | {n(r['profitFactor'])} | {n(r['maximumDrawdownPercent'],2)} |")
 lines+=["","## Evidence limits and artifacts","",
-"No actual account was connected. Broker fills, minimum grids, commissions, swaps, rejections, native tick order, economic news and forward execution remain unvalidated. Loss limits pause new entries; gaps and existing positions can exceed them. There is no80% win-rate claim, profit guarantee or deployment approval.","",
+"No actual account was connected. Broker fills, minimum grids, commissions, swaps, rejections, native tick order, economic news and forward execution remain unvalidated. Loss limits pause new entries; gaps and existing positions can exceed them. There is no 80% win-rate claim, profit guarantee or deployment approval.","",
 "Complete machine-readable outputs: v2_fit_results.json.gz, v2_holdout_results.json.gz, v2_metrics.csv, v2_summary.json, v2_initial_lock.json, v2_selection_lock.json, v2_data_audit.json, v2_run_manifest.json. Failed and zero-trade cells remain included. Old V1 results and source were preserved.","",
 "## Reproduce","",
-"Use the research-v2 README and pinned quote acquisition workflow. Run the C#17-fixture execution sanity check, then --freeze, independent input validation, --fit, --holdout, and this report generator. Never silently overwrite an initial or selection lock. A new dataset/revision requires a new declared experiment.",""]
+"Use the research-v2 README and pinned quote acquisition workflow. Run the C#18-fixture execution sanity check, then --freeze, independent input validation, --fit, --holdout, and this report generator. Never silently overwrite an initial or selection lock. A new dataset/revision requires a new declared experiment.",""]
 (out/"v2_research_report.md").write_text("\n".join(lines)+"\n")
 compressed=[]
 for name in ["v2_fit_results.json","v2_holdout_results.json"]:

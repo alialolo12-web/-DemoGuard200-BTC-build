@@ -160,7 +160,7 @@ namespace cAlgo.Robots
             var ledger = ReadLedger(); RecoverTrades(); LearnClosed(ledger); Save();
             if (Cloud) Print("UAI CLOUD: local state is memory-only; broker history/tokens reconstruct restart state. Demo cloud lifetime is subject to platform limits.");
             Timer.Start(TimeSpan.FromSeconds(2));
-            Print("UAI START version={0} demo=True accountCurrency={1} symbols={2} forexTimeframe=M{3}/H1 entryRisk={4}% portfolioRisk={5}% maxPositions={6} caps={7}/{8} orders={9}",
+            Print("UAI START version={0} demo=True accountCurrency={1} symbols={2} forexSignalMinutes={3} entryRisk={4}% portfolioRisk={5}% maxPositions={6} caps={7}/{8} orders={9}",
                 StrategyVersion, Account.Asset.Name, _contexts.Count, SignalMinutes, EntryRiskPercent, PortfolioRiskPercent, MaxPositions, MaxDaily, MaxWeekly, EnableOrders);
             Print("UAI TIMEFRAMES Forex={0}/{1} Other={2}/{3}", SignalTimeframes.Label(SignalMinutes), SignalTimeframes.Label(SignalTimeframes.HigherMinutes(SignalMinutes)),
                 SignalTimeframes.Label(NonFxSignalMinutes), SignalTimeframes.Label(SignalTimeframes.HigherMinutes(NonFxSignalMinutes)));

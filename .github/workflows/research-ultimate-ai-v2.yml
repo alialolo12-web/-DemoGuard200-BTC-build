@@ -1,0 +1,92 @@
+name: Ultimate AI V2 frozen chronological financial research
+on:
+  push:
+    branches: ['feat/ultimate-ai-demo-v2-20261218']
+    paths: ['.github/workflows/research-ultimate-ai-v2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_USE_MSBUILD_SERVER: '0'
+  DOTNET_GCHeapHardLimit: '0x100000000'
+jobs:
+  frozen-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.428'
+      - name: Recover pinned public quote artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          uai_root=ultimate/UltimateAI/research-v2
+          mkdir -p "$uai_root/data/m1" "$uai_root/data/h1" "$uai_root/artifacts"
+          for uai_pair in m1:usdjpy h1:xauusd h1:xagusd h1:lightcmdusd h1:usa500idxusd h1:aaplususd h1:btcusd h1:ethusd; do
+            IFS=: read -r uai_resolution uai_symbol <<< "$uai_pair"
+            gh run download 50235066015 --repo "$GITHUB_REPOSITORY" --name "uai-v2-$uai_resolution-$uai_symbol" --dir "$uai_root/artifacts/$uai_symbol"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,json,shutil
+          root=Path('ultimate/UltimateAI/research-v2')
+          receipts=[]
+          for folder in sorted((root/'artifacts').iterdir()):
+              resolution='m1' if folder.name=='usdjpy' else 'h1'
+              checksum=next(folder.rglob('SHA256.txt'))
+              expected={}
+              for line in checksum.read_text().splitlines():
+                  digest,name=line.split(None,1);expected[Path(name.strip()).name]=digest
+              for p in folder.rglob('*.csv'):
+                  digest=hashlib.sha256(p.read_bytes()).hexdigest()
+                  assert expected[p.name]==digest,p.name
+                  destination=root/'data'/resolution/p.name
+                  shutil.copy2(p,destination)
+                  receipts.append({'path':str(destination.relative_to(root)),'sha256':digest,'bytes':p.stat().st_size})
+          assert len(receipts)==16
+          (root/'../reports/v2_acquisition_receipts.json').write_text(json.dumps({'run_id':50235066015,'files':receipts},indent=2)+'\n')
+          print('Verified sixteen source CSVs against acquisition checksums.')
+          PY
+      - name: Build the frozen shared-source replay and sanity checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build ultimate/UltimateAI/research-v2/ResearchV2.csproj -c Release -m:1 -p:UseSharedCompilation=false
+          dotnet ultimate/UltimateAI/research-v2/bin/Release/net6.0/ResearchV2.dll --selftest | tee ultimate/UltimateAI/reports/v2_research_sanity.log
+      - name: Freeze source and source data before any new outcomes
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet ultimate/UltimateAI/research-v2/bin/Release/net6.0/ResearchV2.dll --freeze ultimate/UltimateAI/research-v2
+          python3 ultimate/UltimateAI/research-v2/validate_data.py ultimate/UltimateAI/research-v2
+      - name: Screen 2021 and confirm unchanged rules in 2022
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet ultimate/UltimateAI/research-v2/bin/Release/net6.0/ResearchV2.dll --fit ultimate/UltimateAI/research-v2 | tee ultimate/UltimateAI/reports/v2_fit.log
+      - name: Open 2023 only after deterministic selection lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet ultimate/UltimateAI/research-v2/bin/Release/net6.0/ResearchV2.dll --holdout ultimate/UltimateAI/research-v2 | tee ultimate/UltimateAI/reports/v2_holdout.log
+      - name: Preserve every comparison and verify cost accounting
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ultimate/UltimateAI/research-v2/build_report.py ultimate/UltimateAI/research-v2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ultimate-AI-V2-Financial-Evidence
+          path: ultimate/UltimateAI/reports/v2_*
+          if-no-files-found: error
+          retention-days: 90
