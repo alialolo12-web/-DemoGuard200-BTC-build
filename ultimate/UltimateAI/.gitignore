@@ -8,3 +8,7 @@ research/artifacts/
 dist/
 reports/build/
 reports/research_results*.json
+research-v2/data/
+research-v2/artifacts/
+research-v2/cache/
+reports/v2_results*.json

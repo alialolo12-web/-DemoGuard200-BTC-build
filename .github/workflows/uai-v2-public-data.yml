@@ -1,0 +1,45 @@
+name: Ultimate AI V2 frozen public quotes (NO ORDERS)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/ultimate-ai-demo-v2-20261218']
+    paths: ['.github/workflows/uai-v2-public-data.yml']
+permissions:
+  contents: read
+jobs:
+  quotes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {instrument: usdjpy, resolution: m1}
+          - {instrument: xauusd, resolution: h1}
+          - {instrument: xagusd, resolution: h1}
+          - {instrument: lightcmdusd, resolution: h1}
+          - {instrument: usa500idxusd, resolution: h1}
+          - {instrument: aaplususd, resolution: h1}
+          - {instrument: btcusd, resolution: h1}
+          - {instrument: ethusd, resolution: h1}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download paired quote history without evaluating outcomes
+        env:
+          INSTRUMENT: ${{ matrix.instrument }}
+          RESOLUTION: ${{ matrix.resolution }}
+        run: |
+          set -euo pipefail
+          for side in bid ask; do
+            timeout 650 npx --yes dukascopy-node@1.52.0 -i "$INSTRUMENT" -from 2021-01-01 -to 2024-01-01 -t "$RESOLUTION" -p "$side" -f csv -dir data -fn "$INSTRUMENT-$side"
+          done
+          sha256sum data/*.csv > data/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uai-v2-${{ matrix.resolution }}-${{ matrix.instrument }}
+          path: data/
+          if-no-files-found: error
+          retention-days: 90
