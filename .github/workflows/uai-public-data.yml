@@ -1,0 +1,36 @@
+name: Ultimate AI public cross-asset quote data
+on:
+  push:
+    branches: ['feat/ultimate-ai-demo-20261218']
+    paths: ['.github/workflows/uai-public-data.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quotes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        instrument: [xauusd, xagusd, lightcmdusd, usa500idxusd, aaplususd, btcusd, ethusd]
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download public hourly bid and ask quotes
+        env:
+          INSTRUMENT: ${{ matrix.instrument }}
+        run: |
+          set -euo pipefail
+          for side in bid ask; do
+            npx --yes dukascopy-node@1.52.0 -i "$INSTRUMENT" -from 2024-01-01 -to 2026-01-01 -t h1 -p "$side" -f csv -dir data -fn "$INSTRUMENT-$side"
+          done
+          sha256sum data/*.csv > data/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uai-crossasset-${{ matrix.instrument }}
+          path: data/
+          if-no-files-found: error
+          retention-days: 90
