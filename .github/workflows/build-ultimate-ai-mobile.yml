@@ -1,0 +1,54 @@
+name: Ultimate AI V2 mobile import compatibility package
+on:
+  push:
+    branches: ['fix/ultimate-ai-v2-mobile-import']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.428'
+      - name: Verify unchanged production runtime
+        run: dotnet run --project ultimate/UltimateAI/runtime-sim/RuntimeSim.csproj -c Release
+      - name: Repackage using SDK with source and independent cBot identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=Ultimate_AI_V2_Mobile_DEMO
+          base=ultimate/UltimateAI
+          stage="$RUNNER_TEMP/$name"
+          mkdir -p "$stage" out
+          for f in Core.cs ExecutionState.cs StrategiesV2.cs ExecutionPlanning.cs EvidenceExport.cs Runtime.cs; do
+            cp "$base/$f" "$stage/$f"
+          done
+          sed -i "s/Ultimate_AI_Trading_Robot_DEMO/$name/g" "$stage/Runtime.cs"
+          sed -e "s/Ultimate_AI_Trading_Robot_DEMO/$name/g" -e 's/<IncludeSource>false/<IncludeSource>true/' "$base/Ultimate_AI_Trading_Robot_DEMO.csproj" > "$stage/$name.csproj"
+          dotnet build "$stage/$name.csproj" -c Release -m:1 -p:AlgoPublish=false
+          test -s "$stage/bin/Release/net6.0/$name.algo"
+          cp "$stage/bin/Release/net6.0/$name.algo" out/
+          cp "$stage/bin/Release/net6.0/ultimate.algo.metadata" out/
+          python3 - <<'PY'
+          import json, pathlib
+          x=json.loads(pathlib.Path("out/ultimate.algo.metadata").read_text(encoding="utf-8-sig"))
+          assert len(x)==1
+          assert x[0]["TypeName"]=="cAlgo.Robots.Ultimate_AI_V2_Mobile_DEMO"
+          assert "Robot" in x[0]["Flags"]
+          p={p["PropertyName"]:p["DefaultValue"] for p in x[0]["Parameters"]}
+          assert p["EnableOrders"] is True and p["MaxSymbols"]==96
+          print("SDK metadata: one cBot, independent identity, unchanged V2 defaults")
+          PY
+          cp "$base"/presets/*.cbotset out/
+          sha256sum out/*.algo | tee out/SHA256.txt
+          printf '%s\n' 'V2 mobile import candidate: source included, independent robot name, same trading engine. Installation on Android is unverified. DEMO only.' > out/README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate-AI-V2-Mobile-DEMO
+          path: out/
+          if-no-files-found: error
+          retention-days: 90
