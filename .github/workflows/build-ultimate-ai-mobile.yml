@@ -22,7 +22,7 @@ jobs:
           set -euo pipefail
           name=Ultimate_AI_V2_Mobile_DEMO
           base=ultimate/UltimateAI
-          stage="$RUNNER_TEMP/$name"
+          stage="$RUNNER_TEMP/$name/project"
           mkdir -p "$stage" out
           for f in Core.cs ExecutionState.cs StrategiesV2.cs ExecutionPlanning.cs EvidenceExport.cs Runtime.cs; do
             cp "$base/$f" "$stage/$f"
@@ -32,7 +32,9 @@ jobs:
           dotnet build "$stage/$name.csproj" -c Release -m:1 -p:AlgoPublish=false
           test -s "$stage/bin/Release/net6.0/$name.algo"
           cp "$stage/bin/Release/net6.0/$name.algo" out/
-          cp "$stage/bin/Release/net6.0/ultimate.algo.metadata" out/
+          metadata="$(find "$stage/bin/Release/net6.0" -maxdepth 1 -name '*.algo.metadata' -print -quit)"
+          test -n "$metadata"
+          cp "$metadata" out/ultimate.algo.metadata
           python3 - <<'PY'
           import json, pathlib
           x=json.loads(pathlib.Path("out/ultimate.algo.metadata").read_text(encoding="utf-8-sig"))
