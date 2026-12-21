@@ -48,8 +48,8 @@ namespace cAlgo.Robots.UltimateAI
     }
     public static class AssetClassifier
     {
-        private static readonly HashSet<string> Fiat = new HashSet<string>("USD EUR GBP JPY CHF CAD AUD NZD SEK NOK DKK SGD HKD ZAR MXN PLN CZK HUF TRY CNH CNY".Split(' '), StringComparer.OrdinalIgnoreCase);
-        private static readonly HashSet<string> Crypto = new HashSet<string>("BTC XBT ETH SOL XRP ADA LTC BCH DOGE DOT AVAX LINK BNB UNI XLM EOS ETC".Split(' '), StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> Fiat = new HashSet<string>("USD EUR GBP JPY CHF CAD AUD NZD SEK NOK DKK SGD HKD ZAR MXN PLN CZK HUF TRY CNH CNY AED SAR QAR KWD BHD OMR INR BRL KRW THB IDR MYR PHP TWD RUB ILS RON CLP COP PEN ARS VND".Split(' '), StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> Crypto = new HashSet<string>("BTC XBT ETH SOL XRP ADA LTC BCH DOGE DOT AVAX LINK BNB UNI XLM EOS ETC TRX TON SUI APT NEAR ATOM HBAR ALGO XMR ZEC DASH FIL ICP AAVE MKR SKY POL MATIC ARB OP STX IMX INJ TIA SEI RUNE FTM S SONIC SHIB PEPE WIF BONK FLOKI BOME PENGU BRETT DOGS NOT 1INCH COMP CRV SNX LDO JUP PYTH DYDX GRT FET ASI RENDER RNDR TAO WLD ENA ONDO KAS KAVA EGLD VET THETA GALA SAND MANA AXS CHZ BAT ZRX ENS QNT LRC ZIL NEO IOTA MIOTA NKN QTUM ZK STRK JTO BSV XTZ XDC KSM MINA ROSE CFX CAKE CRO OKB HYPE BGB BTT HOT CELR OSMO AERO ATH FARTCOIN VIRTUAL USDT USDC DAI FDUSD TUSD USDE PYUSD EURC".Split(' '), StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> Metals = new HashSet<string>("XAU XAG XPT XPD GOLD SILVER PLATINUM PALLADIUM".Split(' '), StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> Energy = new HashSet<string>("WTI BRENT XTI XBR XNG USOIL UKOIL NATGAS NGAS NATURALGAS CRUDEOIL".Split(' '), StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> Indices = new HashSet<string>("US500 SPX500 SP500 SPX USTEC US100 NAS100 NASDAQ100 NDX US30 DJ30 DJI GER40 DE40 DAX40 DAX GER30 DE30 UK100 FTSE100 FRA40 F40 CAC40 EU50 STOXX50 JP225 JPN225 NIKKEI225 HK50 HSI AUS200 AU200 ESP35 ES35 IT40 CH20".Split(' '), StringComparer.OrdinalIgnoreCase);
@@ -61,12 +61,27 @@ namespace cAlgo.Robots.UltimateAI
             if (overrides != null && overrides.TryGetValue(symbol ?? "", out var selected)) return selected;
             var b = (baseAsset ?? "").ToUpperInvariant(); var q = (quoteAsset ?? "").ToUpperInvariant(); var s = (symbol ?? "").ToUpperInvariant();
             if (Fiat.Contains(b) && Fiat.Contains(q) && b != q) return AssetKind.Forex;
-            if (Crypto.Contains(b) && (Fiat.Contains(q) || q == "USDT" || q == "USDC")) return AssetKind.Crypto;
+            if (b != q && Crypto.Contains(b) && (Fiat.Contains(q) || Crypto.Contains(q))) return AssetKind.Crypto;
             if (Metals.Contains(b) && Fiat.Contains(q)) return AssetKind.Metal;
             if (Energy.Contains(b) || Energy.Contains(s)) return AssetKind.Energy;
             if (Indices.Contains(b) || Indices.Contains(s)) return AssetKind.Index;
             if ((Equities.Contains(b) || Equities.Contains(s)) && Fiat.Contains(q)) return AssetKind.Equity;
             return AssetKind.Unknown;
+        }
+        // Broker descriptions can establish new cryptocurrency listings without treating
+        // every unknown USD CFD or stock ticker as a cryptocurrency.
+        public static AssetKind ClassifyBroker(string symbol, string baseAsset, string quoteAsset, string description,
+            IReadOnlyDictionary<string, AssetKind> overrides = null)
+        {
+            var classified = Classify(symbol, baseAsset, quoteAsset, overrides);
+            if (classified != AssetKind.Unknown) return classified;
+            var b = (baseAsset ?? "").Trim().ToUpperInvariant();
+            var q = (quoteAsset ?? "").Trim().ToUpperInvariant();
+            var d = (description ?? "").ToUpperInvariant();
+            bool explicitCrypto = d.Contains("CRYPTOCURRENCY") || d.Contains("CRYPTO CURRENCY") ||
+                d.Contains("CRYPTO CFD") || d.Contains("CRYPTO ASSET") || d.Contains("DIGITAL CURRENCY") || d.Contains("DIGITAL ASSET CFD");
+            return explicitCrypto && b.Length > 0 && b != q && !Fiat.Contains(b) &&
+                (Fiat.Contains(q) || Crypto.Contains(q)) ? AssetKind.Crypto : AssetKind.Unknown;
         }
         public static Dictionary<string, AssetKind> ParseOverrides(string text)
         {
