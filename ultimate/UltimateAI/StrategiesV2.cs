@@ -238,7 +238,7 @@ namespace cAlgo.Robots.UltimateAI
             if(now-(fast[n].Time+fp)>fp||now-(higher[h].Time+hp)>hp||fast[n].Time-fast[n-1].Time!=fp)return result;
             double a=Atr(fast,n,20),longA=Atr(fast,n-1,80),ha=Atr(higher,h,20),p=fast[n].Close;
             if(!new[]{a,longA,ha}.All(MathEx.Positive)||a/p>AssetProfile.For(kind).MaxAtrFraction||
-                a>2.5*longA||fast[n].High-fast[n].Low>4*longA)return result;
+                a>2.5*longA||Math.Max(fast[n].High-fast[n].Low,Math.Max(Math.Abs(fast[n].High-fast[n-1].Close),Math.Abs(fast[n].Low-fast[n-1].Close)))>4*longA)return result;
             if(spread>AssetProfile.For(kind).MaxSpreadAtr*a)
             {if(result.Count==0)reason="SPREAD_TO_VOLATILITY";return result;}
             double range=fast[n].High-fast[n].Low,body=p-fast[n].Open;
