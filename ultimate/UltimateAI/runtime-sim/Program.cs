@@ -28,7 +28,7 @@ internal static partial class Program
         if (h != null) foreach (string log in h.Logs.TakeLast(35)) Console.WriteLine(log);
         throw new Exception("FAILED: " + label);
     }
-    private static Harness Make(string name = "BTCUSD", bool aggressive = false, int? nonFxMinutes = 15)
+    private static Harness Make(string name = "BTCUSD", bool aggressive = false, int? nonFxMinutes = 15, bool v3 = false)
     {
         var h = new Harness();
         foreach (var p in typeof(Ultimate_AI_Trading_Robot_DEMO).GetProperties())
@@ -38,7 +38,14 @@ internal static partial class Program
         }
         // Preserve earlier M15/H1 regression fixtures explicitly. null exercises
         // the actual production default for non-FX assets (currently H1/H4).
-        h.UseLegacyStrategies = true; // Explicit V1 regression baseline, not V2 strategy evidence.
+        h.UseLegacyStrategies = !v3;
+        if(!v3)
+        {
+            h.EnableV3Exploration=false; h.MaxSymbols=96; h.NonFxSignalMinutes=60;
+            h.EntryRiskPercent=.75; h.PortfolioRiskPercent=6; h.ClassRiskPercent=4;
+            h.CorrelationRiskPercent=3; h.DailyLossPercent=5; h.MaxDrawdownPercent=20;
+            h.MaxMarginPercent=40; h.MaxPositions=8;
+        } // Historical V1/V2 fixtures retain their exact former defaults.
         if (nonFxMinutes.HasValue) h.NonFxSignalMinutes = nonFxMinutes.Value;
         h.Server.Time = Begin;
         double start = 50000, step = 10, tick = .1, pip = 1, min = .001, max = 10, unitStep = .001, margin = 1000, lot = 1;
@@ -195,6 +202,7 @@ internal static partial class Program
             "unclosed H1/H4 data cannot change actual runtime direction, sizing, protection or signal identity");
 
         ExecutionV2Checks();
+        ExecutionV3Checks();
         Console.WriteLine("Actual Runtime.cs API simulation: " + _checks + " checks passed; production runtime compile-linked, synthetic API and account only, ZERO actual broker trades. V1 baseline fixtures explicitly select legacy strategy.");
     }
 }
