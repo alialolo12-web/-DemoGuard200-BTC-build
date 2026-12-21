@@ -164,7 +164,7 @@ namespace cAlgo.API.Internals
     public sealed class MarketHours { public bool Open { get; set; } = true; public bool IsOpened() => Open; }
     public sealed class Symbol
     {
-        public string Name { get; set; } public Asset BaseAsset { get; set; } public Asset QuoteAsset { get; set; } = new Asset("USD");
+        public string Name { get; set; } public string Description { get; set; } = ""; public Asset BaseAsset { get; set; } public Asset QuoteAsset { get; set; } = new Asset("USD");
         public bool IsTradingEnabled { get; set; } = true; public SymbolTradingMode TradingMode { get; set; } = SymbolTradingMode.FullAccess;
         public FuturesSettings FuturesSettings { get; set; } public MarketHours MarketHours { get; } = new MarketHours();
         public double TickSize { get; set; } public double PipSize { get; set; } public double TickValue { get; set; } public double LotSize { get; set; }
