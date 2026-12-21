@@ -1,7 +1,7 @@
-name: Ultimate AI V2 mobile import compatibility package
+name: Ultimate AI V3 aggressive DEMO multi-asset mobile package
 on:
   push:
-    branches: ['fix/ultimate-ai-v2-mobile-import']
+    branches: ['fix/ultimate-ai-v3-demo-exploration-20261221']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,13 +14,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '6.0.428'
-      - name: Verify unchanged production runtime
-        run: dotnet run --project ultimate/UltimateAI/runtime-sim/RuntimeSim.csproj -c Release
+      - name: Verify V1/V2 regressions and V3 production execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          for p in execution-tests/Tests.csproj review-tests/ReviewTests.csproj strategy-tests/StrategyTests.csproj runtime-sim/RuntimeSim.csproj; do
+            dotnet run --project "ultimate/UltimateAI/$p" -c Release
+          done
       - name: Repackage using SDK with source and independent cBot identity
         shell: bash
         run: |
           set -euo pipefail
-          name=Ultimate_AI_V2_Mobile_DEMO
+          name=Ultimate_AI_V3_Mobile_DEMO
           base=ultimate/UltimateAI
           stage="$RUNNER_TEMP/$name/project"
           mkdir -p "$stage" out
@@ -39,18 +44,20 @@ jobs:
           import json, pathlib
           x=json.loads(pathlib.Path("out/ultimate.algo.metadata").read_text(encoding="utf-8-sig"))
           assert len(x)==1
-          assert x[0]["TypeName"]=="cAlgo.Robots.Ultimate_AI_V2_Mobile_DEMO"
+          assert x[0]["TypeName"]=="cAlgo.Robots.Ultimate_AI_V3_Mobile_DEMO"
           assert "Robot" in x[0]["Flags"]
           p={p["PropertyName"]:p["DefaultValue"] for p in x[0]["Parameters"]}
-          assert p["EnableOrders"] is True and p["MaxSymbols"]==96
-          print("SDK metadata: one cBot, independent identity, unchanged V2 defaults")
+          assert p["EnableOrders"] is True and p["MaxSymbols"]==500
+          assert p["EnableV3Exploration"] is True and p["EntryRiskPercent"]==3 and p["PortfolioRiskPercent"]==18
+          assert p["NonFxSignalMinutes"]==15 and p["DailyGoalUsd"]==50 and p["MaxPositions"]==12
+          print("SDK metadata: V3 DEMO cBot, 500 symbol discovery, high-risk experimental defaults and report-only USD goal")
           PY
-          cp "$base"/presets/*.cbotset out/
+          cp "$base"/presets/Ultimate_AI_V3_DEMO.cbotset out/
           sha256sum out/*.algo | tee out/SHA256.txt
-          printf '%s\n' 'V2 mobile import candidate: source included, independent robot name, same trading engine. Installation on Android is unverified. DEMO only.' > out/README.txt
+          printf '%s\n' 'V3 aggressive exploratory DEMO candidate; source included for mobile import. Broad broker-recognized crypto and FX discovery with staged loading, two new closed-bar hypotheses, $50 daily net goal is report-only, no forced trading. No native broker fill or profitability proof.' > out/README.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Ultimate-AI-V2-Mobile-DEMO
+          name: Ultimate-AI-V3-Mobile-DEMO
           path: out/
           if-no-files-found: error
           retention-days: 90
