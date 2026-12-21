@@ -173,4 +173,69 @@ internal static partial class Program
             "local writer uses relative algorithm subdirectory and append-only JSONL records");
         Console.WriteLine("Execution V2 targeted checks: " + (_checks - startChecks) + " passed; synthetic execution and serialization only.");
     }
+    private static void ExecutionV3Checks()
+    {
+        int beginChecks=_checks;
+        var btc=Make("BTCUSD",false,null,true);
+        Check(btc.EnableV3Exploration&&!btc.UseLegacyStrategies&&btc.MaxSymbols==500&&
+            btc.EntryRiskPercent==3&&btc.PortfolioRiskPercent==18&&btc.MaxPositions==12&&
+            btc.SignalMinutes==15&&btc.NonFxSignalMinutes==15&&btc.DailyGoalUsd==50,
+            "V3 production metadata uses the requested aggressive DEMO and reporting defaults");
+        var bs=btc.Symbols.GetSymbol("BTCUSD");
+        bs.Ask=bs.Bid+5; // Synthetic 0.147 ATR spread: old 0.12 gate rejected it.
+        btc.StartRuntime(); btc.Pulse(Begin.AddSeconds(16));
+        CheckSent(btc,"V3 BTC momentum with moderately larger spread");
+        Check(btc.Submissions.Single().Comment.Contains("|V3_TREND_CONTINUATION|"),
+            "V3 new hypothesis actually reached the only protected order call",btc);
+        Check(btc.Logs.Any(x=>x.Contains("goalUSD=50.00")&&x.Contains("reportOnly=True")),
+            "daily net USD target reported without controlling entries");
+        btc.Pulse(Begin.AddSeconds(18));
+        Check(btc.Submissions.Count==1,"V3 timer does not duplicate a filled signal");
+        foreach(var coin in new[]{"ETH","XRP","SOL","DOGE","ADA","AVAX","LINK","SHIB","SUI","TON","NEAR","PEPE","UNKNOWN_NEW_TOKEN"})
+        {
+            string name=coin+"USD";
+            var h=Make(name,false,null,true);
+            var symbol=h.Symbols.GetSymbol(name);
+            symbol.BaseAsset=new Asset(coin);
+            symbol.Description=coin=="UNKNOWN_NEW_TOKEN"?"Broker cryptocurrency CFD":"";
+            h.StartRuntime();h.Pulse(Begin.AddSeconds(16));
+            CheckSent(h,"V3 discovered crypto "+coin);
+            Check(h.Logs.Any(x=>x.Contains("UAI CONTRACT symbol="+name+" class=Crypto")),"correct crypto contract class "+coin,h);
+        }
+        var fx=Make("EURUSD",false,null,true);fx.StartRuntime();fx.Pulse(Begin.AddSeconds(16));
+        CheckSent(fx,"V3 EURUSD using same production cost and protection pipeline");
+        var universe=Make("BTCUSD",false,null,true);
+        foreach(var coin in new[]{"ETH","XRP","SOL","DOGE","ADA","AVAX","LINK","SHIB","SUI","TON"})
+        {
+            var other=Make(coin+"USD",false,null,true);other.Symbols.GetSymbol(coin+"USD").BaseAsset=new Asset(coin);
+            foreach(var p in other.Symbols.Values)universe.Symbols.Values[p.Key]=p.Value;
+            foreach(var p in other.MarketData.Values)universe.MarketData.Values[p.Key]=p.Value;
+        }
+        universe.StartRuntime();
+        var contexts=(IDictionary)typeof(Ultimate_AI_Trading_Robot_DEMO).GetField("_contexts",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(universe);
+        Check(contexts.Count==8&&universe.Logs.Any(x=>x.Contains("cryptoSelected=11/11")&&x.Contains("pending=3")),
+            "V3 selects entire recognized crypto universe and loads a bounded first batch",universe);
+        universe.Pulse(Begin.AddSeconds(16));
+        Check(contexts.Count==11,"V3 loads deferred crypto symbols without restricting discovery to BTC",universe);
+        Check(universe.Submissions.Count>0&&universe.Submissions.Count<=universe.MaxPositions,"portfolio limits apply across the broader universe",universe);
+        var flat=Make("BTCUSD",false,null,true);
+        foreach(var bars in flat.MarketData.Values.Values)
+            for(int i=0;i<bars.Count;i++){bars.OpenPrices[i]=bars.ClosePrices[i]=50000;bars.HighPrices[i]=50010;bars.LowPrices[i]=49990;}
+        var fs=flat.Symbols.GetSymbol("BTCUSD");fs.Bid=50000;fs.Ask=50000.1;
+        flat.StartRuntime();flat.Pulse(Begin.AddSeconds(16));
+        Check(flat.Submissions.Count==0,"flat artificial market cannot manufacture trades",flat);
+        var wide=Make("BTCUSD",false,null,true);var ws=wide.Symbols.GetSymbol("BTCUSD");ws.Ask=ws.Bid+100;
+        wide.StartRuntime();wide.Pulse(Begin.AddSeconds(16));
+        Check(wide.Submissions.Count==0&&wide.Logs.Any(x=>x.Contains("SPREAD_TO_VOLATILITY")||x.Contains("scan=SPREAD_TO_VOLATILITY")),
+            "V3 still rejects uneconomic excessive spreads",wide);
+        var closedMarket=Make("BTCUSD",false,null,true);closedMarket.Symbols.GetSymbol("BTCUSD").MarketHours.Open=false;
+        closedMarket.StartRuntime();closedMarket.Pulse(Begin.AddSeconds(16));
+        Check(closedMarket.Submissions.Count==0,"V3 respects actual broker market closure",closedMarket);
+        var live=Make("BTCUSD",false,null,true);live.Account.IsLive=true;live.StartRuntime();live.Pulse(Begin.AddSeconds(16));
+        Check(live.Stopped&&live.Submissions.Count==0,"V3 high-risk profile remains impossible on live account",live);
+        Check(AssetClassifier.ClassifyBroker("UNKNOWNUSD","UNKNOWN","USD","Ordinary CFD")==AssetKind.Unknown,
+            "unknown USD instrument is not automatically called cryptocurrency");
+        Check(AssetClassifier.Classify("ETHBTC","ETH","BTC")==AssetKind.Crypto,"crypto cross pairs supported");
+        Console.WriteLine("V3 exploration runtime checks: "+(_checks-beginChecks)+" passed; synthetic execution only.");
+    }
 }
