@@ -193,4 +193,87 @@ namespace cAlgo.Robots.UltimateAI
             return result.OrderByDescending(x => x.Score).ThenBy(x => x.Strategy, StringComparer.Ordinal).ThenBy(x => x.Direction).ToArray();
         }
     }
+    // New DEMO-only exploratory hypotheses. The frozen V2 research rules above
+    // remain untouched. No profitability claim; all candidates must pass OrderPlanner.
+    public static class StrategiesV3
+    {
+        public const string Version = "UAI-3.0-demo-exploration";
+        public const string Trend = "V3_TREND_CONTINUATION", Range = "V3_RANGE_RECLAIM";
+        public static readonly string[] Strategies = StrategiesV2.Strategies.Concat(new[] { Trend, Range }).ToArray();
+        private static double Mean(IReadOnlyList<MarketBar> b, int end, int len)
+        { double sum = 0; for (int i = end-len+1; i <= end; i++) sum += b[i].Close; return sum/len; }
+        private static double Atr(IReadOnlyList<MarketBar> b, int end, int len)
+        {
+            double sum=0;
+            for(int i=end-len+1;i<=end;i++) sum+=Math.Max(b[i].High-b[i].Low,
+                Math.Max(Math.Abs(b[i].High-b[i-1].Close),Math.Abs(b[i].Low-b[i-1].Close)));
+            return sum/len;
+        }
+        private static bool Series(IReadOnlyList<MarketBar> b, DateTime now, TimeSpan period, int count)
+        {
+            if(b==null||b.Count<count||period<=TimeSpan.Zero)return false;
+            for(int i=0;i<b.Count;i++)if(!b[i].Valid||b[i].Time.Ticks>now.Ticks-period.Ticks||
+                (i>0&&b[i].Time<=b[i-1].Time))return false;
+            return true;
+        }
+        public static bool SpreadAllows(AssetKind kind, Candidate s, double spread)
+        {
+            if(s==null||!MathEx.Finite(spread)||spread<0||!MathEx.Positive(s.Atr)||
+                spread>AssetProfile.For(kind).MaxSpreadAtr*s.Atr)return false;
+            if(s.Strategy==Trend||s.Strategy==Range)
+                return MathEx.Positive(s.StopDistance)&&MathEx.Positive(s.TargetDistance)&&s.StopDistance>=6*spread&&s.TargetDistance>=12*spread;
+            return true;
+        }
+        public static IReadOnlyList<Candidate> Evaluate(IReadOnlyList<MarketBar> fast,IReadOnlyList<MarketBar> higher,
+            AssetKind kind,DateTime now,TimeSpan fp,TimeSpan hp,double spread,out string reason)
+        {
+            var old=StrategiesV2.Evaluate(fast,higher,kind,now,fp,hp,spread,out var v2Reason);
+            var result=old.ToList();reason=v2Reason;
+            if(now.Kind==DateTimeKind.Local||!Enum.IsDefined(typeof(AssetKind),kind)||kind==AssetKind.Unknown||
+                !MathEx.Finite(spread)||spread<0||fp<=TimeSpan.Zero||hp<=fp||hp>TimeSpan.FromDays(1)||
+                fp.Ticks%TimeSpan.TicksPerMinute!=0||hp.Ticks%fp.Ticks!=0||
+                !StrategiesV2.SupportedFastMinutes.Contains((int)fp.TotalMinutes))return result;
+            if(!Series(fast,now,fp,StrategiesV2.FastWarmup)||!Series(higher,now,hp,StrategiesV2.HigherWarmup))return result;
+            int n=fast.Count-1,h=higher.Count-1;
+            if(now-(fast[n].Time+fp)>fp||now-(higher[h].Time+hp)>hp||fast[n].Time-fast[n-1].Time!=fp)return result;
+            double a=Atr(fast,n,20),longA=Atr(fast,n-1,80),ha=Atr(higher,h,20),p=fast[n].Close;
+            if(!new[]{a,longA,ha}.All(MathEx.Positive)||a/p>AssetProfile.For(kind).MaxAtrFraction||
+                a>2.5*longA||fast[n].High-fast[n].Low>4*longA)return result;
+            if(spread>AssetProfile.For(kind).MaxSpreadAtr*a)
+            {if(result.Count==0)reason="SPREAD_TO_VOLATILITY";return result;}
+            double range=fast[n].High-fast[n].Low,body=p-fast[n].Open;
+            if(!MathEx.Positive(range)){if(result.Count==0)reason="NO_QUALIFIED_PATTERN";return result;}
+            double m12=Mean(fast,n,12),m36=Mean(fast,n,36),hm16=Mean(higher,h,16),hm48=Mean(higher,h,48),
+                slope=hm16-Mean(higher,h-4,16);
+            double high=Enumerable.Range(n-20,20).Max(i=>fast[i].High),low=Enumerable.Range(n-20,20).Min(i=>fast[i].Low);
+            double width=high-low,mid=(high+low)/2;
+            void Add(string strategy,string regime,int d,double stop,double target,double score)
+            {
+                if(!MathEx.Positive(stop)||!MathEx.Positive(target)||stop>3*a||target<1.5*stop||target>3*stop)return;
+                var c=new Candidate{Strategy=strategy,Regime=regime,Direction=d,SignalTime=MathEx.Utc(fast[n].Time+fp),
+                    ReferencePrice=p,StopDistance=stop,TargetDistance=target,Atr=a,Score=score};
+                if(SpreadAllows(kind,c,spread))result.Add(c);
+            }
+            foreach(int d in new[]{1,-1})
+            {
+                double location=d>0?(p-fast[n].Low)/range:(fast[n].High-p)/range;
+                // Aligned closed-bar momentum, not an unconditional direction bet.
+                if(d*(hm16-hm48)>=.15*ha&&d*slope>.03*ha&&d*(m12-m36)>=.12*a&&
+                    d*(p-m12)>=0&&d*(p-m12)<=2.2*a&&d*(p-fast[n-1].Close)>=.08*a&&
+                    d*(p-fast[n-4].Close)>=.20*a&&d*body>=.10*a&&location>=.55)
+                    Add(Trend,"V3_ALIGNED_MOMENTUM",d,1.3*a,2.6*a,.66);
+                double breach=d>0?low-fast[n].Low:fast[n].High-high;
+                double reclaim=d>0?p-low:high-p;
+                if(Math.Abs(hm16-hm48)<=.65*ha&&width>=3.5*a&&width<=16*a&&
+                    breach>=.05*a&&reclaim>=.12*a&&reclaim<=.35*width&&d*body>=.08*a&&location>=.55)
+                {
+                    double extreme=d>0?fast[n].Low:fast[n].High;
+                    double stop=Math.Max(1.1*a,d*(p-extreme)+.2*a),target=d*(mid-p);
+                    Add(Range,"V3_RANGE_REJECTION",d,stop,target,.60);
+                }
+            }
+            reason=result.Count>0?"CANDIDATE":"NO_QUALIFIED_PATTERN";
+            return result.OrderByDescending(x=>x.Score).ThenBy(x=>x.Strategy,StringComparer.Ordinal).ThenBy(x=>x.Direction).ToArray();
+        }
+    }
 }
