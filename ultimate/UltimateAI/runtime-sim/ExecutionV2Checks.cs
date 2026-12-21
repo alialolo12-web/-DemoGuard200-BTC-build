@@ -225,7 +225,7 @@ internal static partial class Program
         flat.StartRuntime();flat.Pulse(Begin.AddSeconds(16));
         Check(flat.Submissions.Count==0,"flat artificial market cannot manufacture trades",flat);
         var wide=Make("BTCUSD",false,null,true);var ws=wide.Symbols.GetSymbol("BTCUSD");ws.Ask=ws.Bid+100;
-        wide.StartRuntime();wide.Pulse(Begin.AddSeconds(16));
+        wide.StartRuntime();wide.Pulse(Begin.AddSeconds(16));wide.Pulse(Begin.AddSeconds(62));
         Check(wide.Submissions.Count==0&&wide.Logs.Any(x=>x.Contains("SPREAD_TO_VOLATILITY")||x.Contains("scan=SPREAD_TO_VOLATILITY")),
             "V3 still rejects uneconomic excessive spreads",wide);
         var closedMarket=Make("BTCUSD",false,null,true);closedMarket.Symbols.GetSymbol("BTCUSD").MarketHours.Open=false;
