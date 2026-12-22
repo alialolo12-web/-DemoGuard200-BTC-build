@@ -284,6 +284,39 @@ namespace cAlgo.Robots.UltimateAI
             r.Accepted = true; r.Reason = "READY"; return r;
         }
     }
+    // V4 profit protection uses broker-observed net money, not the original
+    // TP target. A stop is tightened on the broker price grid only.
+    public static class ProfitLockPolicy
+    {
+        public static double Activation(double initialRisk, double minimumNet, double riskFraction)
+        {
+            if(!MathEx.Positive(minimumNet)||!MathEx.Finite(initialRisk)||initialRisk<0||
+                !MathEx.Finite(riskFraction)||riskFraction<0)return double.NaN;
+            return Math.Max(minimumNet,initialRisk*riskFraction);
+        }
+        public static double Floor(double peak,double retainedFraction)
+        {
+            if(!MathEx.Finite(peak)||peak<0||!MathEx.Positive(retainedFraction)||retainedFraction>=1)return double.NaN;
+            return peak*retainedFraction;
+        }
+        public static bool TryStop(int direction,double market,double currentAdjustedNet,double floor,
+            double moneyPerPrice,double tick,double minimumDistance,double oldStop,double takeProfit,
+            out double newStop,out double estimatedNetAtStop)
+        {
+            newStop=estimatedNetAtStop=0;
+            if((direction!=1&&direction!=-1)||!new[]{market,floor,moneyPerPrice,tick,oldStop,takeProfit}.All(MathEx.Positive)||
+                !MathEx.Finite(currentAdjustedNet)||currentAdjustedNet<=floor||
+                !MathEx.Finite(minimumDistance)||minimumDistance<0)return false;
+            double distance=Math.Max((currentAdjustedNet-floor)/moneyPerPrice,minimumDistance+tick);
+            double raw=market-direction*distance;
+            double rounded=direction>0?MathEx.Down(raw,tick):MathEx.Up(raw,tick);
+            if(!MathEx.Positive(rounded)||direction*(rounded-oldStop)<tick*.5||
+                direction*(market-rounded)<Math.Max(minimumDistance,tick)||direction*(takeProfit-rounded)<tick*.5)return false;
+            double estimate=currentAdjustedNet-direction*(market-rounded)*moneyPerPrice;
+            if(!MathEx.Positive(estimate))return false;
+            newStop=rounded;estimatedNetAtStop=estimate;return true;
+        }
+    }
     public sealed class ArmPerformance
     {
         public string Key { get; set; } = ""; public int Count { get; set; } public double SumR { get; set; } public double SumSquaredR { get; set; }
