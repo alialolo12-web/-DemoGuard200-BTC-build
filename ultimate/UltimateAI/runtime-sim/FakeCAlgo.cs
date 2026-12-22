@@ -19,6 +19,7 @@ namespace cAlgo.API
     public enum EnvironmentType { Desktop, Cloud, CLI }
     public sealed class FakeApplication { public EnvironmentType EnvironmentType { get; set; } = EnvironmentType.Desktop; }
     public enum TradeType { Buy, Sell }
+    public enum ProtectionType { Absolute, Relative }
     public enum RoundingMode { Down, Up, ToNearest }
     public enum LocalStorageScope { Instance, Type, Device }
     public enum SymbolTradingMode { FullAccess, CloseOnly, Disabled }
@@ -125,6 +126,7 @@ namespace cAlgo.API
         public List<AccountTransaction> Transactions { get; set; } = new List<AccountTransaction>(); public RunningMode RunningMode { get; set; } = RunningMode.RealTime;
         public bool Stopped { get; private set; } public List<string> Logs { get; } = new List<string>();
         public List<SubmittedOrder> Submissions { get; } = new List<SubmittedOrder>(); public int CloseCalls { get; private set; }
+        public int ModifyCalls { get; private set; } public bool RejectNextModify { get; set; }
         public ErrorCode? NextError { get; set; } public bool NextMissingStop { get; set; } public double FavorablePriceImprovement { get; set; }
         public bool DeferPositionVisibility { get; set; } public List<Position> DelayedPositions { get; } = new List<Position>();
         private int _nextId = 1000;
@@ -143,6 +145,13 @@ namespace cAlgo.API
                 TakeProfit = fill + (side == TradeType.Buy ? 1 : -1) * targetPips * s.PipSize, EntryTime = Server.Time, Margin = s.GetEstimatedMargin(side, units) };
             if (DeferPositionVisibility) DelayedPositions.Add(p); else Positions.Add(p);
             Account.Margin += p.Margin; return new TradeResult { IsSuccessful = true, Position = p };
+        }
+        public TradeResult ModifyPosition(Position p,double? stopLoss,double? takeProfit,ProtectionType? protectionType)
+        {
+            ModifyCalls++;
+            if(RejectNextModify){RejectNextModify=false;return new TradeResult{IsSuccessful=false,Error=ErrorCode.InvalidStopLossTakeProfit};}
+            if(protectionType!=ProtectionType.Absolute||!Positions.Contains(p))return new TradeResult{IsSuccessful=false,Error=ErrorCode.InvalidRequest};
+            p.StopLoss=stopLoss;p.TakeProfit=takeProfit;return new TradeResult{IsSuccessful=true,Position=p};
         }
         public TradeResult ClosePosition(Position p)
         { CloseCalls++; CloseAsBroker(p, PositionCloseReason.Closed, p.NetProfit); return new TradeResult { IsSuccessful = true, Position = p }; }
