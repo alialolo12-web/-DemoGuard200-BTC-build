@@ -238,4 +238,75 @@ internal static partial class Program
         Check(AssetClassifier.Classify("ETHBTC","ETH","BTC")==AssetKind.Crypto,"crypto cross pairs supported");
         Console.WriteLine("V3 exploration runtime checks: "+(_checks-beginChecks)+" passed; synthetic execution only.");
     }
+    private static void ProfitLockV4Checks()
+    {
+        int start=_checks;
+        Check(ProfitLockPolicy.Activation(6,.5,.35)==6*.35,"activation uses original monetary risk");
+        Check(ProfitLockPolicy.Activation(0,.5,.35)==.5,"cash trigger for recovered position");
+        Check(Math.Abs(ProfitLockPolicy.Floor(5,.6)-3)<1e-9,"peak net retention math");
+        Check(ProfitLockPolicy.TryStop(1,110,5,3,1,.1,.1,95,120,out var buyStop,out var buyNet)&&
+            Math.Abs(buyStop-108)<1e-8&&Math.Abs(buyNet-3)<1e-8,"buy stop protects estimated net");
+        Check(ProfitLockPolicy.TryStop(-1,90,5,3,1,.1,.1,105,80,out var sellStop,out var sellNet)&&
+            Math.Abs(sellStop-92)<1e-8&&Math.Abs(sellNet-3)<1e-8,"sell stop protects estimated net");
+        Check(!ProfitLockPolicy.TryStop(1,110,5,3,1,.1,.1,109,120,out _,out _),"cannot loosen an existing buy stop");
+        Check(!ProfitLockPolicy.TryStop(-1,90,5,3,1,.1,.1,91,80,out _,out _),"cannot loosen an existing sell stop");
+        Check(!ProfitLockPolicy.TryStop(1,110,5,3,1,.1,6,95,120,out _,out _),"broker minimum prevents fictitious positive lock");
+        Check(!ProfitLockPolicy.TryStop(1,110,3,3,1,.1,.1,95,120,out _,out _),"breached floor cannot be installed behind current market");
+
+        // Actual production timer, position and API boundary; synthetic P&L/quotes.
+        var h=Make("BTCUSD",false,null,true);
+        h.StartRuntime();h.Pulse(Begin.AddSeconds(16));CheckSent(h,"V4 profit lock initial protected trade");
+        var p=h.Positions.Single();var s=h.Symbols.GetSymbol(p.SymbolName);
+        double initialStop=p.StopLoss.Value,tp=p.TakeProfit.Value;
+        Check(h.EnableProfitLock&&h.ProfitLockFallbackClose&&h.ProfitLockRetainPercent==60,"V4 enabled default");
+        void QuoteProfit(Harness bot,Position position,double net,int second)
+        {
+            var sy=bot.Symbols.GetSymbol(position.SymbolName);
+            position.NetProfit=net;
+            double market=position.EntryPrice+(position.TradeType==TradeType.Buy?1:-1)*net/position.VolumeInUnits;
+            if(position.TradeType==TradeType.Buy){sy.Bid=market;sy.Ask=market+sy.TickSize;}
+            else{sy.Ask=market;sy.Bid=market-sy.TickSize;}
+            bot.Pulse(Begin.AddSeconds(second));
+        }
+        QuoteProfit(h,p,.10,18);
+        Check(h.ModifyCalls==0&&h.CloseCalls==0,"small positive profit does not prematurely arm");
+        QuoteProfit(h,p,3,20);
+        Check(h.ModifyCalls==1&&p.StopLoss.Value>initialStop&&p.TakeProfit.Value==tp&&p.StopLoss.Value>p.EntryPrice,
+            "actual timer requests profitable broker stop without changing TP",h);
+        double first=p.StopLoss.Value;
+        QuoteProfit(h,p,5,24);
+        Check(h.ModifyCalls==2&&p.StopLoss.Value>first&&p.TakeProfit.Value==tp,"new peak ratchets stop",h);
+        double secondStop=p.StopLoss.Value;
+        QuoteProfit(h,p,4,28);
+        Check(h.ModifyCalls==2&&p.StopLoss.Value==secondStop&&h.CloseCalls==0,"retracement above floor leaves stop unchanged",h);
+        QuoteProfit(h,p,2.5,32);
+        Check(h.CloseCalls==1&&h.Positions.Count==0&&h.Logs.Any(x=>x.Contains("UAI PROFIT_LOCK_EXIT")),
+            "floor breach triggers explicit close, not a new reverse position",h);
+        Check(Events(h,"profit_lock_stop_attempt").Count()==2&&Events(h,"profit_lock_exit_attempt").Count()==1,
+            "confirmed stops and fallback exit recorded separately");
+
+        var reject=Make("BTCUSD",false,null,true);reject.StartRuntime();reject.Pulse(Begin.AddSeconds(16));
+        var rp=reject.Positions.Single();double old=rp.StopLoss.Value;reject.RejectNextModify=true;
+        QuoteProfit(reject,rp,4,20);
+        Check(reject.ModifyCalls==1&&rp.StopLoss.Value==old&&reject.CloseCalls==0,
+            "broker rejection leaves original protection intact",reject);
+        QuoteProfit(reject,rp,1.5,24);
+        Check(reject.CloseCalls==1&&reject.Positions.Count==0,"fallback still protects on retracement after rejected modification",reject);
+
+        var off=Make("BTCUSD",false,null,true);off.EnableProfitLock=false;off.StartRuntime();off.Pulse(Begin.AddSeconds(16));
+        var op=off.Positions.Single();QuoteProfit(off,op,5,20);QuoteProfit(off,op,1,24);
+        Check(off.ModifyCalls==0&&off.CloseCalls==0,"disabled profit lock retains legacy SL/TP behavior",off);
+
+        var live=Make("BTCUSD",false,null,true);live.StartRuntime();live.Pulse(Begin.AddSeconds(16));
+        var lp=live.Positions.Single();live.Account.IsLive=true;QuoteProfit(live,lp,5,20);
+        Check(live.Stopped&&live.ModifyCalls==0&&live.CloseCalls==0,"live-account switch forbids profit-lock actions",live);
+
+        var shortBot=FromV2Bars("V2_FX_RANGE_FAILURE",15,true);shortBot.EnableProfitLock=true;
+        shortBot.ProfitLockRiskFraction=0;shortBot.StartRuntime();shortBot.Pulse(Begin.AddSeconds(16));
+        var sp=shortBot.Positions.Single();double oldSell=sp.StopLoss.Value;
+        QuoteProfit(shortBot,sp,2,20);
+        Check(shortBot.ModifyCalls==1&&sp.StopLoss.Value<oldSell&&sp.StopLoss.Value<sp.EntryPrice,"actual short-side stop ratchet",shortBot);
+
+        Console.WriteLine("V4 profit-lock checks: "+(_checks-start)+" passed; synthetic profit paths and API simulation only.");
+    }
 }
