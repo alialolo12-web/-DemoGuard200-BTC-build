@@ -1,7 +1,7 @@
-name: Ultimate AI V3 aggressive DEMO multi-asset mobile package
+name: Ultimate AI V4 profit-lock DEMO mobile package
 on:
   push:
-    branches: ['fix/ultimate-ai-v3-demo-exploration-20261221']
+    branches: ['fix/ultimate-ai-v4-profit-lock-20261222']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '6.0.428'
-      - name: Verify V1/V2 regressions and V3 production execution
+      - name: Verify previous regressions, production execution and V4 profit lock
         shell: bash
         run: |
           set -euo pipefail
@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name=Ultimate_AI_V3_Mobile_DEMO
+          name=Ultimate_AI_V4_Mobile_DEMO
           base=ultimate/UltimateAI
           stage="$RUNNER_TEMP/$name/project"
           mkdir -p "$stage" out
@@ -44,20 +44,22 @@ jobs:
           import json, pathlib
           x=json.loads(pathlib.Path("out/ultimate.algo.metadata").read_text(encoding="utf-8-sig"))
           assert len(x)==1
-          assert x[0]["TypeName"]=="cAlgo.Robots.Ultimate_AI_V3_Mobile_DEMO"
+          assert x[0]["TypeName"]=="cAlgo.Robots.Ultimate_AI_V4_Mobile_DEMO"
           assert "Robot" in x[0]["Flags"]
           p={p["PropertyName"]:p["DefaultValue"] for p in x[0]["Parameters"]}
           assert p["EnableOrders"] is True and p["MaxSymbols"]==500
           assert p["EnableV3Exploration"] is True and p["EntryRiskPercent"]==3 and p["PortfolioRiskPercent"]==18
           assert p["NonFxSignalMinutes"]==15 and p["DailyGoalUsd"]==50 and p["MaxPositions"]==12
-          print("SDK metadata: V3 DEMO cBot, 500 symbol discovery, high-risk experimental defaults and report-only USD goal")
+          assert p["EnableProfitLock"] is True and p["ProfitLockFallbackClose"] is True
+          assert p["ProfitLockMinNet"]==.5 and p["ProfitLockRiskFraction"]==.35 and p["ProfitLockRetainPercent"]==60
+          print("SDK metadata: V4 DEMO cBot, net-profit ratchet enabled, V3 entry defaults unchanged")
           PY
-          cp "$base"/presets/Ultimate_AI_V3_DEMO.cbotset out/
+          cp "$base"/presets/Ultimate_AI_V4_DEMO.cbotset out/
           sha256sum out/*.algo | tee out/SHA256.txt
-          printf '%s\n' 'V3 aggressive exploratory DEMO candidate; source included for mobile import. Broad broker-recognized crypto and FX discovery with staged loading, two new closed-bar hypotheses, $50 daily net goal is report-only, no forced trading. No native broker fill or profitability proof.' > out/README.txt
+          printf '%s\n' 'V4 DEMO research candidate: V3 entry logic and risk defaults preserved. Added observed-net profit ratchet (trigger max of 0.50 account currency or 0.35R; retain 60 percent after conservative closing reserve), one-way broker SL adjustments, optional floor-breach close and observed excursion logs. No native broker or profitability proof; gaps, fees, and delay can reduce realized net.' > out/README.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Ultimate-AI-V3-Mobile-DEMO
+          name: Ultimate-AI-V4-Mobile-DEMO
           path: out/
           if-no-files-found: error
           retention-days: 90
