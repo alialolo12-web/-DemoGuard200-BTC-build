@@ -47,6 +47,12 @@ namespace cAlgo.Robots
 
         [Parameter("Daily USD goal (report only)", Group = "Diagnostics", DefaultValue = 50.0, MinValue = 1.0, MaxValue = 10000.0)] public double DailyGoalUsd { get; set; }
 
+        [Parameter("Enable trailing net profit lock", Group = "Profit protection", DefaultValue = true)] public bool EnableProfitLock { get; set; }
+        [Parameter("Activate at net amount (account currency)", Group = "Profit protection", DefaultValue = .50, MinValue = .10, MaxValue = 1000)] public double ProfitLockMinNet { get; set; }
+        [Parameter("Activate at fraction of initial risk", Group = "Profit protection", DefaultValue = .35, MinValue = 0, MaxValue = 2)] public double ProfitLockRiskFraction { get; set; }
+        [Parameter("Retain percent of peak net profit", Group = "Profit protection", DefaultValue = 60.0, MinValue = 10, MaxValue = 90)] public double ProfitLockRetainPercent { get; set; }
+        [Parameter("Close if profit floor breached before broker stop", Group = "Profit protection", DefaultValue = true)] public bool ProfitLockFallbackClose { get; set; }
+        private readonly Dictionary<long,DateTime> _profitRetry = new Dictionary<long,DateTime>();
         private readonly Queue<(Symbol Symbol, AssetKind Kind)> _pendingUniverse = new Queue<(Symbol Symbol, AssetKind Kind)>();
         private DateTime _lastUniverseBatch = DateTime.MinValue;
         private int _catalogCrypto, _catalogForex, _catalogEligible, _catalogUnknown, _selectedCrypto, _selectedForex;
@@ -75,6 +81,12 @@ namespace cAlgo.Robots
             public double InitialRisk { get; set; } public double InitialUnits { get; set; }
             public double StopLoss { get; set; } public double TakeProfit { get; set; }
             public DateTime EntryUtc { get; set; } public bool Learned { get; set; } public bool ApproximateRisk { get; set; }
+            public bool ProfitObserved { get; set; }
+            public double ProfitObservedUnits { get; set; }
+            public double PeakObservedNet { get; set; }
+            public double WorstObservedNet { get; set; }
+            public double PeakAdjustedNet { get; set; }
+            public double ProfitLockFloor { get; set; }
         }
         public sealed class PersistentState
         {
@@ -116,7 +128,7 @@ namespace cAlgo.Robots
         private bool Backtest => RunningMode != RunningMode.RealTime;
         private bool Cloud => Application.EnvironmentType == EnvironmentType.Cloud;
         private bool V3 => !UseLegacyStrategies && EnableV3Exploration;
-        private string StrategyVersion => UseLegacyStrategies ? StrategyEngine.Version : V3 ? StrategiesV3.Version : StrategiesV2.Version;
+        private string StrategyVersion => UseLegacyStrategies ? StrategyEngine.Version : V3 ? (EnableProfitLock ? "UAI-4.0-profit-lock" : StrategiesV3.Version) : StrategiesV2.Version;
         private string[] EnabledStrategies => UseLegacyStrategies ? StrategyEngine.Strategies : V3 ? StrategiesV3.Strategies : StrategiesV2.Strategies;
         private string EvidenceSource
         {
@@ -173,6 +185,7 @@ namespace cAlgo.Robots
                 SignalTimeframes.Label(NonFxSignalMinutes), SignalTimeframes.Label(SignalTimeframes.HigherMinutes(NonFxSignalMinutes)));
             Print("UAI EVIDENCE mode={0} destination={1}; research candidate; no profitability certification. Cloud exports use logs only. Single instance per account required.", EvidenceSource, _evidence.FileEnabled ? "algo-directory/" + _evidence.RelativePath : "structured-logs");
             Print("UAI NEWS status={0}; optional supplied calendar, no automatic news feed; expired coverage does not stop default DEMO entries.", NewsStatus());
+            Print("UAI PROFIT_LOCK enabled={0} minNet={1:F2} riskFraction={2:F2} retainPct={3:F1} fallbackClose={4}; observed net estimates, not guaranteed execution",EnableProfitLock,ProfitLockMinNet,ProfitLockRiskFraction,ProfitLockRetainPercent,ProfitLockFallbackClose);
             Report(ledger);
         }
         private void BuildUniverse()
@@ -348,7 +361,7 @@ namespace cAlgo.Robots
                 !_state.Execution.ClosedFingerprints.ContainsKey(last.ClosingDealId.ToString(CultureInfo.InvariantCulture)) &&
                 Math.Abs(last.VolumeInUnits - e.Position.VolumeInUnits) < 1e-8 &&
                 Math.Abs((Server.Time - last.ClosingTime).TotalSeconds) < 2 ? last.ClosingDealId : 0;
-            ExecutionLedger.ExpectClose(_state.Execution, e.Position.Id, id); Save();
+            ExecutionLedger.ExpectClose(_state.Execution, e.Position.Id, id); _profitRetry.Remove(e.Position.Id); Save();
             Print("UAI CLOSE_EVENT position={0} symbol={1} brokerReason={2} pendingHistory=True", e.Position.Id, e.Position.SymbolName, e.Reason);
             if (e.Position.Label == Label) _evidence?.Write("close_event", Now, new { positionId = e.Position.Id,
                 symbol = e.Position.SymbolName, token = Token(e.Position.Comment), brokerReason = e.Reason.ToString(),
@@ -414,6 +427,11 @@ namespace cAlgo.Robots
                     entryUtc = MathEx.Utc(h.EntryTime), closeUtc = MathEx.Utc(h.ClosingTime), entryPrice = h.EntryPrice, closePrice = h.ClosingPrice,
                     gross = h.GrossProfit, commission = h.Commissions, swap = h.Swap, net = h.NetProfit, currency = Account.Asset.Name,
                     initialRisk = record?.InitialRisk, approximateInitialRisk = record == null || record.ApproximateRisk,
+                    peakObservedNet = record != null && record.ProfitObserved ? (double?)record.PeakObservedNet : null,
+                    worstObservedNet = record != null && record.ProfitObserved ? (double?)record.WorstObservedNet : null,
+                    peakAdjustedNet = record != null && record.ProfitObserved ? (double?)record.PeakAdjustedNet : null,
+                    requestedProfitFloor = record?.ProfitLockFloor,
+                    profitObservationUnits = record?.ProfitObservedUnits,
                     positionStillOpen = Positions.Any(x => x.Id == h.PositionId), historicalAtSessionStart = h.ClosingTime < _started,
                     observedVia = "broker_history" });
                 _exportedDeals[h.ClosingDealId] = fingerprint;
@@ -789,10 +807,109 @@ namespace cAlgo.Robots
             }
             catch (Exception ex) { Print("UAI EMERGENCY_CLOSE_WAIT position={0} reason={1} error={2}", p.Id, reason, ex.GetType().Name); }
         }
+        // Only existing robot-owned positions may be modified or closed by this path.
+        // Broker NetProfit is observed; reserve an additional close fee and two
+        // ticks conservatively because the broker may not yet include exit costs.
+        private void ManageProfitLock(Position p)
+        {
+            if(Account.IsLive||Identity()!=_identity||p.Label!=Label||!ProtectionValid(p)||
+                !_contexts.TryGetValue(p.SymbolName,out var c))return;
+            var record=_state.Trades.FirstOrDefault(x=>x.PositionId==p.Id);
+            if(record==null)return;
+            var s=c.Symbol;
+            double net=p.NetProfit, units=p.VolumeInUnits;
+            if(!MathEx.Finite(net)||!MathEx.Positive(units))return;
+            // Reset observation only when the volume changes (partial close);
+            // never loosen the broker SL or infer unobserved peaks.
+            if(!record.ProfitObserved||Math.Abs(record.ProfitObservedUnits-units)>Math.Max(1e-8,s.VolumeInUnitsStep*1e-6))
+            {
+                record.ProfitObserved=true;record.ProfitObservedUnits=units;
+                record.PeakObservedNet=record.WorstObservedNet=net;
+                record.PeakAdjustedNet=0;record.ProfitLockFloor=0;
+            }
+            else
+            {
+                record.PeakObservedNet=Math.Max(record.PeakObservedNet,net);
+                record.WorstObservedNet=Math.Min(record.WorstObservedNet,net);
+            }
+            if(!EnableProfitLock||!s.MarketHours.IsOpened()||
+                c.LastQuote==DateTime.MinValue||Now<c.LastQuote||(Now-c.LastQuote).TotalSeconds>15)return;
+            double bid=s.Bid,ask=s.Ask;
+            if(!MathEx.Positive(bid)||!MathEx.Positive(ask)||ask<bid)return;
+            int direction=p.TradeType==TradeType.Buy?1:-1;
+            double market=direction>0?bid:ask;
+            double value=PriceValue(c)*units, tick=s.TickSize;
+            if(!MathEx.Positive(value)||!MathEx.Positive(tick))return;
+            double closeFee=CommissionOneSide(c,units,market);
+            double conversionFee=PnlConversionReserve(c,units,Math.Abs(market-p.EntryPrice));
+            if(!MathEx.Finite(closeFee)||closeFee<0||!MathEx.Finite(conversionFee)||conversionFee<0)return;
+            double adjusted=net-closeFee-conversionFee-2*tick*value;
+            if(!MathEx.Finite(adjusted))return;
+            record.PeakAdjustedNet=Math.Max(record.PeakAdjustedNet,adjusted);
+            // Recovered risk is approximate, so use only the cash trigger when
+            // the original unmodified SL/entry budget is not available.
+            double risk=record.ApproximateRisk||!MathEx.Positive(record.InitialUnits)?0:
+                Math.Max(0,record.InitialRisk*units/record.InitialUnits);
+            double activate=ProfitLockPolicy.Activation(risk,ProfitLockMinNet,ProfitLockRiskFraction);
+            if(!MathEx.Positive(activate))return;
+            if(record.PeakAdjustedNet>=activate)
+            {
+                double proposed=ProfitLockPolicy.Floor(record.PeakAdjustedNet,ProfitLockRetainPercent/100);
+                if(!MathEx.Positive(proposed))return;
+                record.ProfitLockFloor=Math.Max(record.ProfitLockFloor,proposed);
+            }
+            if(!MathEx.Positive(record.ProfitLockFloor))return;
+            if(_profitRetry.TryGetValue(p.Id,out var retry)&&Now<retry)return;
+            double floor=record.ProfitLockFloor;
+            if(adjusted<=floor&&ProfitLockFallbackClose)
+            {
+                // A gap, broker minimum or failed modification can overrun
+                // the desired floor. Close only the same existing position,
+                // never open an opposite order or latch an account emergency.
+                if(!Positions.Any(x=>x.Id==p.Id&&x.Label==Label)||Account.IsLive||Identity()!=_identity)return;
+                _profitRetry[p.Id]=Now.AddSeconds(10);
+                try
+                {
+                    var result=ClosePosition(p);
+                    Print("UAI PROFIT_LOCK_EXIT position={0} peakNet={1:F4} requestedFloor={2:F4} adjustedNet={3:F4} successful={4} error={5}",
+                        p.Id,record.PeakObservedNet,floor,adjusted,result!=null&&result.IsSuccessful,result?.Error);
+                    _evidence?.Write("profit_lock_exit_attempt",Now,new{positionId=p.Id,symbol=p.SymbolName,
+                        peakObservedNet=record.PeakObservedNet,requestedFloor=floor,adjustedNet=adjusted,observedNet=net,
+                        successful=result!=null&&result.IsSuccessful,error=result?.Error?.ToString()});
+                }
+                catch(Exception ex){Print("UAI PROFIT_LOCK_EXIT_WAIT position={0} type={1}",p.Id,ex.GetType().Name);}
+                return;
+            }
+            double minDistance=MinDistance(s,s.MinStopLossDistance,market);
+            double oldStop=p.StopLoss.Value,target=p.TakeProfit.Value;
+            if(!ProfitLockPolicy.TryStop(direction,market,adjusted,floor,value,tick,minDistance,oldStop,target,out var newStop,out var estimate))return;
+            // Avoid sub-ten-cent updates while already on the profitable side.
+            if(direction*(oldStop-p.EntryPrice)>0&&direction*(newStop-oldStop)*value<.10)return;
+            if(!Positions.Any(x=>x.Id==p.Id&&x.Label==Label)||Account.IsLive||Identity()!=_identity)return;
+            _profitRetry[p.Id]=Now.AddSeconds(2);
+            try
+            {
+                var result=ModifyPosition(p,newStop,target,ProtectionType.Absolute);
+                bool accepted=result!=null&&result.IsSuccessful&&result.Position!=null&&
+                    result.Position.Id==p.Id&&result.Position.StopLoss.HasValue&&result.Position.TakeProfit.HasValue&&
+                    direction*(result.Position.StopLoss.Value-oldStop)>=0&&
+                    direction*(result.Position.StopLoss.Value-newStop)>=-tick*.5&&
+                    Math.Abs(result.Position.TakeProfit.Value-target)<=tick*.5;
+                Print("UAI PROFIT_LOCK_STOP position={0} observedNet={1:F4} peakNet={2:F4} requestedFloor={3:F4} estimatedStopNet={4:F4} oldSL={5:R} requestedSL={6:R} confirmed={7} error={8}",
+                    p.Id,net,record.PeakObservedNet,floor,estimate,oldStop,newStop,accepted,result?.Error);
+                _evidence?.Write("profit_lock_stop_attempt",Now,new{positionId=p.Id,symbol=p.SymbolName,observedNet=net,
+                    peakObservedNet=record.PeakObservedNet,peakAdjustedNet=record.PeakAdjustedNet,requestedFloor=floor,
+                    estimatedStopNet=estimate,oldStop,requestedStop=newStop,takeProfit=target,confirmed=accepted,error=result?.Error?.ToString()});
+                // A confirmed broker SL survives client shutdown; local state
+                // additionally preserves the observed peak where storage exists.
+                Save();
+            }
+            catch(Exception ex){Print("UAI PROFIT_LOCK_STOP_WAIT position={0} type={1}",p.Id,ex.GetType().Name);}
+        }
         private void ManageProtection()
         {
-            // Normal exits belong exclusively to broker SL/TP. A closed session, news event,
-            // elapsed holding time, daily pause, drawdown entry pause or feed outage never closes positions.
+            // V4 tightens broker SL and may close on an observed profit-floor breach.
+            // No time-based/session-based liquidation, no widening of an accepted stop.
             double emergencyLevel = Math.Max(125, Account.StopOutLevel + 25);
             bool marginEmergency = Account.Margin > 0 && Account.MarginLevel.HasValue && MathEx.Finite(emergencyLevel) && Account.MarginLevel.Value < emergencyLevel;
             if (marginEmergency) _state.EmergencyReason = "MARGIN_LEVEL_NEAR_BROKER_STOPOUT";
@@ -800,6 +917,7 @@ namespace cAlgo.Robots
             {
                 if (!ProtectionValid(p)) { _state.EmergencyReason = "MISSING_OR_INVALID_BROKER_PROTECTION"; EmergencyClose(p, _state.EmergencyReason); }
                 else if (marginEmergency) EmergencyClose(p, _state.EmergencyReason);
+                else try { ManageProfitLock(p); } catch(Exception ex) { Print("UAI PROFIT_LOCK_RETRY position={0} type={1}",p.Id,ex.GetType().Name); }
             }
         }
         protected override void OnTimer()
@@ -874,7 +992,7 @@ namespace cAlgo.Robots
             foreach (var c in _contexts.Values) c.Symbol.Tick -= OnQuote;
             Positions.Closed -= OnPositionClosed; Save();
             _evidence?.Write("session_stop", Now, new { attempts = _attempts, fills = _fills,
-                openBotPositions = Positions.Count(x => x.Label == Label), normalExitPolicy = "Broker SL/TP; no timed liquidation" });
+                openBotPositions = Positions.Count(x => x.Label == Label), normalExitPolicy = "Broker SL/TP; optional V4 trailing net profit floor fallback; no timed liquidation" });
             Print("UAI STOP: existing broker SL/TP remain. No time-based liquidation performed. attempts={0} fills={1}", _attempts, _fills);
         }
     }
