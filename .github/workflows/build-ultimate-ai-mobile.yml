@@ -1,7 +1,7 @@
-name: Ultimate AI V4 profit-lock DEMO mobile package
+name: Ultimate AI V5 ledger recovery DEMO mobile package
 on:
   push:
-    branches: ['fix/ultimate-ai-v4-profit-lock-20261222']
+    branches: ['fix/ultimate-ai-v5-ledger-recovery-20261223']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '6.0.428'
-      - name: Verify previous regressions, production execution and V4 profit lock
+      - name: Verify previous regressions, profit lock and V5 delayed-close recovery
         shell: bash
         run: |
           set -euo pipefail
@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name=Ultimate_AI_V4_Mobile_DEMO
+          name=Ultimate_AI_V5_Mobile_DEMO
           base=ultimate/UltimateAI
           stage="$RUNNER_TEMP/$name/project"
           mkdir -p "$stage" out
@@ -44,7 +44,7 @@ jobs:
           import json, pathlib
           x=json.loads(pathlib.Path("out/ultimate.algo.metadata").read_text(encoding="utf-8-sig"))
           assert len(x)==1
-          assert x[0]["TypeName"]=="cAlgo.Robots.Ultimate_AI_V4_Mobile_DEMO"
+          assert x[0]["TypeName"]=="cAlgo.Robots.Ultimate_AI_V5_Mobile_DEMO"
           assert "Robot" in x[0]["Flags"]
           p={p["PropertyName"]:p["DefaultValue"] for p in x[0]["Parameters"]}
           assert p["EnableOrders"] is True and p["MaxSymbols"]==500
@@ -52,14 +52,14 @@ jobs:
           assert p["NonFxSignalMinutes"]==15 and p["DailyGoalUsd"]==50 and p["MaxPositions"]==12
           assert p["EnableProfitLock"] is True and p["ProfitLockFallbackClose"] is True
           assert p["ProfitLockMinNet"]==.5 and p["ProfitLockRiskFraction"]==.35 and p["ProfitLockRetainPercent"]==60
-          print("SDK metadata: V4 DEMO cBot, net-profit ratchet enabled, V3 entry defaults unchanged")
+          print("SDK metadata: V5 DEMO cBot, V4 profit ratchet and V3 risk defaults unchanged")
           PY
-          cp "$base"/presets/Ultimate_AI_V4_DEMO.cbotset out/
+          cp "$base"/presets/Ultimate_AI_V5_DEMO.cbotset out/
           sha256sum out/*.algo | tee out/SHA256.txt
-          printf '%s\n' 'V4 DEMO research candidate: V3 entry logic and risk defaults preserved. Added observed-net profit ratchet (trigger max of 0.50 account currency or 0.35R; retain 60 percent after conservative closing reserve), one-way broker SL adjustments, optional floor-breach close and observed excursion logs. No native broker or profitability proof; gaps, fees, and delay can reduce realized net.' > out/README.txt
+          printf '%s\n' 'V5 DEMO: V4 profit lock and entry policy preserved. Recover already-recorded closes only with verified position volume or matched broker receipt and reconciled cash. Preserve seed, losses, history and duplicate-order guards. No verified broker deployment or profitability claim.' > out/README.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Ultimate-AI-V4-Mobile-DEMO
+          name: Ultimate-AI-V5-Mobile-DEMO
           path: out/
           if-no-files-found: error
           retention-days: 90
