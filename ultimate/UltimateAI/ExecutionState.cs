@@ -22,6 +22,8 @@ namespace cAlgo.Robots.UltimateAI
         public List<PendingClose> PendingCloses { get; set; } = new List<PendingClose>();
         public Dictionary<string, long> ObservedReceipts { get; set; } = new Dictionary<string, long>();
         public string IntegrityFault { get; set; } = "";
+        // Added in V5. Old persisted state deserializes with an empty proof catalog.
+        public Dictionary<long, PositionVolumeProof> ObservedPositionVolumes { get; set; } = new Dictionary<long, PositionVolumeProof>();
     }
 
     public sealed class PendingClose
@@ -29,6 +31,14 @@ namespace cAlgo.Robots.UltimateAI
         public long PositionId { get; set; }
         public long ExpectedDealId { get; set; }
         public List<string> PreviouslyKnownDealIds { get; set; } = new List<string>();
+    }
+
+    public sealed class PositionVolumeProof
+    {
+        public long PositionId { get; set; }
+        public string Symbol { get; set; } = "";
+        public DateTime EntryUtc { get; set; }
+        public double TotalUnits { get; set; }
     }
 
     public readonly struct ClosedDeal
@@ -46,8 +56,9 @@ namespace cAlgo.Robots.UltimateAI
         public readonly long PositionId;
         public readonly string Symbol;
         public readonly DateTime EntryUtc;
-        public OpenExposure(long positionId, string symbol, DateTime entryUtc)
-        { PositionId = positionId; Symbol = symbol; EntryUtc = entryUtc; }
+        public readonly double Units;
+        public OpenExposure(long positionId, string symbol, DateTime entryUtc, double units = 0)
+        { PositionId = positionId; Symbol = symbol; EntryUtc = entryUtc; Units = units; }
     }
 
     public sealed class LedgerSnapshot
@@ -57,6 +68,7 @@ namespace cAlgo.Robots.UltimateAI
         public string Reason { get; internal set; } = "UNREAD";
         public double OriginBalance, Balance, Peak, DayStart, DayNet, WeekNet;
         public int DayEntries, WeekEntries, TotalPositions;
+        public int RecoveredAlreadyRecordedCloses;
         public static LedgerSnapshot Wait(string reason) => new LedgerSnapshot { Transient = true, Reason = reason };
         public static LedgerSnapshot Fault(string reason) => new LedgerSnapshot { Reason = reason };
     }
@@ -97,9 +109,9 @@ namespace cAlgo.Robots.UltimateAI
         public static LedgerSnapshot Reconcile(ExecutionState state, string accountIdentity, DateTime now,
             double balanceBefore, double balanceAfter, double equity,
             IEnumerable<ClosedDeal> closedDeals, IEnumerable<OpenExposure> openPositions,
-            double? knownOriginalBalance = null, double tolerance = .02)
+            double? knownOriginalBalance = null, double tolerance = .02, IEnumerable<PositionVolumeProof> confirmedFillVolumes = null)
         {
-            if (state == null || state.Version != 1 || state.ClosedFingerprints == null || state.Intents == null || state.Backoffs == null || state.PendingCloses == null)
+            if (state == null || state.Version != 1 || state.ClosedFingerprints == null || state.Intents == null || state.Backoffs == null || state.PendingCloses == null || state.ObservedPositionVolumes == null)
                 return LedgerSnapshot.Fault("PERSISTENT_STATE_INVALID");
             if (string.IsNullOrWhiteSpace(accountIdentity) || !Clock(now) || !Finite(tolerance) || tolerance < 0)
                 return LedgerSnapshot.Fault("SNAPSHOT_IDENTITY_OR_CLOCK_INVALID");
@@ -149,7 +161,7 @@ namespace cAlgo.Robots.UltimateAI
             var openIds = new HashSet<long>();
             foreach (var p in open)
             {
-                if (p.PositionId <= 0 || string.IsNullOrWhiteSpace(p.Symbol) || !Clock(p.EntryUtc))
+                if (p.PositionId <= 0 || string.IsNullOrWhiteSpace(p.Symbol) || !Clock(p.EntryUtc) || !Finite(p.Units) || p.Units < 0)
                     return LedgerSnapshot.Fault("OPEN_POSITION_INVALID");
                 if (p.EntryUtc > now) return LedgerSnapshot.Wait("POSITION_CLOCK_AHEAD");
                 if (!openIds.Add(p.PositionId)) return LedgerSnapshot.Wait("DUPLICATE_OPEN_SNAPSHOT");
@@ -160,14 +172,54 @@ namespace cAlgo.Robots.UltimateAI
                 // legitimate partial close. Count entries by position, cash by deal.
                 positions[p.PositionId] = p;
             }
+            // Independent volume proof: a confirmed original fill or a reconciled
+            // snapshot of open units plus closed units. Never infer it from closed history alone.
+            var volumeProofs = new Dictionary<long, PositionVolumeProof>();
+            bool ValidProof(PositionVolumeProof proof) => proof != null && proof.PositionId > 0 &&
+                !string.IsNullOrWhiteSpace(proof.Symbol) && Clock(proof.EntryUtc) && Positive(proof.TotalUnits);
+            bool MergeProof(PositionVolumeProof proof)
+            {
+                if (!ValidProof(proof)) return false;
+                if (positions.TryGetValue(proof.PositionId, out var identity) &&
+                    (identity.Symbol != proof.Symbol || identity.EntryUtc != proof.EntryUtc)) return false;
+                if (volumeProofs.TryGetValue(proof.PositionId, out var old) &&
+                    (old.Symbol != proof.Symbol || old.EntryUtc != proof.EntryUtc)) return false;
+                if (!volumeProofs.ContainsKey(proof.PositionId) || proof.TotalUnits > volumeProofs[proof.PositionId].TotalUnits)
+                    volumeProofs[proof.PositionId] = proof;
+                return true;
+            }
+            foreach (var pair in state.ObservedPositionVolumes)
+                if (pair.Value == null || pair.Key != pair.Value.PositionId || !MergeProof(pair.Value))
+                    return LedgerSnapshot.Fault("POSITION_VOLUME_PROOF_INVALID");
+            if (confirmedFillVolumes != null)
+                foreach (var proof in confirmedFillVolumes)
+                    if (!MergeProof(proof)) return LedgerSnapshot.Fault("CONFIRMED_FILL_VOLUME_CONFLICT");
+            foreach (var p in open.Where(x => Positive(x.Units)))
+            {
+                double total = p.Units + deals.Where(d => d.PositionId == p.PositionId).Sum(d => d.Units);
+                if (!MergeProof(new PositionVolumeProof { PositionId = p.PositionId, Symbol = p.Symbol, EntryUtc = p.EntryUtc, TotalUnits = total }))
+                    return LedgerSnapshot.Fault("OPEN_VOLUME_PROOF_INVALID");
+            }
+            int recoveredCloses = 0;
             foreach (var pending in state.PendingCloses)
             {
-                if (pending == null || pending.PositionId <= 0 || pending.PreviouslyKnownDealIds == null)
+                if (pending == null || pending.PositionId <= 0 || pending.PreviouslyKnownDealIds == null || pending.ExpectedDealId < 0)
                     return LedgerSnapshot.Fault("PENDING_CLOSE_STATE_INVALID");
-                if (openIds.Contains(pending.PositionId) || !deals.Any(d => d.PositionId == pending.PositionId &&
-                    (pending.ExpectedDealId > 0 ? d.DealId == pending.ExpectedDealId :
-                    !pending.PreviouslyKnownDealIds.Contains(d.DealId.ToString(CultureInfo.InvariantCulture)))))
-                    return LedgerSnapshot.Wait("CLOSE_HISTORY_PENDING");
+                if (openIds.Contains(pending.PositionId)) return LedgerSnapshot.Wait("CLOSE_HISTORY_PENDING");
+                var rows = deals.Where(d => d.PositionId == pending.PositionId).ToArray();
+                bool normalReceipt = rows.Any(d => pending.ExpectedDealId > 0 ? d.DealId == pending.ExpectedDealId :
+                    !pending.PreviouslyKnownDealIds.Contains(d.DealId.ToString(CultureInfo.InvariantCulture)));
+                bool fullVolume = false;
+                if (volumeProofs.TryGetValue(pending.PositionId, out var proof))
+                {
+                    double closedUnits = rows.Sum(d => d.Units);
+                    double unitTolerance = Math.Max(1e-10, proof.TotalUnits * 1e-9);
+                    fullVolume = rows.Length > 0 && Finite(closedUnits) && Math.Abs(closedUnits - proof.TotalUnits) <= unitTolerance;
+                    // A new partial deal alone cannot release the reservation.
+                    if (!fullVolume) return LedgerSnapshot.Wait("CLOSE_HISTORY_PENDING");
+                }
+                if (!normalReceipt && !fullVolume) return LedgerSnapshot.Wait("CLOSE_HISTORY_PENDING");
+                if (!normalReceipt && fullVolume) recoveredCloses++;
             }
             double realized = deals.Sum(d => d.Net);
             if (!Finite(realized)) return LedgerSnapshot.Fault("REALIZED_TOTAL_INVALID");
@@ -196,12 +248,14 @@ namespace cAlgo.Robots.UltimateAI
             {
                 Valid = true, Reason = cashAdjustment ? "RECONCILED_CASH_ADJUSTMENT" : initialized ? "RECONCILED" : knownOriginalBalance.HasValue ? "RECONCILED_KNOWN_ORIGIN" : "RECONCILED_INFERRED_ORIGIN",
                 OriginBalance = origin, Balance = expected, Peak = peak, DayStart = dayStart, DayNet = today, WeekNet = week,
+                RecoveredAlreadyRecordedCloses = recoveredCloses,
                 DayEntries = positions.Values.Count(p => p.EntryUtc.Date == now.Date),
                 WeekEntries = positions.Values.Count(p => Monday(p.EntryUtc) == Monday(now)), TotalPositions = positions.Count
             };
             // Commit only a complete reconciled snapshot. Failed reads never change risk origin.
             state.AccountIdentity = accountIdentity; state.OriginBalance = origin; state.RealizedPeak = peak;
             state.LastReconciledUtc = now; state.ClosedFingerprints = fingerprints;
+            state.ObservedPositionVolumes = volumeProofs;
             state.PendingCloses.Clear();
             return result;
         }
