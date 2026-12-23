@@ -128,7 +128,7 @@ namespace cAlgo.Robots
         private bool Backtest => RunningMode != RunningMode.RealTime;
         private bool Cloud => Application.EnvironmentType == EnvironmentType.Cloud;
         private bool V3 => !UseLegacyStrategies && EnableV3Exploration;
-        private string StrategyVersion => UseLegacyStrategies ? StrategyEngine.Version : V3 ? (EnableProfitLock ? "UAI-4.0-profit-lock" : StrategiesV3.Version) : StrategiesV2.Version;
+        private string StrategyVersion => UseLegacyStrategies ? StrategyEngine.Version : V3 ? (EnableProfitLock ? "UAI-5.0-ledger-recovery-profit-lock" : "UAI-5.0-ledger-recovery") : StrategiesV2.Version;
         private string[] EnabledStrategies => UseLegacyStrategies ? StrategyEngine.Strategies : V3 ? StrategiesV3.Strategies : StrategiesV2.Strategies;
         private string EvidenceSource
         {
@@ -344,8 +344,18 @@ namespace cAlgo.Robots
                 }
                 var ledger = ExecutionLedger.Reconcile(_state.Execution, _identity, Now, before, Account.Balance, Account.Equity,
                     history.Select(h => new ClosedDeal(h.ClosingDealId, h.PositionId, h.SymbolName, MathEx.Utc(h.EntryTime), MathEx.Utc(h.ClosingTime), h.NetProfit, h.VolumeInUnits)),
-                    open.Select(p => new OpenExposure(p.Id, p.SymbolName, MathEx.Utc(p.EntryTime))), origin);
-                if (ledger.Valid) _state.EquityPeak = Math.Max(Math.Max(_state.EquityPeak, ledger.Peak), Account.Equity);
+                    open.Select(p => new OpenExposure(p.Id, p.SymbolName, MathEx.Utc(p.EntryTime), p.VolumeInUnits)), origin,
+                    confirmedFillVolumes: _state.Trades.Where(t => !t.ApproximateRisk && MathEx.Positive(t.InitialUnits)).Select(t => new PositionVolumeProof
+                    { PositionId=t.PositionId, Symbol=t.Symbol, EntryUtc=t.EntryUtc, TotalUnits=t.InitialUnits }));
+                if (ledger.Valid)
+                {
+                    _state.EquityPeak = Math.Max(Math.Max(_state.EquityPeak, ledger.Peak), Account.Equity);
+                    if(ledger.RecoveredAlreadyRecordedCloses>0)
+                    {
+                        Print("UAI LEDGER_CLOSE_RECOVERED count={0} origin={1:F2} balance={2:F2} peak={3:F2}; full position volume and cash reconciled",ledger.RecoveredAlreadyRecordedCloses,ledger.OriginBalance,ledger.Balance,ledger.Peak);
+                        Save();
+                    }
+                }
                 return ledger;
             }
             catch (Exception ex) { return LedgerSnapshot.Wait("BROKER_SNAPSHOT_" + ex.GetType().Name); }
@@ -354,13 +364,26 @@ namespace cAlgo.Robots
         private void OnPositionClosed(PositionClosedEventArgs e)
         {
             if (!_running || e.Position.Label != Label) return;
-            // Pass final deal ID when already visible; otherwise wait for a new close row.
-            var rows = History.FindByPositionId(e.Position.Id).OrderBy(x => x.ClosingTime).ThenBy(x => x.ClosingDealId).ToArray();
-            var last = rows.LastOrDefault();
-            int id = last != null && last.ClosingTime >= e.Position.EntryTime &&
-                !_state.Execution.ClosedFingerprints.ContainsKey(last.ClosingDealId.ToString(CultureInfo.InvariantCulture)) &&
-                Math.Abs(last.VolumeInUnits - e.Position.VolumeInUnits) < 1e-8 &&
-                Math.Abs((Server.Time - last.ClosingTime).TotalSeconds) < 2 ? last.ClosingDealId : 0;
+            // A broker close event can arrive AFTER a valid ledger snapshot already
+            // included its final deal. Never demand a second deal in that case.
+            int id=0;
+            try
+            {
+                var rows=History.FindByPositionId(e.Position.Id).OrderBy(x=>x.ClosingTime).ThenBy(x=>x.ClosingDealId).ToArray();
+                var last=rows.LastOrDefault();
+                if(last!=null&&last.SymbolName==e.Position.SymbolName&&MathEx.Utc(last.EntryTime)==MathEx.Utc(e.Position.EntryTime)&&
+                    last.ClosingTime>=e.Position.EntryTime&&last.ClosingTime<=Server.Time&&MathEx.Positive(e.Position.VolumeInUnits)&&
+                    Math.Abs(last.VolumeInUnits-e.Position.VolumeInUnits)<=Math.Max(1e-10,e.Position.VolumeInUnits*1e-9))
+                {
+                    bool recentlyClosed=(Server.Time-last.ClosingTime).TotalSeconds<2;
+                    var accepted=_state.Execution.LastReconciledOpenIds;
+                    bool alreadyAccepted=accepted!=null&&!accepted.Contains(e.Position.Id)&&
+                        rows.All(x=>_state.Execution.ClosedFingerprints.ContainsKey(x.ClosingDealId.ToString(CultureInfo.InvariantCulture)))&&
+                        !Positions.Any(x=>x.Id==e.Position.Id);
+                    if(recentlyClosed||alreadyAccepted)id=last.ClosingDealId;
+                }
+            }
+            catch(Exception ex){Print("UAI CLOSE_HISTORY_READ_RETRY position={0} type={1}",e.Position.Id,ex.GetType().Name);}
             ExecutionLedger.ExpectClose(_state.Execution, e.Position.Id, id); _profitRetry.Remove(e.Position.Id); Save();
             Print("UAI CLOSE_EVENT position={0} symbol={1} brokerReason={2} pendingHistory=True", e.Position.Id, e.Position.SymbolName, e.Reason);
             if (e.Position.Label == Label) _evidence?.Write("close_event", Now, new { positionId = e.Position.Id,
@@ -968,6 +991,8 @@ namespace cAlgo.Robots
             Print("UAI STATUS utc={0:O} state={1} ledger={2} balance={3:F2} equity={4:F2} peak={5:F2} open={6}/{7} daily={8}/{9} weekly={10}/{11} signals={12} attempts={13} fills={14} unresolved={15} news={16}",
                 Now, gate, ledger.Reason, Account.Balance, Account.Equity, _state.EquityPeak, Positions.Count, MaxPositions, ledger.DayEntries, MaxDaily,
                 ledger.WeekEntries, MaxWeekly, _signals, _attempts, _fills, _execution.UnresolvedCount, NewsStatus());
+            if(!ledger.Valid&&_state.Execution.PendingCloses.Count>0)
+                Print("UAI CLOSE_PENDING count={0} details={1}",_state.Execution.PendingCloses.Count,string.Join(",",_state.Execution.PendingCloses.Take(8).Select(x=>x.PositionId+":"+x.ExpectedDealId+":"+x.PreviouslyKnownDealIds.Count)));
             if(V3)
             {
                 Print("UAI COVERAGE cryptoLoaded={0}/{1} forexLoaded={2}/{3} contexts={4} pending={5} unknown={6}",
