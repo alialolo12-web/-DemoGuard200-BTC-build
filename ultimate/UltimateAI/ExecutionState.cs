@@ -24,6 +24,8 @@ namespace cAlgo.Robots.UltimateAI
         public string IntegrityFault { get; set; } = "";
         // Added in V5. Old persisted state deserializes with an empty proof catalog.
         public Dictionary<long, PositionVolumeProof> ObservedPositionVolumes { get; set; } = new Dictionary<long, PositionVolumeProof>();
+        // Null on legacy snapshots; no proof is inferred during migration.
+        public List<long> LastReconciledOpenIds { get; set; }
     }
 
     public sealed class PendingClose
@@ -173,7 +175,7 @@ namespace cAlgo.Robots.UltimateAI
                 positions[p.PositionId] = p;
             }
             // Independent volume proof: a confirmed original fill or a reconciled
-            // snapshot of open units plus closed units. Never infer it from closed history alone.
+            // snapshot of open units before any closing rows. Never infer it from closed history alone.
             var volumeProofs = new Dictionary<long, PositionVolumeProof>();
             bool ValidProof(PositionVolumeProof proof) => proof != null && proof.PositionId > 0 &&
                 !string.IsNullOrWhiteSpace(proof.Symbol) && Clock(proof.EntryUtc) && Positive(proof.TotalUnits);
@@ -194,9 +196,10 @@ namespace cAlgo.Robots.UltimateAI
             if (confirmedFillVolumes != null)
                 foreach (var proof in confirmedFillVolumes)
                     if (!MergeProof(proof)) return LedgerSnapshot.Fault("CONFIRMED_FILL_VOLUME_CONFLICT");
-            foreach (var p in open.Where(x => Positive(x.Units)))
+            foreach (var p in open.Where(x => Positive(x.Units) && !deals.Any(d => d.PositionId == x.PositionId)))
             {
-                double total = p.Units + deals.Where(d => d.PositionId == p.PositionId).Sum(d => d.Units);
+                // Do not add possibly stale open-remainder volume to a newly posted partial close.
+                double total = p.Units;
                 if (!MergeProof(new PositionVolumeProof { PositionId = p.PositionId, Symbol = p.Symbol, EntryUtc = p.EntryUtc, TotalUnits = total }))
                     return LedgerSnapshot.Fault("OPEN_VOLUME_PROOF_INVALID");
             }
@@ -256,6 +259,7 @@ namespace cAlgo.Robots.UltimateAI
             state.AccountIdentity = accountIdentity; state.OriginBalance = origin; state.RealizedPeak = peak;
             state.LastReconciledUtc = now; state.ClosedFingerprints = fingerprints;
             state.ObservedPositionVolumes = volumeProofs;
+            state.LastReconciledOpenIds = openIds.OrderBy(x => x).ToList();
             state.PendingCloses.Clear();
             return result;
         }
