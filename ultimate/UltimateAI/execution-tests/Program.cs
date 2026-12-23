@@ -77,6 +77,43 @@ internal static class Program
         Check(ExecutionLedger.Reconcile(new ExecutionState(), "demo", Now, 200, 199, 199,
             Array.Empty<ClosedDeal>(), Array.Empty<OpenExposure>()).Transient, "balance changes during read are retryable");
 
+        // V5 reproduces the delayed callback race: accepted final history, then
+        // a pending-close notification whose baseline already contains that deal.
+        var late=new ExecutionState();
+        var fullOpen=new[]{new OpenExposure(80,"EURUSD",Now.AddHours(-2),1000)};
+        Check(Snapshot(late,200,open:fullOpen).Valid,"V5 records verified opening quantity");
+        var fullClosed=new[]{D(800,80,-3.32,units:1000)};
+        Check(Snapshot(late,196.68,fullClosed).Valid,"V5 accepts broker final deal before close callback");
+        late=RoundTrip(late);ExecutionLedger.ExpectClose(late,80);
+        Check(late.PendingCloses.Single().PreviouslyKnownDealIds.Contains("800"),"V5 reproduces old endless wait input");
+        Check(Snapshot(late,197,fullClosed).Reason=="BALANCE_HISTORY_OR_CASH_RECONCILIATION_PENDING"&&late.PendingCloses.Count==1,
+            "V5 refuses recovery until original cash reconciles");
+        var recovered=Snapshot(late,196.68,fullClosed);
+        Check(recovered.Valid&&recovered.RecoveredAlreadyRecordedCloses==1&&late.PendingCloses.Count==0,
+            "V5 recovers full volume already recorded without another deal");
+        Equal(recovered.OriginBalance,200,"V5 preserves original seed");
+        Equal(recovered.Peak,200,"V5 preserves high water after loss");
+        Equal(recovered.DayNet,-3.32,"V5 preserves realized loss");
+        Check(recovered.DayEntries==1&&late.ClosedFingerprints.Count==1,"V5 preserves history and entry count");
+
+        var incomplete=new ExecutionState();
+        Check(Snapshot(incomplete,200,open:fullOpen).Valid,"V5 known volume before partial");
+        var onlyPartial=new[]{D(801,80,-2,units:500)};
+        ExecutionLedger.ExpectClose(incomplete,80);
+        Check(Snapshot(incomplete,198,onlyPartial).Reason=="CLOSE_HISTORY_PENDING",
+            "V5 newly visible partial is insufficient even if cash reconciles");
+        Check(Snapshot(incomplete,198,onlyPartial,open:new[]{new OpenExposure(80,"EURUSD",Now.AddHours(-2),500)}).Reason=="CLOSE_HISTORY_PENDING",
+            "V5 open remainder retains wait");
+        var complete=onlyPartial.Concat(new[]{D(802,80,-1.32,units:500,close:Now.AddSeconds(-1))}).ToArray();
+        Check(Snapshot(incomplete,196.68,complete).Valid,"V5 split final fills release only with full closing volume");
+        var legacy=new ExecutionState();
+        Check(Snapshot(legacy,196.68,fullClosed).Valid,"V5 legacy accepted closed history");
+        ExecutionLedger.ExpectClose(legacy,80);
+        Check(Snapshot(legacy,196.68,fullClosed).Reason=="CLOSE_HISTORY_PENDING","V5 unknown original quantity cannot fabricate proof");
+        var originalFill=new[]{new PositionVolumeProof{PositionId=80,Symbol="EURUSD",EntryUtc=Now.AddHours(-2),TotalUnits=1000}};
+        var migrated=ExecutionLedger.Reconcile(legacy,"demo-account",Now,196.68,196.68,196.68,fullClosed,Array.Empty<OpenExposure>(),confirmedFillVolumes:originalFill);
+        Check(migrated.Valid&&migrated.RecoveredAlreadyRecordedCloses==1,"V5 migrates legacy pending close using original confirmed fill");
+
         // Entries are ceilings, never quotas; ISO-style weeks start Monday UTC.
         var countState = new ExecutionState();
         DateTime sunday = new DateTime(2026, 12, 20, 23, 59, 0, DateTimeKind.Utc);
