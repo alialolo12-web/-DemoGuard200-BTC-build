@@ -309,4 +309,39 @@ internal static partial class Program
 
         Console.WriteLine("V4 profit-lock checks: "+(_checks-start)+" passed; synthetic profit paths and API simulation only.");
     }
+    private static void LedgerRecoveryV5Checks()
+    {
+        int start=_checks;
+        var h=TwoAssets();
+        h.StartRuntime();
+        InjectQualified(h,("BTCUSD",FixedSignal(h,"BTCUSD")));
+        h.Pulse(Begin.AddSeconds(16));
+        Check(h.Submissions.Count==1&&h.Positions.Count==1,"V5 test has original broker-protected entry",h);
+        var closed=h.Positions.Single();
+        h.Server.Time=Begin.AddSeconds(20);h.CloseAsBroker(closed,PositionCloseReason.StopLoss,-.5);
+        h.Pulse(Begin.AddSeconds(22));
+        var state=(Ultimate_AI_Trading_Robot_DEMO.PersistentState)typeof(Ultimate_AI_Trading_Robot_DEMO)
+            .GetField("_state",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(h);
+        Check(state.Execution.PendingCloses.Count==0&&state.Execution.ClosedFingerprints.Count==1,
+            "V5 actual runtime reconciles close normally",h);
+        h.Server.Time=Begin.AddSeconds(26);
+        h.Positions.RaiseClosed(closed,PositionCloseReason.StopLoss);
+        Check(state.Execution.PendingCloses.Single().ExpectedDealId==closed.Id+10000,
+            "V5 delayed callback binds already reconciled final deal instead of demanding another",h);
+        h.Pulse(Begin.AddSeconds(28));
+        Check(state.Execution.PendingCloses.Count==0,"V5 delayed callback clears on valid snapshot",h);
+        // Recreate exact V4 orphaned wait marker (no expected deal and all
+        // final deals already in baseline), with real original-fill record.
+        ExecutionLedger.ExpectClose(state.Execution,closed.Id);
+        Check(state.Execution.PendingCloses.Single().PreviouslyKnownDealIds.Count==1,"V5 old persisted pending shape");
+        InjectQualified(h,("ETHUSD",FixedSignal(h,"ETHUSD")));
+        h.Pulse(Begin.AddSeconds(30));
+        Check(state.Execution.PendingCloses.Count==0&&h.Logs.Any(x=>x.Contains("UAI LEDGER_CLOSE_RECOVERED")),
+            "V5 actual timer releases proven orphaned close without resetting history",h);
+        Check(h.Submissions.Count==2&&h.Positions.Count==1&&h.Submissions.Last().Symbol=="ETHUSD",
+            "V5 recovered ledger resumes actual protected order adapter for next eligible asset",h);
+        Check(Math.Abs(state.Execution.OriginBalance-200)<1e-8&&state.Execution.ClosedFingerprints.Count==1,
+            "V5 recovery retains original balance and closed cash history");
+        Console.WriteLine("V5 ledger recovery runtime checks: "+(_checks-start)+" passed; synthetic broker API only.");
+    }
 }
