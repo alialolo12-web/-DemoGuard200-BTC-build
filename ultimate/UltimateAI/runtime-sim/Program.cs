@@ -204,6 +204,7 @@ internal static partial class Program
         ExecutionV2Checks();
         ExecutionV3Checks();
         ProfitLockV4Checks();
+        LedgerRecoveryV5Checks();
         Console.WriteLine("Actual Runtime.cs API simulation: " + _checks + " checks passed; production runtime compile-linked, synthetic API and account only, ZERO actual broker trades. V1 baseline fixtures explicitly select legacy strategy.");
     }
 }
