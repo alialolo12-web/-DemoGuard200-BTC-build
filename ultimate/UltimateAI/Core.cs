@@ -426,6 +426,90 @@ namespace cAlgo.Robots.UltimateAI
             return d*(last.Close-mean)>1.75*a&&wick>.5*a&&range>0&&location/range<.55;
         }
     }
+    // Directional factor buckets prevent six different pairs from expressing
+    // the same underlying currency bet. Opposite positions do not offset caps.
+    public static class CurrencyFactorPolicy
+    {
+        private static string Code(string x)=>(x??"").Trim().ToUpperInvariant();
+        private static string Coin(string x)
+        {
+            switch(Code(x))
+            {
+                case "XBT":return "BTC"; case "SHB":return "SHIB";
+                case "PEP":return "PEPE"; case "AAV":return "AAVE";
+                case "ATM":return "ATOM"; case "FLO":return "FLOKI";
+                case "NER":return "NEAR"; case "OND":return "ONDO";
+                case "BNK":return "BONK"; case "MAN":return "MANA";
+                case "SAN":return "SAND"; default:return Code(x);
+            }
+        }
+        public static string[] Keys(AssetKind kind,string baseAsset,string quoteAsset,int direction)
+        {
+            string b=Code(baseAsset),q=Code(quoteAsset);
+            if(Math.Abs(direction)!=1||b.Length==0||q.Length==0||b==q)return Array.Empty<string>();
+            if(kind==AssetKind.Forex)return new[]{"FX|"+b+"|"+direction,"FX|"+q+"|"+(-direction)};
+            if(kind!=AssetKind.Crypto)return Array.Empty<string>();
+            b=Coin(b);q=Coin(q);
+            if(b==q)return Array.Empty<string>();
+            var keys=new List<string>{"COIN|"+b+"|"+direction};
+            // A crypto/fiat (or stablecoin) CFD shares broad directional market
+            // risk. A relative coin/coin pair instead has two coin legs.
+            if(AssetClassifier.Classify("",q,"USD")==AssetKind.Forex||q=="USD"||
+                new[]{"USDT","USDC","DAI","FDUSD","TUSD","USDE","PYUSD","EURC"}.Contains(q))
+                keys.Add("CRYPTO_MARKET|"+direction);
+            else keys.Add("COIN|"+q+"|"+(-direction));
+            return keys.ToArray();
+        }
+        public static int Limit(string key,int forexLimit,int cryptoMarketLimit)=>
+            key.StartsWith("FX|",StringComparison.Ordinal)?forexLimit:
+            key.StartsWith("CRYPTO_MARKET|",StringComparison.Ordinal)?cryptoMarketLimit:1;
+        public static string Blocked(IEnumerable<string> candidate,IEnumerable<string[]> open,IEnumerable<string[]> recent,int forexLimit,int cryptoMarketLimit)
+        {
+            var o=open.ToArray();var r=recent.ToArray();
+            foreach(var key in candidate)
+            {
+                int limit=Limit(key,forexLimit,cryptoMarketLimit);
+                if(o.Count(x=>x.Contains(key,StringComparer.Ordinal))>=limit)return "V7_FACTOR_OPEN_CAP:"+key;
+                if(r.Count(x=>x.Contains(key,StringComparer.Ordinal))>=limit)return "V7_FACTOR_RECENT_CAP:"+key;
+            }
+            return "CLEAR";
+        }
+    }
+    public static class ThesisRiskPolicy
+    {
+        // Only confirmed adverse closed candles after entry can tighten a loss
+        // stop. The original take-profit and already tighter stops remain intact.
+        public static bool Adverse(IReadOnlyList<MarketBar> bars,DateTime entry,DateTime now,TimeSpan period,int direction,out double atr)
+        {
+            atr=0;
+            if(bars==null||bars.Count<22||period<=TimeSpan.Zero||Math.Abs(direction)!=1)return false;
+            int n=bars.Count-1;var last=bars[n];var prev=bars[n-1];
+            if(last.Time<entry||last.Time+period>now||now-(last.Time+period)>period||last.Time-prev.Time!=period)return false;
+            double sum=0;
+            for(int i=n-20;i<n;i++)
+            {
+                var x=bars[i];var p=bars[i-1];
+                if(!x.Valid||!p.Valid||x.Time<=p.Time)return false;
+                sum+=Math.Max(x.High-x.Low,Math.Max(Math.Abs(x.High-p.Close),Math.Abs(x.Low-p.Close)));
+            }
+            atr=sum/20;
+            if(!last.Valid||!MathEx.Positive(atr))return false;
+            bool breaks=direction>0?last.Close<prev.Low-.1*atr:last.Close>prev.High+.1*atr;
+            return breaks&&direction*(last.Close-last.Open)<=-.5*atr&&direction*(last.Close-prev.Close)<=-.6*atr;
+        }
+        public static bool TryTighten(int direction,double market,double oldStop,double takeProfit,double atr,double minimumDistance,double tick,out double stop)
+        {
+            stop=0;
+            if(Math.Abs(direction)!=1||!new[]{market,oldStop,takeProfit,atr,tick}.All(MathEx.Positive)||
+                !MathEx.Finite(minimumDistance)||minimumDistance<0)return false;
+            double dist=Math.Max(.30*atr,minimumDistance+tick);
+            double raw=market-direction*dist;
+            double rounded=direction>0?MathEx.Down(raw,tick):MathEx.Up(raw,tick);
+            if(!MathEx.Positive(rounded)||direction*(rounded-oldStop)<tick*.99||
+                direction*(market-rounded)<minimumDistance||direction*(takeProfit-rounded)<tick*.5)return false;
+            stop=rounded;return true;
+        }
+    }
     public static class PortfolioMath
     {
         public static double SignedCorrelation(IReadOnlyList<MarketBar> a, IReadOnlyList<MarketBar> b, int directionA, int directionB, out int samples)
