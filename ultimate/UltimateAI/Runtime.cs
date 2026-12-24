@@ -26,7 +26,10 @@ namespace cAlgo.Robots
         [Parameter("Enable scalping hypothesis", Group = "Signals", DefaultValue = false)] public bool EnableScalping { get; set; }
         [Parameter("Excluded strategies (CSV)", Group = "Signals", DefaultValue = "")] public string ExcludedStrategies { get; set; }
         [Parameter("Learn from closed net results", Group = "Signals", DefaultValue = true)] public bool AdaptiveRanking { get; set; }
-        [Parameter("Entry risk percent", Group = "Risk", DefaultValue = 3.0, MinValue = .10, MaxValue = 3.0, Step = .05)] public double EntryRiskPercent { get; set; }
+        [Parameter("V6 currency coverage", Group = "Universe", DefaultValue = true)] public bool IncludeAllCurrencySymbols { get; set; }
+        [Parameter("Crypto minutes (1,5,15,30,60,240)", Group = "Signals", DefaultValue = 60, MinValue = 1, MaxValue = 240)] public int CryptoSignalMinutes { get; set; }
+        [Parameter("V6 entry quality and recent net adaptation", Group = "Signals", DefaultValue = true)] public bool EnableV6Quality { get; set; }
+        [Parameter("Entry risk percent (DEMO)", Group = "Risk", DefaultValue = 3.0, MinValue = .10, MaxValue = 5.0, Step = .05)] public double EntryRiskPercent { get; set; }
         [Parameter("Portfolio risk percent", Group = "Risk", DefaultValue = 18.0, MinValue = .5, MaxValue = 20.0, Step = .5)] public double PortfolioRiskPercent { get; set; }
         [Parameter("Asset class risk percent", Group = "Risk", DefaultValue = 15.0, MinValue = .5, MaxValue = 15.0, Step = .5)] public double ClassRiskPercent { get; set; }
         [Parameter("Correlated risk percent", Group = "Risk", DefaultValue = 12.0, MinValue = .5, MaxValue = 15.0, Step = .5)] public double CorrelationRiskPercent { get; set; }
@@ -56,6 +59,18 @@ namespace cAlgo.Robots
         private readonly Queue<(Symbol Symbol, AssetKind Kind)> _pendingUniverse = new Queue<(Symbol Symbol, AssetKind Kind)>();
         private DateTime _lastUniverseBatch = DateTime.MinValue;
         private int _catalogCrypto, _catalogForex, _catalogEligible, _catalogUnknown, _selectedCrypto, _selectedForex;
+        private readonly Dictionary<string,(AssetKind Kind,string Reason)> _currencyCatalog =
+            new Dictionary<string,(AssetKind Kind,string Reason)>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string,RecentPerformance> _recentPerformance =
+            new Dictionary<string,RecentPerformance>(StringComparer.OrdinalIgnoreCase);
+        private sealed class RecentClosedPosition
+        {
+            public long Id; public string Symbol,Strategy; public AssetKind Kind;
+            public DateTime CloseUtc; public double Net;
+        }
+        private List<RecentClosedPosition> _recentClosedPositions=new List<RecentClosedPosition>();
+        private string _recentHistorySignature="";
+        private DateTime _lastCurrencyReport=DateTime.MinValue;
         private sealed class Context
         {
             public Symbol Symbol; public AssetKind Kind; public Bars Fast, Higher;
@@ -128,7 +143,18 @@ namespace cAlgo.Robots
         private bool Backtest => RunningMode != RunningMode.RealTime;
         private bool Cloud => Application.EnvironmentType == EnvironmentType.Cloud;
         private bool V3 => !UseLegacyStrategies && EnableV3Exploration;
-        private string StrategyVersion => UseLegacyStrategies ? StrategyEngine.Version : V3 ? (EnableProfitLock ? "UAI-5.0-ledger-recovery-profit-lock" : "UAI-5.0-ledger-recovery") : StrategiesV2.Version;
+        private bool CurrencyCoverage => V3 && IncludeAllCurrencySymbols;
+        private bool V6Quality => V3 && EnableV6Quality;
+        private AssetKind ClassifySymbol(Symbol s) => CurrencyCoverage
+            ? AssetClassifier.ClassifyV6(Account.BrokerName,s.Name,s.BaseAsset?.Name,s.QuoteAsset?.Name,s.Description,_overrides)
+            : V3 ? AssetClassifier.ClassifyBroker(s.Name,s.BaseAsset?.Name,s.QuoteAsset?.Name,s.Description,_overrides)
+            : AssetClassifier.Classify(s.Name,s.BaseAsset?.Name,s.QuoteAsset?.Name,_overrides);
+        private static bool IsCurrency(AssetKind kind)=>kind==AssetKind.Forex||kind==AssetKind.Crypto;
+        private void CurrencyStatus(string name,AssetKind kind,string reason)
+        {
+            if(CurrencyCoverage&&IsCurrency(kind))_currencyCatalog[name]=(kind,reason);
+        }
+        private string StrategyVersion => UseLegacyStrategies ? StrategyEngine.Version : V3 ? ((CurrencyCoverage||V6Quality) ? "UAI-6.0-currency-quality-DEMO" : (EnableProfitLock ? "UAI-5.0-ledger-recovery-profit-lock" : "UAI-5.0-ledger-recovery")) : StrategiesV2.Version;
         private string[] EnabledStrategies => UseLegacyStrategies ? StrategyEngine.Strategies : V3 ? StrategiesV3.Strategies : StrategiesV2.Strategies;
         private string EvidenceSource
         {
@@ -149,7 +175,7 @@ namespace cAlgo.Robots
             // Immutable safety boundary: no real account path exists, even if parameters are altered.
             if (Account.IsLive) { Print("UAI LIVE_ACCOUNT_BLOCKED: this build is DEMO only."); Stop(); return; }
             _identity = Identity(); _started = Now;
-            if (!SignalTimeframes.Supported(SignalMinutes) || !SignalTimeframes.Supported(NonFxSignalMinutes) || EntryRiskPercent > PortfolioRiskPercent || MaxDrawdownPercent >= 100 || DailyLossPercent >= 100)
+            if (!SignalTimeframes.Supported(SignalMinutes) || !SignalTimeframes.Supported(NonFxSignalMinutes) || (CurrencyCoverage&&!SignalTimeframes.Supported(CryptoSignalMinutes)) || !MathEx.Positive(EntryRiskPercent) || EntryRiskPercent>5 || EntryRiskPercent > PortfolioRiskPercent || MaxDrawdownPercent >= 100 || DailyLossPercent >= 100)
             { Print("UAI INVALID_PARAMETERS"); Stop(); return; }
             using (var sha = SHA256.Create()) _storageKey = "UAI" + Convert.ToHexString(sha.ComputeHash(Encoding.UTF8.GetBytes(_identity))).Substring(0, 40);
             try
@@ -185,12 +211,15 @@ namespace cAlgo.Robots
                 SignalTimeframes.Label(NonFxSignalMinutes), SignalTimeframes.Label(SignalTimeframes.HigherMinutes(NonFxSignalMinutes)));
             Print("UAI EVIDENCE mode={0} destination={1}; research candidate; no profitability certification. Cloud exports use logs only. Single instance per account required.", EvidenceSource, _evidence.FileEnabled ? "algo-directory/" + _evidence.RelativePath : "structured-logs");
             Print("UAI NEWS status={0}; optional supplied calendar, no automatic news feed; expired coverage does not stop default DEMO entries.", NewsStatus());
+            if(CurrencyCoverage)Print("UAI V6_CRYPTO_TIMEFRAME signal={0} higher={1}; all recognized enabled currency pairs selected",SignalTimeframes.Label(CryptoSignalMinutes),SignalTimeframes.Label(SignalTimeframes.HigherMinutes(CryptoSignalMinutes)));
+            if(V6Quality)Print("UAI V6_QUALITY targetWinPct=80 researchOnly=True; recent completed position net adaptation, temporary symbol/strategy cooldown, reversal guard; no guaranteed profit");
             Print("UAI PROFIT_LOCK enabled={0} minNet={1:F2} riskFraction={2:F2} retainPct={3:F1} fallbackClose={4}; observed net estimates, not guaranteed execution",EnableProfitLock,ProfitLockMinNet,ProfitLockRiskFraction,ProfitLockRetainPercent,ProfitLockFallbackClose);
             Report(ledger);
         }
         private void BuildUniverse()
         {
             _lastDiscovery = Now;
+            if(CurrencyCoverage)_currencyCatalog.Clear();
             var requested = (RequestedSymbols ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var selected = new List<(Symbol Symbol, AssetKind Kind)>();
             var unknown = new List<string>();
@@ -199,10 +228,11 @@ namespace cAlgo.Robots
                 try
                 {
                     var s = Symbols.GetSymbol(name); if (s == null) continue;
-                    var kind = V3 ? AssetClassifier.ClassifyBroker(s.Name, s.BaseAsset?.Name, s.QuoteAsset?.Name, s.Description, _overrides) : AssetClassifier.Classify(s.Name, s.BaseAsset?.Name, s.QuoteAsset?.Name, _overrides);
+                    var kind = ClassifySymbol(s);
                     if (kind == AssetKind.Unknown) { unknown.Add(name); if (requested.Length > 0) Print("UAI UNKNOWN_CLASS symbol={0}; provide exact class override", name); continue; }
-                    if (!s.IsTradingEnabled || s.TradingMode != SymbolTradingMode.FullAccess) { if (requested.Length > 0) Print("UAI SYMBOL_TRADING_DISABLED symbol={0}", name); continue; }
-                    if (s.FuturesSettings != null && s.FuturesSettings.LastTradeTime <= Now) continue;
+                    if (!s.IsTradingEnabled || s.TradingMode != SymbolTradingMode.FullAccess) { CurrencyStatus(s.Name,kind,"BROKER_TRADING_DISABLED"); if (requested.Length > 0) Print("UAI SYMBOL_TRADING_DISABLED symbol={0}", name); continue; }
+                    if (s.FuturesSettings != null && s.FuturesSettings.LastTradeTime <= Now) {CurrencyStatus(s.Name,kind,"CONTRACT_EXPIRED");continue;}
+                    CurrencyStatus(s.Name,kind,_contexts.ContainsKey(s.Name)?"LOADED":"PENDING_DATA");
                     selected.Add((s, kind));
                 }
                 catch (Exception ex) { Print("UAI DISCOVERY symbol={0} error={1}", name, ex.GetType().Name); }
@@ -217,7 +247,7 @@ namespace cAlgo.Robots
                 var primary=selected.Where(x=>x.Kind==AssetKind.Crypto||x.Kind==AssetKind.Forex)
                     .GroupBy(x=>x.Kind).OrderByDescending(g=>g.Key==AssetKind.Crypto)
                     .Select(g=>new Queue<(Symbol Symbol, AssetKind Kind)>(g.OrderBy(x=>x.Symbol.Name,StringComparer.Ordinal))).ToArray();
-                while(chosen.Count<MaxSymbols&&primary.Any(q=>q.Count>0))foreach(var q in primary)if(q.Count>0&&chosen.Count<MaxSymbols)chosen.Add(q.Dequeue());
+                while((CurrencyCoverage||chosen.Count<MaxSymbols)&&primary.Any(q=>q.Count>0))foreach(var q in primary)if(q.Count>0&&(CurrencyCoverage||chosen.Count<MaxSymbols))chosen.Add(q.Dequeue());
             }
             var queues = selected.Where(x=>!chosen.Any(y=>y.Symbol.Name==x.Symbol.Name)).GroupBy(x => x.Kind).OrderBy(g => g.Key)
                 .Select(g => new Queue<(Symbol Symbol, AssetKind Kind)>(g.OrderBy(x => x.Symbol.Name, StringComparer.Ordinal))).ToArray();
@@ -227,7 +257,7 @@ namespace cAlgo.Robots
                 {
                     var s = Symbols.GetSymbol(p.SymbolName);
                     if(s==null)continue;
-                    var kind=V3?AssetClassifier.ClassifyBroker(s.Name,s.BaseAsset?.Name,s.QuoteAsset?.Name,s.Description,_overrides):AssetClassifier.Classify(s.Name,s.BaseAsset?.Name,s.QuoteAsset?.Name,_overrides);
+                    var kind=ClassifySymbol(s);
                     chosen.Add((s,kind));
                 }
             _selectedCrypto=chosen.Count(x=>x.Kind==AssetKind.Crypto); _selectedForex=chosen.Count(x=>x.Kind==AssetKind.Forex);
@@ -255,14 +285,14 @@ namespace cAlgo.Robots
         {
             try
             {
-                if (_contexts.ContainsKey(s.Name)) return;
+                if (_contexts.ContainsKey(s.Name)) {CurrencyStatus(s.Name,kind,"LOADED");return;}
                 if (kind == AssetKind.Unknown || !new[] { s.TickSize, s.PipSize, s.TickValue, s.LotSize, s.VolumeInUnitsMin, s.VolumeInUnitsStep, s.VolumeInUnitsMax }.All(MathEx.Positive)) throw new InvalidOperationException("Invalid contract metadata");
                 double conversion = AssetConverter.Convert(1, s.QuoteAsset, Account.Asset);
                 double multiplier = s.TickValue / (s.TickSize * conversion);
                 if (!MathEx.Positive(conversion) || !MathEx.Positive(multiplier)) throw new InvalidOperationException("Quote conversion unavailable");
                 double apiRisk = s.AmountRisked(s.VolumeInUnitsMin, 10), tickRisk = 10 * s.PipSize * multiplier * conversion * s.VolumeInUnitsMin;
                 if (!MathEx.Positive(apiRisk) || Math.Abs(apiRisk - tickRisk) > Math.Max(.02, .10 * apiRisk)) throw new InvalidOperationException("Unsupported payoff or risk metadata mismatch");
-                int minutes = kind == AssetKind.Forex ? SignalMinutes : NonFxSignalMinutes;
+                int minutes = kind == AssetKind.Forex ? SignalMinutes : CurrencyCoverage&&kind==AssetKind.Crypto ? CryptoSignalMinutes : NonFxSignalMinutes;
                 int higherMinutes = SignalTimeframes.HigherMinutes(minutes);
                 var fastFrame = Frame(minutes); var higherFrame = Frame(higherMinutes);
                 var c = new Context { Symbol = s, Kind = kind, QuoteMultiplier = multiplier, InitialQuoteConversion = conversion,
@@ -271,7 +301,7 @@ namespace cAlgo.Robots
                 if (c.Fast.SymbolName != s.Name || c.Higher.SymbolName != s.Name) throw new InvalidOperationException("Bar symbol binding mismatch");
                 for (int i = 0; c.Fast.Count < 180 && i < 10; i++) if (c.Fast.LoadMoreHistory() == 0) break;
                 for (int i = 0; c.Higher.Count < 180 && i < 10; i++) if (c.Higher.LoadMoreHistory() == 0) break;
-                _contexts.Add(s.Name, c); s.Tick += OnQuote;
+                _contexts.Add(s.Name, c); s.Tick += OnQuote; CurrencyStatus(s.Name,kind,"LOADED");
                 Print("UAI CONTRACT symbol={0} class={1} base={2} quote={3} lot={4} min={5} step={6} tick={7} pip={8} commission={9}/{10} minFee={11}/{12} swap={13}/{14}/{15}",
                     s.Name, kind, s.BaseAsset.Name, s.QuoteAsset.Name, s.LotSize, s.VolumeInUnitsMin, s.VolumeInUnitsStep, s.TickSize, s.PipSize,
                     s.Commission, s.CommissionType, s.MinCommission, s.MinCommissionType, s.SwapLong, s.SwapShort, s.SwapCalculationType);
@@ -286,7 +316,7 @@ namespace cAlgo.Robots
                     minStopDistance = s.MinStopLossDistance, minTargetDistance = s.MinTakeProfitDistance, minDistanceType = s.MinDistanceType.ToString(),
                     signalMinutes = minutes, higherMinutes, bid = s.Bid, ask = s.Ask, tradingMode = s.TradingMode.ToString() });
             }
-            catch (Exception ex) { Print("UAI CONTRACT_UNAVAILABLE symbol={0} reason={1}", s.Name, ex.Message); _evidence?.Write("contract_rejected", Now, new { symbol = s.Name, reason = ex.Message }); }
+            catch (Exception ex) { CurrencyStatus(s.Name,kind,"CONTRACT_UNAVAILABLE:"+ex.Message); Print("UAI CONTRACT_UNAVAILABLE symbol={0} reason={1}", s.Name, ex.Message); _evidence?.Write("contract_rejected", Now, new { symbol = s.Name, reason = ex.Message }); }
         }
         private static TimeFrame Frame(int minutes) => minutes switch
         { 1 => TimeFrame.Minute, 5 => TimeFrame.Minute5, 15 => TimeFrame.Minute15, 30 => TimeFrame.Minute30,
@@ -413,6 +443,7 @@ namespace cAlgo.Robots
             if (!ledger.Valid) return;
             ExportClosedDeals();
             var grouped = History.Where(h => h.Label == Label).GroupBy(h => h.PositionId).ToDictionary(g => g.Key, g => g.ToArray());
+            if(V6Quality)UpdateRecentResults(grouped.Values.SelectMany(x=>x));
             var completed = _state.Trades.Where(t => !t.ApproximateRisk && MathEx.Positive(t.InitialRisk) && !Positions.Any(p => p.Id == t.PositionId) && grouped.ContainsKey((int)t.PositionId))
                 .Select(t => new { Record = t, Rows = grouped[(int)t.PositionId] }).OrderBy(x => x.Rows.Max(h => h.ClosingTime)).ThenBy(x => x.Record.PositionId).ToArray();
             string signature = string.Join(";", completed.Select(x => x.Record.PositionId + ":" + x.Rows.Sum(h => h.NetProfit).ToString("R", CultureInfo.InvariantCulture)));
@@ -432,6 +463,55 @@ namespace cAlgo.Robots
                 record.Learned = true;
             }
             _learningSignature = signature;
+        }
+        private void UpdateRecentResults(IEnumerable<HistoricalTrade> history)
+        {
+            // Use broker history including earlier versions and cloud restarts.
+            // Group position net, never count an open remainder or each partial deal as a win.
+            var open=new HashSet<long>(Positions.Select(p=>(long)p.Id));
+            var rows=history.GroupBy(h=>h.PositionId).Where(g=>!open.Contains(g.Key)).Select(g=>
+            {
+                var last=g.OrderBy(h=>h.ClosingTime).ThenBy(h=>h.ClosingDealId).Last();
+                var record=_state.Trades.FirstOrDefault(t=>t.PositionId==g.Key);
+                return new RecentClosedPosition{Id=g.Key,Symbol=last.SymbolName,
+                    Strategy=record?.Strategy??(last.Comment??"").Split('|').Skip(1).FirstOrDefault()??"",
+                    Net=g.Sum(h=>h.NetProfit),CloseUtc=MathEx.Utc(last.ClosingTime)};
+            }).Where(x=>MathEx.Finite(x.Net)&&x.CloseUtc<=Now).OrderBy(x=>x.CloseUtc).ThenBy(x=>x.Id).ToList();
+            string signature=string.Join(";",rows.Select(x=>x.Id+":"+x.CloseUtc.Ticks+":"+x.Net.ToString("R",CultureInfo.InvariantCulture)+":"+x.Strategy));
+            if(signature==_recentHistorySignature)return;
+            _recentHistorySignature=signature;_recentPerformance.Clear();
+            foreach(var row in rows)
+            {
+                if(_contexts.TryGetValue(row.Symbol,out var context))row.Kind=context.Kind;
+                else try {var sy=Symbols.GetSymbol(row.Symbol);row.Kind=sy==null?AssetKind.Unknown:ClassifySymbol(sy);}
+                catch {row.Kind=AssetKind.Unknown;}
+                ObserveRecent("S|"+row.Symbol,row);
+                if(EnabledStrategies.Contains(row.Strategy))ObserveRecent("A|"+row.Symbol+"|"+row.Strategy,row);
+            }
+            _recentClosedPositions=rows;
+        }
+        private void ObserveRecent(string key,RecentClosedPosition row)
+        {
+            if(!_recentPerformance.TryGetValue(key,out var perf))_recentPerformance[key]=perf=new RecentPerformance();
+            perf.Observe(row.Net,row.CloseUtc);
+        }
+        private RecentPerformance SymbolPerformance(Context c)=>_recentPerformance.TryGetValue("S|"+c.Symbol.Name,out var p)?p:null;
+        private RecentPerformance StrategyPerformance(Context c,Candidate x)=>_recentPerformance.TryGetValue("A|"+c.Symbol.Name+"|"+x.Strategy,out var p)?p:null;
+        private string V6EntryGate(Context c,Candidate x)
+        {
+            if(!V6Quality)return "CLEAR";
+            if(EntryQualityPolicy.ReversalRisk(c.FastClosed,x))return "V6_REVERSAL_RISK";
+            if(AdaptiveRanking)
+            {
+                if(SymbolPerformance(c)?.CoolingDown(Now,c.FastPeriod)==true)return "V6_SYMBOL_LOSS_COOLDOWN";
+                if(StrategyPerformance(c,x)?.CoolingDown(Now,c.FastPeriod)==true)return "V6_STRATEGY_LOSS_COOLDOWN";
+            }
+            return "CLEAR";
+        }
+        private double V6RiskScale(Context c,Candidate x)
+        {
+            if(!V6Quality||!AdaptiveRanking)return 1;
+            return Math.Min(SymbolPerformance(c)?.RiskScale??1,StrategyPerformance(c,x)?.RiskScale??1);
         }
         private void ExportClosedDeals()
         {
@@ -627,6 +707,7 @@ namespace cAlgo.Robots
             if (_excluded.Contains(signal.Strategy) || (signal.Strategy == "SCALP" && !EnableScalping)) return "STRATEGY_NOT_ENABLED";
             var arm = _state.Arms.FirstOrDefault(a => a.Key == c.Kind + "|" + signal.Strategy);
             if (AdaptiveRanking && arm != null && arm.Weak) return "NEGATIVE_ARM_EVIDENCE";
+            string quality=V6EntryGate(c,signal); if(quality!="CLEAR")return quality;
             string stampPrefix = c.Symbol.Name + "|" + signal.SignalTime.Ticks + "|";
             if (_state.Execution.Intents.Any(x => x.Status == IntentStatus.Filled && x.SignalKey.StartsWith(stampPrefix, StringComparison.Ordinal))) return "SYMBOL_BAR_ALREADY_FILLED";
             // Reconstruct same-bar suppression from comments if the local journal is unavailable on restart.
@@ -663,7 +744,7 @@ namespace cAlgo.Robots
                 // Unknown correlation cannot manufacture diversification. Reserve conservatively.
                 if (!MathEx.Finite(corr) || corr >= .70) correlated += risk;
             }
-            double allocation = eq * EntryRiskPercent / 100 * AssetProfile.For(candidate.Kind).RiskScale;
+            double allocation = eq * EntryRiskPercent / 100 * AssetProfile.For(candidate.Kind).RiskScale * V6RiskScale(candidate,signal);
             var ledger = ReadLedger();
             if (!ledger.Valid) { reason = "LEDGER_WAIT_FOR_RISK_BUDGET"; return false; }
             double lossHeadroom = Math.Min(Account.Equity - ledger.DayStart * (1 - DailyLossPercent / 100),
@@ -691,7 +772,9 @@ namespace cAlgo.Robots
         private double Rank(Context c, Candidate x)
         {
             var arm = _state.Arms.FirstOrDefault(a => a.Key == c.Kind + "|" + x.Strategy);
-            return x.Score * (AdaptiveRanking && arm != null ? arm.Weight : 1);
+            double weight=AdaptiveRanking&&arm!=null?arm.Weight:1;
+            if(V6Quality&&AdaptiveRanking)weight*=Math.Sqrt((SymbolPerformance(c)?.Weight??1)*(StrategyPerformance(c,x)?.Weight??1));
+            return x.Score*weight;
         }
         private object PlanEvidence(Context c, Candidate signal, Preflight check, string reason, string token = "")
             => new { symbol = c.Symbol.Name, assetClass = c.Kind.ToString(), currency = Account.Asset.Name, reason, token,
@@ -984,6 +1067,46 @@ namespace cAlgo.Robots
             }
             catch (Exception ex) { Print("UAI TIMER_RETRY type={0}; broker protections retained", ex.GetType().Name); }
         }
+        private void ReportCurrencyAndQuality(LedgerSnapshot ledger)
+        {
+            if(CurrencyCoverage)
+            {
+                foreach(var kind in new[]{AssetKind.Forex,AssetKind.Crypto})
+                {
+                    var listed=_currencyCatalog.Where(x=>x.Value.Kind==kind).ToArray();
+                    var loaded=listed.Where(x=>x.Value.Reason=="LOADED"&&_contexts.ContainsKey(x.Key)).Select(x=>_contexts[x.Key]).ToArray();
+                    Print("UAI V6_CURRENCY class={0} catalog={1} loaded={2} unavailable={3} marketOpen={4} signals={5} attempts={6} fills={7}",
+                        kind,listed.Length,loaded.Length,listed.Count(x=>x.Value.Reason!="LOADED"&&x.Value.Reason!="PENDING_DATA"),
+                        loaded.Count(c=>c.Symbol.MarketHours.IsOpened()),loaded.Sum(c=>c.Signals),loaded.Sum(c=>c.Attempts),loaded.Sum(c=>c.Fills));
+                }
+                if(Now-_lastCurrencyReport>=TimeSpan.FromMinutes(5))
+                {
+                    _lastCurrencyReport=Now;
+                    foreach(var row in _currencyCatalog.OrderBy(x=>x.Key,StringComparer.OrdinalIgnoreCase))
+                    {
+                        _contexts.TryGetValue(row.Key,out var c);
+                        Print("UAI CURRENCY_STATUS symbol={0} class={1} coverage={2} marketOpen={3} scan={4} gate={5} signals={6} attempts={7} fills={8}",
+                            row.Key,row.Value.Kind,row.Value.Reason,c?.Symbol.MarketHours.IsOpened()??false,
+                            c?.ScanReason??"NO_CONTEXT",c?.LastGate??"NO_CONTEXT",c?.Signals??0,c?.Attempts??0,c?.Fills??0);
+                    }
+                }
+            }
+            if(V6Quality&&ledger.Valid)
+            {
+                var today=_recentClosedPositions.Where(x=>x.CloseUtc.Date==Now.Date).ToArray();
+                foreach(var group in today.GroupBy(x=>x.Kind))
+                    ReportNetQuality(group.Key.ToString(),group);
+                ReportNetQuality("ALL",today);
+            }
+        }
+        private void ReportNetQuality(string scope,IEnumerable<RecentClosedPosition> values)
+        {
+            var rows=values.ToArray();int win=rows.Count(x=>x.Net>0),loss=rows.Count(x=>x.Net<0);
+            double gain=rows.Where(x=>x.Net>0).Sum(x=>x.Net),cost=-rows.Where(x=>x.Net<0).Sum(x=>x.Net);
+            Print("UAI V6_NET utcDay={0:yyyy-MM-dd} scope={1} completed={2} wins={3} losses={4} flat={5} winPct={6:F2} net={7:F2} avgWin={8:F2} avgLoss={9:F2} profitFactor={10} researchTargetWinPct=80",
+                Now,scope,rows.Length,win,loss,rows.Length-win-loss,rows.Length>0?100.0*win/rows.Length:0,gain-cost,
+                win>0?gain/win:0,loss>0?cost/loss:0,cost>0?(gain/cost).ToString("F2",CultureInfo.InvariantCulture):"NA");
+        }
         private void Report(LedgerSnapshot ledger)
         {
             _lastReport = Now; string gate = GlobalGate(ledger);
@@ -1005,6 +1128,7 @@ namespace cAlgo.Robots
                         Now,DailyGoalUsd,net,Math.Max(0,DailyGoalUsd-net));
                 }
             }
+            ReportCurrencyAndQuality(ledger);
             var statusRows=V3?_contexts.Values.OrderByDescending(c=>c.Attempts>0||c.Signals>0).ThenBy(c=>c.Symbol.Name,StringComparer.Ordinal).Take(24):_contexts.Values.AsEnumerable();
             foreach (var c in statusRows)
                 Print("UAI SYMBOL_STATUS symbol={0} class={1} marketOpen={2} closedBars={3}/{4} scan={5} signals={6} attempts={7} fills={8} lastGate={9}",
