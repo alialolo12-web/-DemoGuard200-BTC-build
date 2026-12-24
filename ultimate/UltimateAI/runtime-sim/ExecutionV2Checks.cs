@@ -410,4 +410,60 @@ internal static partial class Program
         Check(live.Stopped&&live.Submissions.Count==0,"V6 high-risk preset cannot trade real account",live);
         Console.WriteLine("V6 currency and recent-net quality checks: "+(_checks-before)+" passed; synthetic fixtures only, not broker trading or profitability.");
     }
+    private static void DiversificationV7Checks()
+    {
+        int begin=_checks;
+        var aud=CurrencyFactorPolicy.Keys(AssetKind.Forex,"AUD","USD",1);
+        var same=CurrencyFactorPolicy.Keys(AssetKind.Forex,"EUR","AUD",-1);
+        var other=CurrencyFactorPolicy.Keys(AssetKind.Forex,"AUD","CHF",1);
+        Check(aud.Intersect(same).Contains("FX|AUD|1"),"V7 base and inverse quote encode same AUD directional bet");
+        Check(CurrencyFactorPolicy.Blocked(other,new[]{aud,same},Array.Empty<string[]>(),2,3)=="V7_FACTOR_OPEN_CAP:FX|AUD|1","V7 two different open pairs block third same direction");
+        Check(CurrencyFactorPolicy.Blocked(other,Array.Empty<string[]>(),new[]{aud,same},2,3)=="V7_FACTOR_RECENT_CAP:FX|AUD|1","V7 sequential closed bets count in rolling window");
+        Check(CurrencyFactorPolicy.Blocked(CurrencyFactorPolicy.Keys(AssetKind.Forex,"AUD","CHF",-1),new[]{aud,same},new[]{aud,same},2,3)=="CLEAR","V7 opposite direction is not incorrectly classified as same bet");
+        var btc=CurrencyFactorPolicy.Keys(AssetKind.Crypto,"BTC","USD",1);
+        var xbt=CurrencyFactorPolicy.Keys(AssetKind.Crypto,"XBT","EUR",1);
+        Check(btc.Intersect(xbt).Contains("COIN|BTC|1"),"V7 canonical crypto alias exposure");
+        Check(CurrencyFactorPolicy.Blocked(xbt,new[]{btc},Array.Empty<string[]>(),2,3)=="V7_FACTOR_OPEN_CAP:COIN|BTC|1","V7 same cryptocurrency across quote currencies is capped");
+        var broad=new[]{"BTC","ETH","SOL"}.Select(x=>CurrencyFactorPolicy.Keys(AssetKind.Crypto,x,"USD",1)).ToArray();
+        Check(CurrencyFactorPolicy.Blocked(CurrencyFactorPolicy.Keys(AssetKind.Crypto,"XRP","USD",1),broad,Array.Empty<string[]>(),2,3)=="V7_FACTOR_OPEN_CAP:CRYPTO_MARKET|1","V7 broad crypto exposure cap");
+        Check(CurrencyFactorPolicy.Keys(AssetKind.Crypto,"ETH","BTC",1).Contains("COIN|BTC|-1")&&!CurrencyFactorPolicy.Keys(AssetKind.Crypto,"ETH","BTC",1).Any(k=>k.StartsWith("CRYPTO_MARKET")),"V7 relative coin cross not mistaken for outright broad crypto");
+        Check(ThesisRiskPolicy.TryTighten(1,100,95,110,2,.1,.1,out var buy)&&Math.Abs(buy-99.4)<1e-8,"V7 tighten long to broker grid");
+        Check(ThesisRiskPolicy.TryTighten(-1,100,105,90,2,.1,.1,out var sell)&&Math.Abs(sell-100.6)<1e-8,"V7 tighten short to broker grid");
+        Check(!ThesisRiskPolicy.TryTighten(1,100,99.8,110,2,.1,.1,out _),"V7 never loosen existing stop");
+        Check(ThesisRiskPolicy.TryTighten(1,100,95,110,2,1,.1,out var constrained)&&constrained<=98.9+1e-8,"V7 respect broker minimum stop distance");
+        var bars=Enumerable.Range(0,22).Select(j=>new MarketBar(Begin.AddMinutes(-15*(22-j)),100,101,99,100,1)).ToList();
+        bars[21]=new MarketBar(Begin.AddMinutes(-15),100,100.1,97,97.5,1);
+        Check(ThesisRiskPolicy.Adverse(bars,Begin.AddHours(-1),Begin,TimeSpan.FromMinutes(15),1,out var a)&&a>0,"V7 confirmed closed bearish thesis break");
+        Check(!ThesisRiskPolicy.Adverse(bars,Begin.AddHours(-1),Begin.AddMinutes(-1),TimeSpan.FromMinutes(15),1,out _),"V7 no lookahead at incomplete adverse candle");
+        Check(!ThesisRiskPolicy.Adverse(bars,Begin.AddMinutes(-10),Begin,TimeSpan.FromMinutes(15),1,out _),"V7 no invalidation based on candle opened before entry");
+        Check(!ThesisRiskPolicy.Adverse(bars,Begin.AddHours(-1),Begin,TimeSpan.FromMinutes(15),-1,out _),"V7 bullish versus bearish thesis distinguished");
+
+        var h=Make("BTCUSD",false,null,true,true,true);
+        Check(h.EnableV7Diversification&&h.EnableThesisStop&&h.CryptoFairPriority&&h.EntryRiskPercent==2.5&&h.PortfolioRiskPercent==15&&h.MinNetRewardRisk==1.25,"V7 metadata defaults");
+        h.StartRuntime();h.Pulse(Begin.AddSeconds(16));CheckSent(h,"V7 qualified crypto H1 protected order");
+        h.Pulse(Begin.AddSeconds(62));
+        Check(h.Logs.Any(x=>x.Contains("UAI V7_CRYPTO_FUNNEL")&&x.Contains("fills=1")),"V7 crypto execution funnel");
+        var fx=Make("EURUSD",false,null,true,true,true);
+        fx.StartRuntime();fx.Pulse(Begin.AddSeconds(16));CheckSent(fx,"V7 qualified FX order");
+        var live=Make("BTCUSD",false,null,true,true,true);live.Account.IsLive=true;live.StartRuntime();live.Pulse(Begin.AddSeconds(16));
+        Check(live.Stopped&&live.Submissions.Count==0,"V7 real account disabled");
+        // Exercise real runtime gate using two historical distinct pairs, both
+        // long AUD, one through the inverse quote. Same-currency risk is not
+        // merely a symbol-name comparison or a pairwise correlation.
+        var gate=Make("EURUSD",false,null,true,true,true);
+        var sym=gate.Symbols.GetSymbol("EURUSD");sym.BaseAsset=new Asset("AUD");
+        var prev1=Make("AUDCHF",false,null,true,true,true).Symbols.GetSymbol("AUDCHF");prev1.BaseAsset=new Asset("AUD");prev1.QuoteAsset=new Asset("CHF");
+        var prev2=Make("GBPAUD",false,null,true,true,true).Symbols.GetSymbol("GBPAUD");prev2.BaseAsset=new Asset("GBP");prev2.QuoteAsset=new Asset("AUD");
+        // Historical metadata is available for the factor gate, even when
+        // historical symbol bars are unavailable during startup.
+        gate.Symbols.Values["AUDCHF"]=prev1;gate.Symbols.Values["GBPAUD"]=prev2;
+        gate.Account.Balance=gate.Account.Equity=198;
+        for(int j=0;j<2;j++)gate.History.Add(new HistoricalTrade{ClosingDealId=990+j,PositionId=90+j,
+            SymbolName=j==0?"AUDCHF":"GBPAUD",TradeType=j==0?TradeType.Buy:TradeType.Sell,
+            Label="ULTIMATE_AI_DEMO",Comment="UAIHIST"+j+"|V3_TREND_CONTINUATION|"+Begin.AddMinutes(-20+j).Ticks,
+            EntryTime=Begin.AddMinutes(-20+j),ClosingTime=Begin.AddMinutes(-3+j),NetProfit=-1,GrossProfit=-1,VolumeInUnits=1000});
+        gate.StartRuntime();gate.Pulse(Begin.AddSeconds(16));
+        Check(gate.Submissions.Count==0&&gate.Logs.Any(x=>x.Contains("V7_FACTOR_RECENT_CAP:FX|AUD|1")),"V7 actual runtime rejects third historical AUD-direction entry",gate);
+        Console.WriteLine("V7 diversification and thesis risk checks: "+(_checks-begin)+" passed; synthetic API and fixtures only.");
+    }
 }
