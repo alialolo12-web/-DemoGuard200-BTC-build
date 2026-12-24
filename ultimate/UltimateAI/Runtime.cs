@@ -29,10 +29,10 @@ namespace cAlgo.Robots
         [Parameter("V6 currency coverage", Group = "Universe", DefaultValue = true)] public bool IncludeAllCurrencySymbols { get; set; }
         [Parameter("Crypto minutes (1,5,15,30,60,240)", Group = "Signals", DefaultValue = 60, MinValue = 1, MaxValue = 240)] public int CryptoSignalMinutes { get; set; }
         [Parameter("V6 entry quality and recent net adaptation", Group = "Signals", DefaultValue = true)] public bool EnableV6Quality { get; set; }
-        [Parameter("Entry risk percent (DEMO)", Group = "Risk", DefaultValue = 3.0, MinValue = .10, MaxValue = 5.0, Step = .05)] public double EntryRiskPercent { get; set; }
-        [Parameter("Portfolio risk percent", Group = "Risk", DefaultValue = 18.0, MinValue = .5, MaxValue = 20.0, Step = .5)] public double PortfolioRiskPercent { get; set; }
-        [Parameter("Asset class risk percent", Group = "Risk", DefaultValue = 15.0, MinValue = .5, MaxValue = 15.0, Step = .5)] public double ClassRiskPercent { get; set; }
-        [Parameter("Correlated risk percent", Group = "Risk", DefaultValue = 12.0, MinValue = .5, MaxValue = 15.0, Step = .5)] public double CorrelationRiskPercent { get; set; }
+        [Parameter("Entry risk percent (DEMO)", Group = "Risk", DefaultValue = 2.5, MinValue = .10, MaxValue = 5.0, Step = .05)] public double EntryRiskPercent { get; set; }
+        [Parameter("Portfolio risk percent", Group = "Risk", DefaultValue = 15.0, MinValue = .5, MaxValue = 20.0, Step = .5)] public double PortfolioRiskPercent { get; set; }
+        [Parameter("Asset class risk percent", Group = "Risk", DefaultValue = 10.0, MinValue = .5, MaxValue = 15.0, Step = .5)] public double ClassRiskPercent { get; set; }
+        [Parameter("Correlated risk percent", Group = "Risk", DefaultValue = 8.0, MinValue = .5, MaxValue = 15.0, Step = .5)] public double CorrelationRiskPercent { get; set; }
         [Parameter("Daily loss entry pause percent", Group = "Risk", DefaultValue = 15.0, MinValue = 1.0, MaxValue = 30.0)] public double DailyLossPercent { get; set; }
         [Parameter("Peak drawdown entry pause percent", Group = "Risk", DefaultValue = 40.0, MinValue = 5.0, MaxValue = 70.0)] public double MaxDrawdownPercent { get; set; }
         [Parameter("Maximum used margin percent", Group = "Risk", DefaultValue = 65.0, MinValue = 5.0, MaxValue = 70.0)] public double MaxMarginPercent { get; set; }
@@ -40,7 +40,7 @@ namespace cAlgo.Robots
         [Parameter("Maximum daily entries", Group = "Limits", DefaultValue = 300, MinValue = 1, MaxValue = 3000)] public int MaxDaily { get; set; }
         [Parameter("Maximum weekly entries", Group = "Limits", DefaultValue = 1500, MinValue = 1, MaxValue = 15000)] public int MaxWeekly { get; set; }
         [Parameter("Minimum net target account currency", Group = "Costs", DefaultValue = .50, MinValue = .10, MaxValue = 100.0)] public double MinNetTarget { get; set; }
-        [Parameter("Minimum net reward to risk", Group = "Costs", DefaultValue = 1.0, MinValue = .5, MaxValue = 4.0)] public double MinNetRewardRisk { get; set; }
+        [Parameter("Minimum net reward to risk", Group = "Costs", DefaultValue = 1.25, MinValue = .5, MaxValue = 4.0)] public double MinNetRewardRisk { get; set; }
         [Parameter("Slippage reserve ATR fraction", Group = "Costs", DefaultValue = .025, MinValue = .005, MaxValue = .25)] public double SlippageAtrFraction { get; set; }
         [Parameter("Swap reserve rollover days", Group = "Costs", DefaultValue = 3.0, MinValue = 0, MaxValue = 30.0)] public double SwapReserveDays { get; set; }
         [Parameter("Reviewed news JSON (optional)", Group = "News", DefaultValue = "")] public string ReviewedNewsJson { get; set; }
@@ -55,6 +55,12 @@ namespace cAlgo.Robots
         [Parameter("Activate at fraction of initial risk", Group = "Profit protection", DefaultValue = .35, MinValue = 0, MaxValue = 2)] public double ProfitLockRiskFraction { get; set; }
         [Parameter("Retain percent of peak net profit", Group = "Profit protection", DefaultValue = 60.0, MinValue = 10, MaxValue = 90)] public double ProfitLockRetainPercent { get; set; }
         [Parameter("Close if profit floor breached before broker stop", Group = "Profit protection", DefaultValue = true)] public bool ProfitLockFallbackClose { get; set; }
+        [Parameter("V7 directional currency diversification", Group = "Risk", DefaultValue = true)] public bool EnableV7Diversification { get; set; }
+        [Parameter("Same FX currency direction cap", Group = "Risk", DefaultValue = 2, MinValue = 1, MaxValue = 6)] public int FxDirectionCap { get; set; }
+        [Parameter("Same crypto market direction cap", Group = "Risk", DefaultValue = 3, MinValue = 1, MaxValue = 6)] public int CryptoDirectionCap { get; set; }
+        [Parameter("Currency repeat window minutes", Group = "Risk", DefaultValue = 30, MinValue = 5, MaxValue = 120)] public int FactorWindowMinutes { get; set; }
+        [Parameter("Tighten stop on confirmed adverse thesis", Group = "Profit protection", DefaultValue = true)] public bool EnableThesisStop { get; set; }
+        [Parameter("Fair crypto priority (qualified only)", Group = "Universe", DefaultValue = true)] public bool CryptoFairPriority { get; set; }
         private readonly Dictionary<long,DateTime> _profitRetry = new Dictionary<long,DateTime>();
         private readonly Queue<(Symbol Symbol, AssetKind Kind)> _pendingUniverse = new Queue<(Symbol Symbol, AssetKind Kind)>();
         private DateTime _lastUniverseBatch = DateTime.MinValue;
@@ -66,7 +72,7 @@ namespace cAlgo.Robots
         private sealed class RecentClosedPosition
         {
             public long Id; public string Symbol,Strategy; public AssetKind Kind;
-            public DateTime CloseUtc; public double Net;
+            public DateTime EntryUtc,CloseUtc; public int Direction; public double Net;
         }
         private List<RecentClosedPosition> _recentClosedPositions=new List<RecentClosedPosition>();
         private string _recentHistorySignature="";
@@ -102,6 +108,7 @@ namespace cAlgo.Robots
             public double WorstObservedNet { get; set; }
             public double PeakAdjustedNet { get; set; }
             public double ProfitLockFloor { get; set; }
+            public DateTime LastThesisStopBarUtc { get; set; }
         }
         public sealed class PersistentState
         {
@@ -145,6 +152,7 @@ namespace cAlgo.Robots
         private bool V3 => !UseLegacyStrategies && EnableV3Exploration;
         private bool CurrencyCoverage => V3 && IncludeAllCurrencySymbols;
         private bool V6Quality => V3 && EnableV6Quality;
+        private bool V7 => V3 && EnableV7Diversification;
         private AssetKind ClassifySymbol(Symbol s) => CurrencyCoverage
             ? AssetClassifier.ClassifyV6(Account.BrokerName,s.Name,s.BaseAsset?.Name,s.QuoteAsset?.Name,s.Description,_overrides)
             : V3 ? AssetClassifier.ClassifyBroker(s.Name,s.BaseAsset?.Name,s.QuoteAsset?.Name,s.Description,_overrides)
@@ -154,7 +162,7 @@ namespace cAlgo.Robots
         {
             if(CurrencyCoverage&&IsCurrency(kind))_currencyCatalog[name]=(kind,reason);
         }
-        private string StrategyVersion => UseLegacyStrategies ? StrategyEngine.Version : V3 ? ((CurrencyCoverage||V6Quality) ? "UAI-6.0-currency-quality-DEMO" : (EnableProfitLock ? "UAI-5.0-ledger-recovery-profit-lock" : "UAI-5.0-ledger-recovery")) : StrategiesV2.Version;
+        private string StrategyVersion => UseLegacyStrategies ? StrategyEngine.Version : V3 ? (V7 ? "UAI-7.0-diversified-DEMO" : (CurrencyCoverage||V6Quality) ? "UAI-6.0-currency-quality-DEMO" : (EnableProfitLock ? "UAI-5.0-ledger-recovery-profit-lock" : "UAI-5.0-ledger-recovery")) : StrategiesV2.Version;
         private string[] EnabledStrategies => UseLegacyStrategies ? StrategyEngine.Strategies : V3 ? StrategiesV3.Strategies : StrategiesV2.Strategies;
         private string EvidenceSource
         {
@@ -212,6 +220,7 @@ namespace cAlgo.Robots
             Print("UAI EVIDENCE mode={0} destination={1}; research candidate; no profitability certification. Cloud exports use logs only. Single instance per account required.", EvidenceSource, _evidence.FileEnabled ? "algo-directory/" + _evidence.RelativePath : "structured-logs");
             Print("UAI NEWS status={0}; optional supplied calendar, no automatic news feed; expired coverage does not stop default DEMO entries.", NewsStatus());
             if(CurrencyCoverage)Print("UAI V6_CRYPTO_TIMEFRAME signal={0} higher={1}; all recognized enabled currency pairs selected",SignalTimeframes.Label(CryptoSignalMinutes),SignalTimeframes.Label(SignalTimeframes.HigherMinutes(CryptoSignalMinutes)));
+            if(V7)Print("UAI V7_PROFILE FX direction cap={0} crypto direction cap={1} repeatWindowMinutes={2} thesisStop={3}; no forced orders",FxDirectionCap,CryptoDirectionCap,FactorWindowMinutes,EnableThesisStop);
             if(V6Quality)Print("UAI V6_QUALITY targetWinPct=80 researchOnly=True; recent completed position net adaptation, temporary symbol/strategy cooldown, reversal guard; no guaranteed profit");
             Print("UAI PROFIT_LOCK enabled={0} minNet={1:F2} riskFraction={2:F2} retainPct={3:F1} fallbackClose={4}; observed net estimates, not guaranteed execution",EnableProfitLock,ProfitLockMinNet,ProfitLockRiskFraction,ProfitLockRetainPercent,ProfitLockFallbackClose);
             Report(ledger);
@@ -443,7 +452,7 @@ namespace cAlgo.Robots
             if (!ledger.Valid) return;
             ExportClosedDeals();
             var grouped = History.Where(h => h.Label == Label).GroupBy(h => h.PositionId).ToDictionary(g => g.Key, g => g.ToArray());
-            if(V6Quality)UpdateRecentResults(grouped.Values.SelectMany(x=>x));
+            if(V6Quality||V7)UpdateRecentResults(grouped.Values.SelectMany(x=>x));
             var completed = _state.Trades.Where(t => !t.ApproximateRisk && MathEx.Positive(t.InitialRisk) && !Positions.Any(p => p.Id == t.PositionId) && grouped.ContainsKey((int)t.PositionId))
                 .Select(t => new { Record = t, Rows = grouped[(int)t.PositionId] }).OrderBy(x => x.Rows.Max(h => h.ClosingTime)).ThenBy(x => x.Record.PositionId).ToArray();
             string signature = string.Join(";", completed.Select(x => x.Record.PositionId + ":" + x.Rows.Sum(h => h.NetProfit).ToString("R", CultureInfo.InvariantCulture)));
@@ -475,9 +484,9 @@ namespace cAlgo.Robots
                 var record=_state.Trades.FirstOrDefault(t=>t.PositionId==g.Key);
                 return new RecentClosedPosition{Id=g.Key,Symbol=last.SymbolName,
                     Strategy=record?.Strategy??(last.Comment??"").Split('|').Skip(1).FirstOrDefault()??"",
-                    Net=g.Sum(h=>h.NetProfit),CloseUtc=MathEx.Utc(last.ClosingTime)};
+                    Net=g.Sum(h=>h.NetProfit),EntryUtc=MathEx.Utc(last.EntryTime),Direction=last.TradeType==TradeType.Buy?1:-1,CloseUtc=MathEx.Utc(last.ClosingTime)};
             }).Where(x=>MathEx.Finite(x.Net)&&x.CloseUtc<=Now).OrderBy(x=>x.CloseUtc).ThenBy(x=>x.Id).ToList();
-            string signature=string.Join(";",rows.Select(x=>x.Id+":"+x.CloseUtc.Ticks+":"+x.Net.ToString("R",CultureInfo.InvariantCulture)+":"+x.Strategy));
+            string signature=string.Join(";",rows.Select(x=>x.Id+":"+x.CloseUtc.Ticks+":"+x.Net.ToString("R",CultureInfo.InvariantCulture)+":"+x.Strategy+":"+x.EntryUtc.Ticks+":"+x.Direction));
             if(signature==_recentHistorySignature)return;
             _recentHistorySignature=signature;_recentPerformance.Clear();
             foreach(var row in rows)
@@ -507,6 +516,30 @@ namespace cAlgo.Robots
                 if(StrategyPerformance(c,x)?.CoolingDown(Now,c.FastPeriod)==true)return "V6_STRATEGY_LOSS_COOLDOWN";
             }
             return "CLEAR";
+        }
+        private string[] FactorKeys(string symbol,int direction)
+        {
+            try
+            {
+                var sy=Symbols.GetSymbol(symbol);
+                if(sy==null)return Array.Empty<string>();
+                var kind=_contexts.TryGetValue(symbol,out var c)?c.Kind:ClassifySymbol(sy);
+                return CurrencyFactorPolicy.Keys(kind,sy.BaseAsset?.Name,sy.QuoteAsset?.Name,direction);
+            }
+            catch{return Array.Empty<string>();}
+        }
+        private string V7FactorGate(Context c,Candidate signal)
+        {
+            if(!V7||!IsCurrency(c.Kind))return "CLEAR";
+            var keys=CurrencyFactorPolicy.Keys(c.Kind,c.Symbol.BaseAsset?.Name,c.Symbol.QuoteAsset?.Name,signal.Direction);
+            if(keys.Length==0)return "V7_CURRENCY_FACTOR_METADATA_UNAVAILABLE";
+            var positions=Positions.Where(p=>p.Label==Label).ToArray();
+            var opened=positions.Select(p=>FactorKeys(p.SymbolName,p.TradeType==TradeType.Buy?1:-1)).ToArray();
+            var cutoff=Now.AddMinutes(-FactorWindowMinutes);
+            var recent=positions.Where(p=>MathEx.Utc(p.EntryTime)>=cutoff).Select(p=>FactorKeys(p.SymbolName,p.TradeType==TradeType.Buy?1:-1))
+                .Concat(_recentClosedPositions.Where(p=>p.EntryUtc>=cutoff&&p.EntryUtc<=Now&&!positions.Any(o=>o.Id==p.Id))
+                    .Select(p=>FactorKeys(p.Symbol,p.Direction))).ToArray();
+            return CurrencyFactorPolicy.Blocked(keys,opened,recent,FxDirectionCap,CryptoDirectionCap);
         }
         private double V6RiskScale(Context c,Candidate x)
         {
@@ -708,6 +741,7 @@ namespace cAlgo.Robots
             var arm = _state.Arms.FirstOrDefault(a => a.Key == c.Kind + "|" + signal.Strategy);
             if (AdaptiveRanking && arm != null && arm.Weak) return "NEGATIVE_ARM_EVIDENCE";
             string quality=V6EntryGate(c,signal); if(quality!="CLEAR")return quality;
+            string factor=V7FactorGate(c,signal); if(factor!="CLEAR")return factor;
             string stampPrefix = c.Symbol.Name + "|" + signal.SignalTime.Ticks + "|";
             if (_state.Execution.Intents.Any(x => x.Status == IntentStatus.Filled && x.SignalKey.StartsWith(stampPrefix, StringComparison.Ordinal))) return "SYMBOL_BAR_ALREADY_FILLED";
             // Reconstruct same-bar suppression from comments if the local journal is unavailable on restart.
@@ -766,8 +800,13 @@ namespace cAlgo.Robots
             if (c.LastLoggedGate != key || Now - c.LastGateLog >= TimeSpan.FromMinutes(1))
             { Print("UAI BLOCK symbol={0} signalUtc={1:O} reason={2}", c.Symbol.Name, (c.LastScan + c.FastPeriod), reason); c.LastLoggedGate = key; c.LastGateLog = Now; }
             string evidenceKey = (signal?.Key(c.Symbol.Name) ?? c.LastScan.Ticks.ToString(CultureInfo.InvariantCulture)) + "|" + reason;
-            if (c.EvidenceBlocks.Add(evidenceKey)) _evidence?.Write(signal == null ? "entry_blocked" : "preflight_rejected", Now,
-                PlanEvidence(c, signal, check, reason));
+            if (c.EvidenceBlocks.Add(evidenceKey))
+            {
+                _evidence?.Write(signal == null ? "entry_blocked" : "preflight_rejected", Now,PlanEvidence(c, signal, check, reason));
+                if(V7&&c.Kind==AssetKind.Crypto&&check?.Plan!=null)
+                    Print("UAI V7_CRYPTO_COST symbol={0} gate={1} minUnits={2:R} minimumRisk={3:F2} riskBudget={4:F2} minimumMargin={5:F2} marginRoom={6:F2}",
+                        c.Symbol.Name,reason,c.Symbol.VolumeInUnitsMin,check.Plan.MinimumVolumeRisk,check.Budget,check.Plan.MinimumVolumeMargin,check.MarginRoom);
+            }
         }
         private double Rank(Context c, Candidate x)
         {
@@ -1012,6 +1051,40 @@ namespace cAlgo.Robots
             }
             catch(Exception ex){Print("UAI PROFIT_LOCK_STOP_WAIT position={0} type={1}",p.Id,ex.GetType().Name);}
         }
+        private void ManageThesisRisk(Position p)
+        {
+            if(!V7||!EnableThesisStop||Account.IsLive||Identity()!=_identity||p.Label!=Label||
+                !Positions.Any(x=>x.Id==p.Id)||!ProtectionValid(p)||!_contexts.TryGetValue(p.SymbolName,out var c))return;
+            var record=_state.Trades.FirstOrDefault(x=>x.PositionId==p.Id);
+            if(record==null||record.ApproximateRisk||!MathEx.Positive(record.InitialRisk)||!MathEx.Positive(record.InitialUnits)||
+                !MathEx.Finite(p.NetProfit)||p.NetProfit>=-.35*record.InitialRisk*p.VolumeInUnits/record.InitialUnits)return;
+            if(_profitRetry.TryGetValue(p.Id,out var until)&&Now<until)return;
+            var s=c.Symbol;
+            if(!s.MarketHours.IsOpened()||c.LastQuote==DateTime.MinValue||Now<c.LastQuote||(Now-c.LastQuote).TotalSeconds>15||
+                !MathEx.Positive(s.Bid)||!MathEx.Positive(s.Ask)||s.Ask<s.Bid)return;
+            int direction=p.TradeType==TradeType.Buy?1:-1;
+            double market=direction>0?s.Bid:s.Ask,oldStop=p.StopLoss.Value,target=p.TakeProfit.Value;
+            if(!ThesisRiskPolicy.Adverse(c.FastClosed,MathEx.Utc(p.EntryTime),Now,c.FastPeriod,direction,out var atr))return;
+            var stamp=c.FastClosed.Last().Time;
+            if(stamp<=record.LastThesisStopBarUtc||direction*(oldStop-p.EntryPrice)>=0)return;
+            if(!ThesisRiskPolicy.TryTighten(direction,market,oldStop,target,atr,MinDistance(s,s.MinStopLossDistance,market),s.TickSize,out var stop))return;
+            _profitRetry[p.Id]=Now.AddSeconds(10);
+            try
+            {
+                var result=ModifyPosition(p,stop,target,ProtectionType.Absolute);
+                bool accepted=result!=null&&result.IsSuccessful&&result.Position!=null&&result.Position.Id==p.Id&&
+                    result.Position.StopLoss.HasValue&&result.Position.TakeProfit.HasValue&&
+                    direction*(result.Position.StopLoss.Value-oldStop)>=0&&direction*(result.Position.StopLoss.Value-stop)>=-s.TickSize*.5&&
+                    Math.Abs(result.Position.TakeProfit.Value-target)<=s.TickSize*.5;
+                if(accepted)record.LastThesisStopBarUtc=stamp;
+                Print("UAI V7_THESIS_STOP position={0} symbol={1} net={2:F2} initialSL={3:R} tightenedSL={4:R} confirmed={5} error={6}",
+                    p.Id,p.SymbolName,p.NetProfit,oldStop,stop,accepted,result?.Error);
+                _evidence?.Write("thesis_stop_attempt",Now,new{positionId=p.Id,symbol=p.SymbolName,observedNet=p.NetProfit,oldStop,requestedStop=stop,
+                    takeProfit=target,signalBarUtc=stamp,confirmed=accepted,error=result?.Error?.ToString()});
+                Save();
+            }
+            catch(Exception ex){Print("UAI V7_THESIS_STOP_RETRY position={0} type={1}",p.Id,ex.GetType().Name);}
+        }
         private void ManageProtection()
         {
             // V4 tightens broker SL and may close on an observed profit-floor breach.
@@ -1023,7 +1096,7 @@ namespace cAlgo.Robots
             {
                 if (!ProtectionValid(p)) { _state.EmergencyReason = "MISSING_OR_INVALID_BROKER_PROTECTION"; EmergencyClose(p, _state.EmergencyReason); }
                 else if (marginEmergency) EmergencyClose(p, _state.EmergencyReason);
-                else try { ManageProfitLock(p); } catch(Exception ex) { Print("UAI PROFIT_LOCK_RETRY position={0} type={1}",p.Id,ex.GetType().Name); }
+                else try { ManageProfitLock(p); ManageThesisRisk(p); } catch(Exception ex) { Print("UAI PROTECTION_RETRY position={0} type={1}",p.Id,ex.GetType().Name); }
             }
         }
         protected override void OnTimer()
@@ -1059,9 +1132,18 @@ namespace cAlgo.Robots
                 }
                 // Unaffordable high scores never enter the order queue. All
                 // candidates are costed after their volatility-based thesis.
-                foreach (var entry in queue.OrderByDescending(x => x.Check.Priority).ThenBy(x => x.Check.Plan.Margin)
-                    .ThenBy(x => x.Context.Symbol.Name, StringComparer.Ordinal).ThenBy(x => x.Signal.Strategy, StringComparer.Ordinal))
-                    Enter(entry.Context, entry.Signal, entry.Check);
+                var ranked=queue.OrderByDescending(x => x.Check.Priority).ThenBy(x => x.Check.Plan.Margin)
+                    .ThenBy(x => x.Context.Symbol.Name, StringComparer.Ordinal).ThenBy(x => x.Signal.Strategy, StringComparer.Ordinal).ToList();
+                if(V7&&CryptoFairPriority&&!Positions.Any(p=>_contexts.TryGetValue(p.SymbolName,out var context)&&context.Kind==AssetKind.Crypto))
+                {
+                    int first=ranked.FindIndex(x=>x.Context.Kind==AssetKind.Crypto);
+                    if(first>0)
+                    {
+                        var qualified=ranked[first];ranked.RemoveAt(first);ranked.Insert(0,qualified);
+                        Print("UAI V7_CRYPTO_PRIORITY symbol={0}; fully costed qualified opportunity, all final gates still apply",qualified.Context.Symbol.Name);
+                    }
+                }
+                foreach(var entry in ranked)Enter(entry.Context,entry.Signal,entry.Check);
                 if (Now - _lastSaved >= TimeSpan.FromSeconds(30)) Save();
                 if (Now - _lastReport >= TimeSpan.FromSeconds(StatusSeconds)) Report(ReadLedger());
             }
@@ -1129,6 +1211,14 @@ namespace cAlgo.Robots
                 }
             }
             ReportCurrencyAndQuality(ledger);
+            if(V7)
+            {
+                var crypto=_contexts.Values.Where(x=>x.Kind==AssetKind.Crypto).ToArray();
+                Print("UAI V7_CRYPTO_FUNNEL global={0} loaded={1} openMarkets={2} freshQuotes={3} freshCandidates={4} attempts={5} fills={6} scans={7} gates={8}",
+                    gate,crypto.Length,crypto.Count(c=>c.Symbol.MarketHours.IsOpened()),crypto.Count(c=>c.LastQuote!=DateTime.MinValue&&Now>=c.LastQuote&&(Now-c.LastQuote).TotalSeconds<=15),
+                    crypto.Sum(c=>c.Candidates.Count(x=>Now>=x.SignalTime&&Now-x.SignalTime<=TimeSpan.FromSeconds(120))),crypto.Sum(c=>c.Attempts),crypto.Sum(c=>c.Fills),
+                    string.Join(",",crypto.GroupBy(c=>c.ScanReason).Select(g=>g.Key+":"+g.Count())),string.Join(",",crypto.GroupBy(c=>c.LastGate).Select(g=>g.Key+":"+g.Count())));
+            }
             var statusRows=V3?_contexts.Values.OrderByDescending(c=>c.Attempts>0||c.Signals>0).ThenBy(c=>c.Symbol.Name,StringComparer.Ordinal).Take(24):_contexts.Values.AsEnumerable();
             foreach (var c in statusRows)
                 Print("UAI SYMBOL_STATUS symbol={0} class={1} marketOpen={2} closedBars={3}/{4} scan={5} signals={6} attempts={7} fills={8} lastGate={9}",
