@@ -48,8 +48,8 @@ namespace cAlgo.Robots.UltimateAI
     }
     public static class AssetClassifier
     {
-        private static readonly HashSet<string> Fiat = new HashSet<string>("USD EUR GBP JPY CHF CAD AUD NZD SEK NOK DKK SGD HKD ZAR MXN PLN CZK HUF TRY CNH CNY AED SAR QAR KWD BHD OMR INR BRL KRW THB IDR MYR PHP TWD RUB ILS RON CLP COP PEN ARS VND".Split(' '), StringComparer.OrdinalIgnoreCase);
-        private static readonly HashSet<string> Crypto = new HashSet<string>("BTC XBT ETH SOL XRP ADA LTC BCH DOGE DOT AVAX LINK BNB UNI XLM EOS ETC TRX TON SUI APT NEAR ATOM HBAR ALGO XMR ZEC DASH FIL ICP AAVE MKR SKY POL MATIC ARB OP STX IMX INJ TIA SEI RUNE FTM SONIC SHIB PEPE WIF BONK FLOKI BOME PENGU BRETT DOGS NOT 1INCH COMP CRV SNX LDO JUP PYTH DYDX GRT FET ASI RENDER RNDR TAO WLD ENA ONDO KAS KAVA EGLD VET THETA GALA SAND MANA AXS CHZ BAT ZRX ENS QNT LRC ZIL NEO IOTA MIOTA NKN QTUM ZK STRK JTO BSV XTZ XDC KSM MINA ROSE CFX CAKE CRO OKB HYPE BGB BTT HOT CELR OSMO AERO ATH FARTCOIN VIRTUAL USDT USDC DAI FDUSD TUSD USDE PYUSD EURC".Split(' '), StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> Fiat = new HashSet<string>("USD EUR GBP JPY CHF CAD AUD NZD SEK NOK DKK SGD HKD ZAR MXN PLN CZK HUF TRY CNH CNY AED SAR QAR KWD BHD OMR INR BRL KRW THB IDR MYR PHP TWD RUB ILS RON CLP COP PEN ARS VND UAH ISK KZT EGP PKR BDT LKR KES NGN GHS MAD TND DZD JOD IQD JMD XAF XOF XPF BGN RSD GEL AMD AZN UZS BYN BOB UYU CRC DOP GTQ HNL NIO PYG VES BMD BSD BBD BZD FJD MUR SCR MVR MNT NPR BND LAK KHR MMK MOP ZMW UGX TZS RWF".Split(' '), StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> Crypto = new HashSet<string>("BTC XBT ETH SOL XRP ADA LTC BCH DOGE DOT AVAX LINK BNB UNI XLM EOS ETC TRX TON SUI APT NEAR ATOM HBAR ALGO XMR ZEC DASH FIL ICP AAVE MKR SKY POL MATIC ARB OP STX IMX INJ TIA SEI RUNE FTM SONIC SHIB PEPE WIF BONK FLOKI BOME PENGU BRETT DOGS NOT 1INCH COMP CRV SNX LDO JUP PYTH DYDX GRT FET ASI RENDER RNDR TAO WLD ENA ONDO KAS KAVA EGLD VET THETA GALA SAND MANA AXS CHZ BAT ZRX ENS QNT LRC ZIL NEO IOTA MIOTA NKN QTUM ZK STRK JTO BSV XTZ XDC KSM MINA ROSE CFX CAKE CRO OKB HYPE BGB BTT HOT CELR OSMO AERO ATH FARTCOIN VIRTUAL GLMR USDT USDC DAI FDUSD TUSD USDE PYUSD EURC".Split(' '), StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> Metals = new HashSet<string>("XAU XAG XPT XPD GOLD SILVER PLATINUM PALLADIUM".Split(' '), StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> Energy = new HashSet<string>("WTI BRENT XTI XBR XNG USOIL UKOIL NATGAS NGAS NATURALGAS CRUDEOIL".Split(' '), StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> Indices = new HashSet<string>("US500 SPX500 SP500 SPX USTEC US100 NAS100 NASDAQ100 NDX US30 DJ30 DJI GER40 DE40 DAX40 DAX GER30 DE30 UK100 FTSE100 FRA40 F40 CAC40 EU50 STOXX50 JP225 JPN225 NIKKEI225 HK50 HSI AUS200 AU200 ESP35 ES35 IT40 CH20".Split(' '), StringComparer.OrdinalIgnoreCase);
@@ -86,6 +86,38 @@ namespace cAlgo.Robots.UltimateAI
                 d.Contains("CRYPTO CFD") || d.Contains("CRYPTO ASSET") || d.Contains("DIGITAL CURRENCY") || d.Contains("DIGITAL ASSET CFD");
             return explicitCrypto && b.Length > 0 && b != q && !Fiat.Contains(b) &&
                 (Fiat.Contains(q) || Crypto.Contains(q)) ? AssetKind.Crypto : AssetKind.Unknown;
+        }
+        // Source: Pepperstone UAE cryptocurrency CFD market hours and global
+        // crypto spreads tables (reviewed 2026-12-24). The exact aliases are
+        // scoped to Pepperstone; no arbitrary unknown USD instrument is traded.
+        private static readonly HashSet<string> PepperstoneCrypto = new HashSet<string>(
+            "AAVUSD ATMUSD FLOUSD NERUSD ONDUSD PEPUSD SHBUSD BNKUSD MANUSD SANUSD CRYPTO10 CRYPTO20 CRYPTO30".Split(' '),
+            StringComparer.OrdinalIgnoreCase);
+        public static AssetKind ClassifyV6(string broker,string symbol,string baseAsset,string quoteAsset,string description,
+            IReadOnlyDictionary<string, AssetKind> overrides = null)
+        {
+            if(overrides!=null&&overrides.TryGetValue(symbol??"",out var explicitKind))return explicitKind;
+            var d=(description??"").Trim().ToUpperInvariant();
+            var b=(baseAsset??"").Trim().ToUpperInvariant();
+            var q=(quoteAsset??"").Trim().ToUpperInvariant();
+            string name=(symbol??"").Trim();
+            int dot=name.IndexOf('.');
+            string canonical=dot>0?name.Substring(0,dot):name;
+            bool stock=d.Contains("COMMON STOCK")||d.Contains("EQUITY CFD")||d.Contains("SHARE CFD")||d.Contains("EXCHANGE TRADED FUND");
+            if(stock&&Fiat.Contains(q))return AssetKind.Equity;
+            if((broker??"").IndexOf("Pepperstone",StringComparison.OrdinalIgnoreCase)>=0&&
+                PepperstoneCrypto.Contains(canonical)&&Fiat.Contains(q))return AssetKind.Crypto;
+            var kind=ClassifyBroker(name,b,q,d,overrides);
+            if(kind!=AssetKind.Unknown)return kind;
+            if(b.Length>0&&q.Length>0&&b!=q&&
+                (d.Contains("FOREIGN EXCHANGE")||d.Contains("FOREX PAIR")||d.Contains("FX PAIR")))
+                return AssetKind.Forex;
+            // Explicit broker crypto descriptions may describe new cross pairs.
+            if(b.Length>0&&q.Length>0&&b!=q&&!Fiat.Contains(b)&&
+                (d.Contains("CRYPTOCURRENCY")||d.Contains("CRYPTO CFD")||d.Contains("CRYPTO ASSET")||
+                 d.Contains("DIGITAL CURRENCY")||d.Contains("DIGITAL ASSET CFD")||d.Contains("CRYPTO INDEX")))
+                return AssetKind.Crypto;
+            return AssetKind.Unknown;
         }
         public static Dictionary<string, AssetKind> ParseOverrides(string text)
         {
@@ -336,6 +368,62 @@ namespace cAlgo.Robots.UltimateAI
                 double mean = SumR / Count, var = Math.Max(0, SumSquaredR / Count - mean * mean);
                 return mean + 1.64 * Math.Sqrt(var / Count) < -.03;
             }
+        }
+    }
+    // V6 recent NET results are reconstructed from completed broker positions,
+    // not from a win-rate prediction. Small samples shrink towards neutral.
+    public sealed class RecentPerformance
+    {
+        private readonly Queue<(double Net,DateTime Closed)> _rows=new Queue<(double Net,DateTime Closed)>();
+        public void Observe(double net,DateTime close)
+        {
+            if(!MathEx.Finite(net)||close.Kind==DateTimeKind.Local||close==DateTime.MinValue||
+                (_rows.Count>0&&close<_rows.Last().Closed))throw new ArgumentException("Invalid recent result");
+            _rows.Enqueue((net,close));if(_rows.Count>12)_rows.Dequeue();
+        }
+        public int Count=>_rows.Count;
+        public int Wins=>_rows.Count(x=>x.Net>0);
+        public int Losses=>_rows.Count(x=>x.Net<0);
+        public double GrossWin=>_rows.Where(x=>x.Net>0).Sum(x=>x.Net);
+        public double GrossLoss=>-_rows.Where(x=>x.Net<0).Sum(x=>x.Net);
+        public double Net=>GrossWin-GrossLoss;
+        public int ConsecutiveLosses=>_rows.Reverse().TakeWhile(x=>x.Net<0).Count();
+        public DateTime LastClose=>Count==0?DateTime.MinValue:_rows.Last().Closed;
+        public double Weight
+        {
+            get
+            {
+                double absolute=GrossWin+GrossLoss;
+                if(absolute<=0)return 1;
+                return MathEx.Clamp(1+.5*(Net/absolute)*Count/(Count+6.0),.6,1.15);
+            }
+        }
+        public double RiskScale=>Math.Min(1,Weight);
+        public bool CoolingDown(DateTime now,TimeSpan barPeriod)
+        {
+            if(Count<2||ConsecutiveLosses<2||Net>=0||barPeriod<=TimeSpan.Zero||now<LastClose)return false;
+            return now-LastClose<TimeSpan.FromTicks(barPeriod.Ticks*(ConsecutiveLosses>=3?4:2));
+        }
+    }
+    public static class EntryQualityPolicy
+    {
+        // Reject only clear completed-bar reversal/exhaustion evidence. Not a
+        // claim of calibrated probability or an optimization on 35 recent trades.
+        public static bool ReversalRisk(IReadOnlyList<MarketBar> bars,Candidate signal)
+        {
+            if(bars==null||bars.Count<13||signal==null||Math.Abs(signal.Direction)!=1||!MathEx.Positive(signal.Atr))return false;
+            var last=bars[bars.Count-1];var prev=bars[bars.Count-2];
+            if(!last.Valid||!prev.Valid)return true;
+            int d=signal.Direction;double a=signal.Atr;
+            double signedBody=d*(last.Close-last.Open),signedChange=d*(last.Close-prev.Close);
+            if(signedBody<-.35*a&&signedChange<-.40*a)return true;
+            bool trend=signal.Strategy=="V3_TREND_CONTINUATION"||signal.Strategy=="V2_CHANNEL_TREND"||signal.Strategy=="V2_TREND_PULLBACK";
+            if(!trend)return false;
+            double mean=bars.Skip(bars.Count-13).Take(12).Average(x=>x.Close);
+            double wick=d>0?last.High-Math.Max(last.Open,last.Close):Math.Min(last.Open,last.Close)-last.Low;
+            double location=d>0?last.Close-last.Low:last.High-last.Close;
+            double range=last.High-last.Low;
+            return d*(last.Close-mean)>1.75*a&&wick>.5*a&&range>0&&location/range<.55;
         }
     }
     public static class PortfolioMath
