@@ -28,7 +28,7 @@ internal static partial class Program
         if (h != null) foreach (string log in h.Logs.TakeLast(35)) Console.WriteLine(log);
         throw new Exception("FAILED: " + label);
     }
-    private static Harness Make(string name = "BTCUSD", bool aggressive = false, int? nonFxMinutes = 15, bool v3 = false)
+    private static Harness Make(string name = "BTCUSD", bool aggressive = false, int? nonFxMinutes = 15, bool v3 = false, bool v6 = false)
     {
         var h = new Harness();
         foreach (var p in typeof(Ultimate_AI_Trading_Robot_DEMO).GetProperties())
@@ -39,6 +39,7 @@ internal static partial class Program
         // Preserve earlier M15/H1 regression fixtures explicitly. null exercises
         // the actual production default for non-FX assets (currently H1/H4).
         h.UseLegacyStrategies = !v3;
+        h.IncludeAllCurrencySymbols=v6;h.EnableV6Quality=v6;
         if(!v3)
         {
             h.EnableV3Exploration=false; h.MaxSymbols=96; h.NonFxSignalMinutes=60;
@@ -64,7 +65,7 @@ internal static partial class Program
             Bid = start + step * 199, Ask = start + step * 199 + tick, MinStopLossDistance = tick / pip, MinTakeProfitDistance = tick / pip };
         h.Symbols.Values.Add(name, symbol);
         var fast = new Bars { SymbolName = name }; var higher = new Bars { SymbolName = name };
-        int signalMinutes = name == "EURUSD" ? h.SignalMinutes : h.NonFxSignalMinutes;
+        int signalMinutes = name == "EURUSD" ? h.SignalMinutes : v6&&AssetClassifier.Classify(name,baseAsset,"USD")==AssetKind.Crypto ? h.CryptoSignalMinutes : h.NonFxSignalMinutes;
         int higherHours = SignalTimeframes.HigherMinutes(signalMinutes) / 60;
         for (int i = 0; i < 200; i++)
         {
@@ -205,6 +206,7 @@ internal static partial class Program
         ExecutionV3Checks();
         ProfitLockV4Checks();
         LedgerRecoveryV5Checks();
+        CurrencyQualityV6Checks();
         Console.WriteLine("Actual Runtime.cs API simulation: " + _checks + " checks passed; production runtime compile-linked, synthetic API and account only, ZERO actual broker trades. V1 baseline fixtures explicitly select legacy strategy.");
     }
 }
