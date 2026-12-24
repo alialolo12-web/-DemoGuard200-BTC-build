@@ -1,7 +1,7 @@
-name: Ultimate AI V5 ledger recovery DEMO mobile package
+name: Ultimate AI V6 currency and net quality DEMO mobile package
 on:
   push:
-    branches: ['fix/ultimate-ai-v5-ledger-recovery-20261223']
+    branches: ['fix/ultimate-ai-v6-currency-coverage-20261224']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '6.0.428'
-      - name: Verify previous regressions, profit lock and V5 delayed-close recovery
+      - name: Verify all previous regressions and V6 currency / quality runtime
         shell: bash
         run: |
           set -euo pipefail
@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name=Ultimate_AI_V5_Mobile_DEMO
+          name=Ultimate_AI_V6_Mobile_DEMO
           base=ultimate/UltimateAI
           stage="$RUNNER_TEMP/$name/project"
           mkdir -p "$stage" out
@@ -44,7 +44,7 @@ jobs:
           import json, pathlib
           x=json.loads(pathlib.Path("out/ultimate.algo.metadata").read_text(encoding="utf-8-sig"))
           assert len(x)==1
-          assert x[0]["TypeName"]=="cAlgo.Robots.Ultimate_AI_V5_Mobile_DEMO"
+          assert x[0]["TypeName"]=="cAlgo.Robots.Ultimate_AI_V6_Mobile_DEMO"
           assert "Robot" in x[0]["Flags"]
           p={p["PropertyName"]:p["DefaultValue"] for p in x[0]["Parameters"]}
           assert p["EnableOrders"] is True and p["MaxSymbols"]==500
@@ -52,14 +52,15 @@ jobs:
           assert p["NonFxSignalMinutes"]==15 and p["DailyGoalUsd"]==50 and p["MaxPositions"]==12
           assert p["EnableProfitLock"] is True and p["ProfitLockFallbackClose"] is True
           assert p["ProfitLockMinNet"]==.5 and p["ProfitLockRiskFraction"]==.35 and p["ProfitLockRetainPercent"]==60
-          print("SDK metadata: V5 DEMO cBot, V4 profit ratchet and V3 risk defaults unchanged")
+          assert p["IncludeAllCurrencySymbols"] is True and p["EnableV6Quality"] is True and p["CryptoSignalMinutes"]==60
+          print("SDK metadata: V6 DEMO cBot, currency coverage, H1 crypto, quality checks, previous profit lock and risk default")
           PY
-          cp "$base"/presets/Ultimate_AI_V5_DEMO.cbotset out/
+          cp "$base"/presets/Ultimate_AI_V6_DEMO.cbotset "$base"/presets/Ultimate_AI_V6_HighRisk_DEMO.cbotset out/
           sha256sum out/*.algo | tee out/SHA256.txt
-          printf '%s\n' 'V5 DEMO: V4 profit lock and entry policy preserved. Recover already-recorded closes only with verified position volume or matched broker receipt and reconciled cash. Preserve seed, losses, history and duplicate-order guards. No verified broker deployment or profitability claim.' > out/README.txt
+          printf '%s\n' 'V6 DEMO research candidate. All recognized enabled FX/crypto symbols selected before supplemental markets, Pepperstone alias and crypto basket handling, separate H1/H4 crypto signal frame, symbol/strategy net-history ranking, temporary losing-streak cooldown and completed-bar reversal guard. Default entry risk 3%; optional HighRisk preset 4% and portfolio 20%, experimental DEMO only. Prior profit lock, ledger recovery and live lock retained. No historical or broker proof of 80% winners or $50 daily; those are research targets.' > out/README.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Ultimate-AI-V5-Mobile-DEMO
+          name: Ultimate-AI-V6-Mobile-DEMO
           path: out/
           if-no-files-found: error
           retention-days: 90
