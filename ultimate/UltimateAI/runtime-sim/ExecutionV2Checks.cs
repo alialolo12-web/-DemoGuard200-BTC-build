@@ -344,4 +344,70 @@ internal static partial class Program
             "V5 recovery retains original balance and closed cash history");
         Console.WriteLine("V5 ledger recovery runtime checks: "+(_checks-start)+" passed; synthetic broker API only.");
     }
+    private static void CurrencyQualityV6Checks()
+    {
+        int before=_checks;
+        var aliases=new[]{"AAVUSD","ATMUSD","FLOUSD","NERUSD","ONDUSD","PEPUSD","SHBUSD","BNKUSD","MANUSD","SANUSD","Crypto10","Crypto20","Crypto30"};
+        foreach(var name in aliases)
+        {
+            Check(AssetClassifier.ClassifyV6("Pepperstone Demo",name,name.Replace("USD",""),"USD","")==AssetKind.Crypto,"V6 official broker alias "+name);
+            Check(AssetClassifier.ClassifyV6("Pepperstone Demo",name+".a",name.Replace("USD",""),"USD","")==AssetKind.Crypto,"V6 suffix alias "+name);
+        }
+        Check(AssetClassifier.ClassifyV6("Other","MANUSD","MAN","USD","")==AssetKind.Unknown,"broker aliases scoped to verified broker");
+        Check(AssetClassifier.ClassifyV6("Pepperstone","MANUSD","MAN","USD","Common stock CFD")==AssetKind.Equity,"explicit stock metadata prevails");
+        Check(AssetClassifier.ClassifyV6("Pepperstone","NEWUSD","NEW","USD","Cryptocurrency CFD")==AssetKind.Crypto,"future broker-described token");
+        Check(AssetClassifier.ClassifyV6("Pepperstone","NEWUSD","NEW","USD","Unknown CFD")==AssetKind.Unknown,"unknown symbol not presumed crypto");
+        Check(AssetClassifier.ClassifyV6("Pepperstone","USDNGN","USD","NGN","")==AssetKind.Forex,"expanded exotic FX");
+        Check(AssetClassifier.ClassifyV6("Pepperstone","BTCEUR","BTC","EUR","")==AssetKind.Crypto,"non-USD crypto pair");
+        var perf=new RecentPerformance();
+        for(int j=0;j<4;j++)perf.Observe(1,Begin.AddMinutes(j-10));
+        perf.Observe(-5,Begin.AddMinutes(-5));
+        Check(perf.Wins==4&&perf.Losses==1&&perf.Net==-1&&perf.RiskScale<1,"80 percent winners can still lose money");
+        perf.Observe(-1,Begin.AddMinutes(-1));
+        Check(perf.CoolingDown(Begin,TimeSpan.FromMinutes(15)),"two consecutive losing closes temporary cooldown");
+        Check(!perf.CoolingDown(Begin.AddMinutes(30),TimeSpan.FromMinutes(15)),"automatic resumption after cooldown");
+        var winning=new RecentPerformance();winning.Observe(2,Begin);
+        Check(winning.Weight>1&&winning.RiskScale==1,"positive evidence ranks higher but never raises risk above configured cap");
+        var candles=Enumerable.Range(0,13).Select(j=>new MarketBar(Begin.AddMinutes(j-13),100,101,99,100,1)).ToList();
+        candles[12]=new MarketBar(Begin.AddMinutes(-1),101,102,98,99,1);
+        var direction=new Candidate{Direction=1,Atr=2,Strategy="V3_TREND_CONTINUATION"};
+        Check(EntryQualityPolicy.ReversalRisk(candles,direction),"clear bearish reversal rejects long");
+        direction.Direction=-1;Check(!EntryQualityPolicy.ReversalRisk(candles,direction),"same reversal not a short veto");
+
+        var btc=Make("BTCUSD",false,null,true,true);btc.StartRuntime();btc.Pulse(Begin.AddSeconds(16));
+        CheckSent(btc,"V6 crypto H1/H4 protected pipeline");
+        Check(btc.Logs.Any(x=>x.Contains("UAI V6_CRYPTO_TIMEFRAME signal=H1 higher=H4")),"V6 crypto uses independent timeframe",btc);
+        var fx=Make("EURUSD",false,null,true,true);fx.StartRuntime();fx.Pulse(Begin.AddSeconds(16));
+        CheckSent(fx,"V6 forex M15/H1 preserved pipeline");
+        var universe=Make("BTCUSD",false,null,true,true);universe.Account.BrokerName="Pepperstone Demo";universe.MaxSymbols=1;universe.MaxPositions=1;
+        foreach(var name in aliases.Concat(new[]{"EURUSD","ETHUSD"}))
+        {
+            var other=Make(name,false,null,true,true);
+            var sym=other.Symbols.GetSymbol(name);
+            if(aliases.Contains(name))sym.BaseAsset=new Asset(name.Replace("USD",""));
+            foreach(var kv in other.Symbols.Values)universe.Symbols.Values[kv.Key]=kv.Value;
+            foreach(var kv in other.MarketData.Values)universe.MarketData.Values[kv.Key]=kv.Value;
+        }
+        universe.StartRuntime();universe.Pulse(Begin.AddSeconds(16));universe.Pulse(Begin.AddSeconds(30));
+        var contexts=(IDictionary)typeof(Ultimate_AI_Trading_Robot_DEMO).GetField("_contexts",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(universe);
+        Check(contexts.Count==16&&aliases.All(x=>contexts.Contains(x))&&contexts.Contains("EURUSD"),"V6 all recognized currencies selected even with supplemental cap=1",universe);
+        universe.Pulse(Begin.AddSeconds(62));
+        Check(universe.Logs.Any(x=>x.Contains("UAI V6_CURRENCY class=Crypto catalog=15 loaded=15")),"V6 complete crypto coverage reported",universe);
+
+        var recent=Make("BTCUSD",false,null,true,true);
+        recent.Account.Balance=recent.Account.Equity=198;
+        for(int j=0;j<2;j++)recent.History.Add(new HistoricalTrade{ClosingDealId=700+j,PositionId=70+j,SymbolName="BTCUSD",
+            Label="ULTIMATE_AI_DEMO",Comment="UAIOLD"+j+"|V3_TREND_CONTINUATION|"+Begin.AddHours(-2-j).Ticks,
+            EntryTime=Begin.AddHours(-2-j),ClosingTime=Begin.AddMinutes(-3+j),NetProfit=-1,GrossProfit=-1,VolumeInUnits=.001});
+        recent.StartRuntime();recent.Pulse(Begin.AddSeconds(16));
+        Check(recent.Submissions.Count==0&&recent.Logs.Any(x=>x.Contains("V6_SYMBOL_LOSS_COOLDOWN")),"V6 learns actual prior closed positions without previous in-memory risk record",recent);
+        Check(recent.Logs.Any(x=>x.Contains("scope=ALL completed=2 wins=0 losses=2")&&x.Contains("net=-2.00")),"V6 actual net outcome report",recent);
+        recent.Pulse(Begin.AddHours(2));
+        Check(recent.Logs.Any(x=>x.Contains("UAI V6_CURRENCY")),"V6 cooldown is per symbol, not global session stop");
+        var high=Make("BTCUSD",false,null,true,true);high.EntryRiskPercent=4;high.PortfolioRiskPercent=20;
+        high.StartRuntime();high.Pulse(Begin.AddSeconds(16));CheckSent(high,"V6 optional high-risk DEMO preset");
+        var live=Make("BTCUSD",false,null,true,true);live.EntryRiskPercent=4;live.Account.IsLive=true;live.StartRuntime();live.Pulse(Begin.AddSeconds(16));
+        Check(live.Stopped&&live.Submissions.Count==0,"V6 high-risk preset cannot trade real account",live);
+        Console.WriteLine("V6 currency and recent-net quality checks: "+(_checks-before)+" passed; synthetic fixtures only, not broker trading or profitability.");
+    }
 }
